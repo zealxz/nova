@@ -1,0 +1,65 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/nova-core",
+    "crates/nova-memory",
+    "crates/nova-sandbox",
+    "crates/nova-tools",
+    "crates/nova-channels",
+    "crates/nova-scheduler",
+    "crates/nova-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+
+[workspace.dependencies]
+nova-core = { path = "crates/nova-core" }
+nova-memory = { path = "crates/nova-memory" }
+nova-sandbox = { path = "crates/nova-sandbox" }
+nova-tools = { path = "crates/nova-tools" }
+nova-channels = { path = "crates/nova-channels" }
+nova-scheduler = { path = "crates/nova-scheduler" }
+
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+futures-util = "0.3"
+async-trait = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+rusqlite = { version = "0.37", features = ["bundled", "chrono", "serde_json"] }
+sqlite-vec = "0.1"
+axum = { version = "0.8", features = ["ws", "macros"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace", "compression-gzip"] }
+rust-embed = { version = "8", features = ["compression"] }
+mime_guess = "2"
+clap = { version = "4", features = ["derive", "env"] }
+cron = "0.15"
+sha2 = "0.10"
+hmac = "0.12"
+aes = "0.8"
+base64 = "0.22"
+hex = "0.4"
+url = "2"
+dirs = "6"
+dom_smoothie = "0.14"
+htmd = "0.5"
+tempfile = "3"
+libc = "0.2"
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

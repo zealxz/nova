@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nova — Single-Binary Rust Personal AI Companion</title>
+    <style>
+      :root {
+        --bg: #080a0f;
+        --surface: #0f131c;
+        --border: rgba(255, 255, 255, 0.09);
+        --text: #f4f4f5;
+        --muted: #9ca3af;
+        --teal: #2dd4bf;
+        --amber: #f59e0b;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: radial-gradient(circle at 50% -10%, rgba(45, 212, 191, 0.14), transparent 52%), var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+        line-height: 1.65;
+      }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 56px 20px 88px; }
+      .badge {
+        display: inline-flex; align-items: center; gap: 8px;
+        border: 1px solid rgba(45, 212, 191, 0.35);
+        background: rgba(45, 212, 191, 0.09);
+        color: #5eead4; font-size: 12px; font-weight: 600;
+        padding: 5px 12px; border-radius: 999px;
+      }
+      h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.15; margin: 18px 0 14px; letter-spacing: -0.02em; }
+      .lead { color: var(--muted); max-width: 720px; font-size: 1.05rem; margin: 0 0 28px; }
+      .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 42px; }
+      .btn {
+        display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px;
+        border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none;
+        border: 1px solid var(--border); color: var(--text); background: var(--surface); cursor: pointer;
+      }
+      .btn-primary { background: var(--teal); color: #051014; border-color: transparent; }
+      .bento { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 36px; }
+      .card {
+        background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+        transition: border-color .2s ease, transform .2s ease;
+      }
+      .card:hover { border-color: rgba(45, 212, 191, 0.4); transform: translateY(-2px); }
+      .metric { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.75rem; font-weight: 700; color: var(--teal); }
+      .card h3 { margin: 8px 0 6px; font-size: 1rem; }
+      .card p { margin: 0; font-size: 0.88rem; color: var(--muted); }
+      .demo-box {
+        background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden;
+      }
+      .demo-head {
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+        padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 13px;
+      }
+      .demo-body { padding: 18px; }
+      .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+      .pill {
+        background: #0a0d14; border: 1px solid var(--border); color: var(--text);
+        border-radius: 8px; padding: 7px 12px; font-size: 12px; cursor: pointer;
+      }
+      .pill.active { border-color: var(--teal); color: #5eead4; background: rgba(45, 212, 191, 0.1); }
+      .result-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+      @media (max-width: 780px) { .result-grid { grid-template-columns: 1fr; } }
+      .panel { background: #0a0d14; border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 12.5px; }
+      .node {
+        display: inline-block; padding: 8px 12px; margin: 6px 6px 0 0; border-radius: 10px;
+        border: 1px solid var(--border); background: #121723; font-size: 12px; transition: all .25s ease;
+      }
+      .node.lit { border-color: var(--teal); box-shadow: 0 0 18px rgba(45, 212, 191, 0.35); color: #99f6e4; }
+      .node.hard { border-color: rgba(245, 158, 11, 0.55); }
+      pre { margin: 8px 0 0; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #cbd5e1; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <span class="badge">Rust 2024 · Single Binary · Zero Runtime Bloat</span>
+      <h1>Nova：单二进制 Rust 个人 AI 伙伴</h1>
+      <p class="lead">
+        把四层双时态记忆内核（L0–L3 + FTS5 trigram + sqlite-vec）、Linux Landlock 内核沙箱、两阶段懒加载 MCP、多端投递状态机与内嵌 Nova Studio PWA 编译进一个极轻可执行文件。
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#live-demo">免 Key 交互试玩记忆召回</a>
+        <a class="btn" href="https://github.com/zealxz/nova">GitHub 源码仓库</a>
+      </div>
+
+      <section class="bento">
+        <div class="card">
+          <div class="metric">&lt; 15 MiB</div>
+          <h3>单二进制低配 VPS 常驻</h3>
+          <p>静态编入 SQLite 3.x + sqlite-vec + Web Studio 静态资源；懒加载 MCP 闲置常驻 0 MiB。</p>
+        </div>
+        <div class="card">
+          <div class="metric">L0 → L3</div>
+          <h3>四层双时态记忆金字塔</h3>
+          <p>FTS5 trigram + 向量 + 1-2 跳图谱 + 时间窗四路并行 RRF 召回；旧事实非破坏性取代并留审计快照。</p>
+        </div>
+        <div class="card">
+          <div class="metric">Landlock</div>
+          <h3>内核级禁区隔离 + 污点审批</h3>
+          <p>Linux 6.8 内核硬强制只读禁区；读入外部网页/邮件后自动升级写与外发审批门槛。</p>
+        </div>
+      </section>
+
+      <section id="live-demo" class="demo-box">
+        <div class="demo-head">
+          <strong>Inspectable Brain · 交互式只读演练（零 API Key）</strong>
+          <span style="color: #5eead4; font-family: monospace;">RRF × Salience · Static Hot Prefix</span>
+        </div>
+        <div class="demo-body">
+          <div class="presets" id="presets"></div>
+          <div class="result-grid">
+            <div class="panel">
+              <div style="font-weight: 600; margin-bottom: 6px;">记忆图谱节点实时响应</div>
+              <div id="nodes"></div>
+            </div>
+            <div class="panel">
+              <div style="font-weight: 600; margin-bottom: 6px;">Turn X-Ray 召回与缓存决策</div>
+              <pre id="xray"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const NODES = [
+        { id: 'scene_health', label: 'L2 场景 · 健康与运动执行', hard: false },
+        { id: 'atom_urticaria', label: 'L1 硬约束 · 胆碱能性荨麻疹应对', hard: true },
+        { id: 'atom_q4', label: 'L1 偏好 · 2026Q4 5公里间歇跑', hard: false },
+        { id: 'atom_k1', label: 'L1 事实 · K1 透气腰靠已购入', hard: false },
+        { id: 'atom_checkup', label: 'L1 前瞻 · 年度体检复查提醒', hard: false }
+      ];
+      const SCENARIOS = [
+        {
+          query: '今晚下班想去操场跑个5公里，有什么要注意的？',
+          lit: ['scene_health', 'atom_urticaria', 'atom_q4'],
+          xray: '状态: matched (0.4ms) | 注入 L2 Scene 概览 (162 tokens)\n- 命中: [L2] 健康与运动执行场景 (GRP=0.0295, FTS=0.0164)\n- 自动带出硬约束: 运动前 30 分钟可服氯雷他定预防，运动后温水降温\n- 双时态过滤: 已屏蔽被取代的 2026Q2 旧计划\n- Hot 静态前缀未变更 -> Prompt Cache 保持命中'
+        },
+        {
+          query: '这周体检报告要重点看什么？',
+          lit: ['atom_checkup'],
+          xray: '状态: matched (0.3ms) | 命中有效时间窗内的 Foresight 信号\n- 命中: [L1 foresight] 体检复查提醒 (TMP=0.0148, FTS=0.0164)\n- 内容: 重点留意肝功能与维生素 D 水平\n- 自动过滤: 过期历史临时日程不进入上下文'
+        },
+        {
+          query: '好的收到',
+          lit: [],
+          xray: '状态: skipped (chitchat_fast_path, 0.02ms)\n- 召回数量: 0 | 额外 Token 消耗: 0\n- 直接直通主对话，零上下文膨胀'
+        }
+      ];
+
+      const presetsEl = document.getElementById('presets');
+      const nodesEl = document.getElementById('nodes');
+      const xrayEl = document.getElementById('xray');
+
+      function render(idx) {
+        presetsEl.innerHTML = '';
+        SCENARIOS.forEach((sc, i) => {
+          const btn = document.createElement('button');
+          btn.className = 'pill' + (i === idx ? ' active' : '');
+          btn.textContent = sc.query;
+          btn.onclick = () => render(i);
+          presetsEl.appendChild(btn);
+        });
+        const active = SCENARIOS[idx];
+        nodesEl.innerHTML = '';
+        NODES.forEach((n) => {
+          const span = document.createElement('span');
+          span.className = 'node' + (active.lit.includes(n.id) ? ' lit' : '') + (n.hard ? ' hard' : '');
+          span.textContent = n.label + (n.hard ? ' [免疫衰减]' : '');
+          nodesEl.appendChild(span);
+        });
+        xrayEl.textContent = active.xray;
+      }
+      render(0);
+    </script>
+  </body>
+</html>

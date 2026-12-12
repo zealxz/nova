@@ -1,0 +1,17 @@
+{
+  "name": "Nova Studio",
+  "short_name": "Nova",
+  "description": "Single-binary Rust personal AI companion with four-tier inspectable memory and live canvas.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

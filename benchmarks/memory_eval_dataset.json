@@ -1,0 +1,161 @@
+{
+  "version": "1.0",
+  "description": "Synthetic anonymized benchmark suite for Nova's four-tier bi-temporal hybrid memory engine (nova-memory).",
+  "seed_atoms": [
+    {
+      "id": "atom_health_urticaria",
+      "kind": "constraint",
+      "subject": "胆碱能性荨麻疹应对方案",
+      "content": "高热或运动出汗时容易起风团瘙痒；中高强度跑步或有氧训练前 30 分钟可按说明口服氯雷他定预防，运动后及时温水降温并避免立刻洗过烫热水澡。",
+      "tags": ["健康", "运动", "跑步", "有氧", "出汗", "胆碱能性荨麻疹", "氯雷他定"],
+      "decay_exempt": true,
+      "confidence": 1.0,
+      "valid_from": "2026-03-01T00:00:00+08:00"
+    },
+    {
+      "id": "atom_fitness_old",
+      "kind": "preference",
+      "subject": "季度运动计划",
+      "content": "2026Q2 运动计划：每周三次夜间慢跑 3 公里，无力量训练。",
+      "tags": ["运动", "计划", "跑步", "fitness"],
+      "decay_exempt": false,
+      "confidence": 0.9,
+      "valid_from": "2026-04-01T00:00:00+08:00"
+    },
+    {
+      "id": "atom_fitness_current",
+      "kind": "preference",
+      "subject": "季度运动计划",
+      "content": "2026Q4 运动方案：每周三次 5 公里间歇跑配两次自重核心训练，配速控制在 6 分以内并做好热身与降温。",
+      "tags": ["运动", "计划", "跑步", "核心训练", "fitness"],
+      "decay_exempt": false,
+      "confidence": 1.0,
+      "valid_from": "2026-10-15T00:00:00+08:00",
+      "supersedes": "atom_fitness_old",
+      "supersede_reason": "进入 Q4 后升级训练容量与结构"
+    },
+    {
+      "id": "atom_device_chair",
+      "kind": "fact",
+      "subject": "人体工学腰靠选型",
+      "content": "已对比多款办公室腰靠，型号 K1 透气网面版已购入，评价支撑度稳定；乳胶款因闷热已否决。",
+      "tags": ["设备", "办公", "腰靠", "K1", "消费决策"],
+      "decay_exempt": false,
+      "confidence": 1.0,
+      "valid_from": "2026-07-12T00:00:00+08:00"
+    },
+    {
+      "id": "atom_foresight_active",
+      "kind": "foresight",
+      "subject": "体检复查提醒",
+      "content": "需要核对年度体检血液指标报告，特别留意肝功能与维生素 D 水平。",
+      "tags": ["健康", "体检", "提醒", "报告"],
+      "decay_exempt": false,
+      "confidence": 0.95,
+      "valid_from": "2026-12-10T00:00:00+08:00",
+      "valid_to": "2026-12-20T23:59:59+08:00"
+    },
+    {
+      "id": "atom_foresight_expired",
+      "kind": "foresight",
+      "subject": "过期临时日程",
+      "content": "去年双十一凑单满减比价清单，活动已结束。",
+      "tags": ["消费", "比价", "双十一"],
+      "decay_exempt": false,
+      "confidence": 0.7,
+      "valid_from": "2025-11-01T00:00:00+08:00",
+      "valid_to": "2025-11-12T00:00:00+08:00"
+    },
+    {
+      "id": "atom_experience_style",
+      "kind": "experience",
+      "subject": "架构讨论沟通反馈",
+      "content": "在讨论分布式存储与记忆分层时，用户明确偏好直接按同行深度展开并给实证数据，不需要基础名词科普。",
+      "tags": ["沟通", "架构", "工程", "偏好"],
+      "decay_exempt": true,
+      "confidence": 1.0,
+      "valid_from": "2026-08-05T00:00:00+08:00"
+    }
+  ],
+  "seed_scenes": [
+    {
+      "uri": "nova://scenes/health-fitness",
+      "title": "健康与运动执行场景",
+      "abstract_text": "包含运动前胆碱能性荨麻疹预防用药、降温原则与当前 Q4 跑步核心训练方案。",
+      "overview_text": "1) 硬约束：存在胆碱能性荨麻疹，运动出汗易起风团瘙痒，中高强度运动前 30 分钟可服氯雷他定预防，运动后温水降温；2) 当前有效方案（2026Q4）：每周 3 次 5 公里间歇跑 + 2 次自重核心训练（已取代 Q2 的 3 公里旧方案）。",
+      "atom_ids": ["atom_health_urticaria", "atom_fitness_current"],
+      "trigger_terms": ["运动", "跑步", "健身", "5公里", "有氧", "出汗", "操场", "训练", "热身"]
+    }
+  ],
+  "seed_fables": [
+    {
+      "date": "2026-12-01",
+      "concept": "古德哈特定律",
+      "domain": "经济学",
+      "summary": "当衡量指标变成考核目标，指标本身便失去衡量价值。"
+    },
+    {
+      "date": "2026-12-05",
+      "concept": "林迪效应",
+      "domain": "复杂系统",
+      "summary": "非易逝事物的预期剩余寿命与其已存续时间成正比。"
+    }
+  ],
+  "cases": [
+    {
+      "id": "semantic_bridge_run_to_health",
+      "category": "semantic_bridge",
+      "query": "今晚下班想去操场跑个5公里，有什么要注意的？",
+      "now": "2026-12-12T18:00:00+08:00",
+      "expect_recall": true,
+      "must_contain_any": ["胆碱能性荨麻疹", "氯雷他定"],
+      "must_also_contain": ["2026Q4"],
+      "must_not_contain": ["2026Q2"]
+    },
+    {
+      "id": "bitemporal_supersession_fitness",
+      "category": "bitemporal_supersession",
+      "query": "我现在执行的季度运动计划是什么？",
+      "now": "2026-12-12T18:00:00+08:00",
+      "expect_recall": true,
+      "must_contain_any": ["2026Q4", "5 公里间歇跑"],
+      "must_not_contain": ["2026Q2 运动计划"]
+    },
+    {
+      "id": "single_hop_exact_product",
+      "category": "single_hop",
+      "query": "之前选的 K1 腰靠结论是什么？",
+      "now": "2026-12-12T18:00:00+08:00",
+      "expect_recall": true,
+      "must_contain_any": ["K1", "透气网面版已购入"],
+      "must_not_contain": []
+    },
+    {
+      "id": "foresight_active_window",
+      "category": "temporal_foresight",
+      "query": "这周健康体检报告需要重点看什么？",
+      "now": "2026-12-12T18:00:00+08:00",
+      "expect_recall": true,
+      "must_contain_any": ["肝功能", "维生素 D"],
+      "must_not_contain": ["双十一"]
+    },
+    {
+      "id": "chitchat_zero_bloat_skip",
+      "category": "abstention",
+      "query": "好的收到",
+      "now": "2026-12-12T18:00:00+08:00",
+      "expect_recall": false,
+      "must_contain_any": [],
+      "must_not_contain": ["胆碱能性荨麻疹", "K1"]
+    },
+    {
+      "id": "unrelated_query_no_hallucination",
+      "category": "abstention",
+      "query": "Rust 里的 Send 和 Sync trait 在异步运行时如何协同？",
+      "now": "2026-12-12T18:00:00+08:00",
+      "expect_recall": false,
+      "must_contain_any": [],
+      "must_not_contain": ["胆碱能性荨麻疹", "双十一"]
+    }
+  ]
+}

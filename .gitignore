@@ -1,0 +1,35 @@
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# Frontend & showcase builds
+/web/node_modules/
+/web/dist/
+*.tsbuildinfo
+/site/node_modules/
+/site/dist/
+
+# Private runtime data & secrets (MUST NEVER BE COMMITTED)
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+.nova/
+nova_home/
+SOUL.local.md
+USER.local.md
+MEMORY.local.md
+weixin_account.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
