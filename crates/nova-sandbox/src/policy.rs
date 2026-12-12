@@ -246,17 +246,36 @@ pub fn normalize_path(path: &Path) -> PathBuf {
             .unwrap_or_else(|_| PathBuf::from("."))
             .join(path)
     };
-    let mut stack = PathBuf::new();
+    let mut lexical = PathBuf::new();
     for comp in abs.components() {
         match comp {
             Component::CurDir => {}
             Component::ParentDir => {
-                stack.pop();
+                lexical.pop();
             }
-            other => stack.push(other.as_os_str()),
+            other => lexical.push(other.as_os_str()),
         }
     }
-    strip_windows_verbatim(stack)
+
+    // Walk up to the nearest existing ancestor and canonicalize it so symlinked parents
+    // (such as macOS /var -> /private/var or symlinked workspaces on Linux) still match
+    // canonical readonly_zones and denied_paths for not-yet-created target files.
+    let mut probe = lexical.as_path();
+    let mut tail: Vec<std::ffi::OsString> = Vec::new();
+    while let Some(parent) = probe.parent() {
+        if let Some(name) = probe.file_name() {
+            tail.push(name.to_os_string());
+        }
+        if let Ok(mut resolved) = std::fs::canonicalize(parent) {
+            for seg in tail.into_iter().rev() {
+                resolved.push(seg);
+            }
+            return strip_windows_verbatim(resolved);
+        }
+        probe = parent;
+    }
+
+    strip_windows_verbatim(lexical)
 }
 
 fn strip_windows_verbatim(p: PathBuf) -> PathBuf {
