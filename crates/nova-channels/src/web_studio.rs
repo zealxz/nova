@@ -7,12 +7,18 @@ use axum::extract::{OriginalUri, Path as AxumPath, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use futures_util::stream::{self, Stream};
 use hmac::{Hmac, Mac};
-use nova_core::{ChannelKind, NovaConfig, NovaHome, TraceRecorder};
-use nova_memory::{MemoryStore, RecallEngine, RecallQuery, Reflector};
+use nova_core::config::McpServerConfig;
+use nova_core::{
+    Attachment, ChannelKind, HttpLlmProvider, ModelProfile, NovaConfig, NovaHome, ProviderKind,
+    SecretString, TraceRecorder, builtin_provider_templates, upsert_env_vars,
+};
+use nova_memory::{
+    AtomKind, MemoryStore, NewAtomInput, RecallEngine, RecallQuery, Reflector, Visibility,
+};
 use nova_sandbox::probe_sandbox_status;
 use nova_scheduler::NovaScheduler;
 use nova_tools::LazyMcpPool;
@@ -68,6 +74,110 @@ struct CreateThreadRequest {
 struct ChatSubmitRequest {
     message: String,
     reasoning_effort: Option<String>,
+    model_profile_id: Option<String>,
+    #[serde(default)]
+    attachments: Vec<Attachment>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RegenerateRequest {
+    reasoning_effort: Option<String>,
+    model_profile_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct UpsertModelRequest {
+    id: String,
+    label: String,
+    #[serde(default)]
+    provider_preset: String,
+    #[serde(default)]
+    kind: ProviderKind,
+    base_url: String,
+    #[serde(default)]
+    api_key_env: String,
+    /// Optional raw API key stored strictly in `$NOVA_HOME/.env` (0600), never returned via API.
+    #[serde(default)]
+    api_key: Option<String>,
+    model: String,
+    #[serde(default)]
+    context_length: Option<usize>,
+    #[serde(default)]
+    reasoning_effort: Option<String>,
+    #[serde(default)]
+    preserve_reasoning_content: bool,
+    #[serde(default)]
+    allow_disable_thinking: bool,
+    #[serde(default)]
+    disable_thinking: bool,
+    #[serde(default)]
+    supports_vision: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct TestModelRequest {
+    profile_id: Option<String>,
+    kind: Option<ProviderKind>,
+    base_url: Option<String>,
+    model: Option<String>,
+    api_key: Option<String>,
+    api_key_env: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct CreateAtomRequest {
+    kind: String,
+    subject: String,
+    content: String,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    decay_exempt: bool,
+    #[serde(default)]
+    visibility: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct UpdateAtomRequest {
+    subject: String,
+    content: String,
+    #[serde(default)]
+    tags: Vec<String>,
+    #[serde(default)]
+    decay_exempt: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct SaveHotFileRequest {
+    content: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct ToggleJobRequest {
+    enabled: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct UpsertMcpRequest {
+    name: String,
+    #[serde(default = "default_stdio_transport")]
+    transport: String,
+    #[serde(default)]
+    command: String,
+    #[serde(default)]
+    args: Vec<String>,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    tier: Option<String>,
+    #[serde(default)]
+    idle_ttl_secs: Option<u64>,
+    #[serde(default)]
+    description: String,
+}
+
+fn default_stdio_transport() -> String {
+    "stdio".to_string()
 }
 
 #[derive(Debug, Deserialize)]
@@ -108,12 +218,31 @@ pub fn build_router(state: WebStudioState) -> Router {
             "/threads",
             get(handle_list_threads).post(handle_create_thread),
         )
+        .route(
+            "/threads/{id}",
+            patch(handle_rename_thread).delete(handle_delete_thread),
+        )
         .route("/threads/{id}/messages", get(handle_thread_messages))
         .route("/threads/{id}/chat", post(handle_chat_submit))
+        .route("/threads/{id}/cancel", post(handle_chat_cancel))
+        .route("/threads/{id}/regenerate", post(handle_chat_regenerate))
+        .route("/models", get(handle_list_models).post(handle_upsert_model))
+        .route("/models/test", post(handle_test_model))
+        .route("/models/{id}", delete(handle_delete_model))
         .route("/memory/stats", get(handle_memory_stats))
         .route("/memory/graph", get(handle_memory_graph))
         .route("/memory/recall", post(handle_memory_recall))
         .route("/memory/reflect", post(handle_memory_reflect))
+        .route(
+            "/memory/atoms",
+            get(handle_list_atoms).post(handle_create_atom),
+        )
+        .route(
+            "/memory/atoms/{id}",
+            patch(handle_update_atom).delete(handle_delete_atom),
+        )
+        .route("/memory/hot", get(handle_get_hot_files))
+        .route("/memory/hot/{file}", put(handle_save_hot_file))
         .route("/memory/supersessions", get(handle_supersessions))
         .route("/memory/proposals", get(handle_list_proposals))
         .route(
@@ -128,6 +257,12 @@ pub fn build_router(state: WebStudioState) -> Router {
         .route("/approvals/{id}/decide", post(handle_decide_approval))
         .route("/delivery/status", get(handle_delivery_status))
         .route("/scheduler/jobs", get(handle_list_jobs))
+        .route("/scheduler/jobs/{id}/toggle", post(handle_toggle_job))
+        .route("/scheduler/jobs/{id}/run", post(handle_run_job_now))
+        .route("/skills", get(handle_list_skills))
+        .route("/mcp", get(handle_list_mcp).post(handle_upsert_mcp))
+        .route("/mcp/{name}", delete(handle_delete_mcp))
+        .route("/mcp/{name}/inspect", post(handle_inspect_mcp))
         .route("/widgets", get(handle_readonly_widgets))
         .route("/internal/notify", post(handle_internal_notify))
         .fallback(|| async {
@@ -275,6 +410,11 @@ fn require_auth(
 
 async fn handle_health(State(state): State<WebStudioState>) -> Json<HealthResponse> {
     let mcp = state.mcp_pool.status().await;
+    let primary_model = state
+        .orchestrator
+        .router()
+        .model_for(nova_core::ModelTier::Primary)
+        .await;
     Json(HealthResponse {
         status: "ok",
         version: env!("CARGO_PKG_VERSION"),
@@ -282,7 +422,7 @@ async fn handle_health(State(state): State<WebStudioState>) -> Json<HealthRespon
         sandbox: probe_sandbox_status(&state.cfg.sandbox.driver),
         mcp,
         auth_required: auth_required(&state),
-        primary_model: state.cfg.providers.primary.model.clone(),
+        primary_model,
     })
 }
 
@@ -448,23 +588,429 @@ async fn handle_chat_submit(
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     require_auth(&state, &headers)?;
     let text = req.message.trim().to_string();
-    if text.is_empty() {
+    if text.is_empty() && req.attachments.is_empty() {
         return Err((
             StatusCode::BAD_REQUEST,
-            Json(json!({ "error": "message cannot be empty" })),
+            Json(json!({ "error": "message or attachment required" })),
         ));
     }
     let orch = Arc::clone(&state.orchestrator);
     let tid = thread_id.clone();
     let effort = req.reasoning_effort.clone();
+    let model_profile_id = req.model_profile_id.clone();
+    let attachments = req.attachments;
     tokio::spawn(async move {
         let _ = orch
-            .run_turn(&tid, &text, ChannelKind::WebStudio, effort)
+            .run_turn_with_options(
+                &tid,
+                &text,
+                ChannelKind::WebStudio,
+                effort,
+                model_profile_id,
+                attachments,
+                true,
+            )
             .await;
     });
     Ok(Json(
         json!({ "status": "accepted", "thread_id": thread_id }),
     ))
+}
+
+async fn handle_rename_thread(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+    Json(req): Json<CreateThreadRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let ok = state
+        .store
+        .rename_thread(&id, &req.title)
+        .map_err(internal_err)?;
+    Ok(Json(
+        json!({ "ok": ok, "id": id, "title": req.title.trim() }),
+    ))
+}
+
+async fn handle_delete_thread(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let ok = state.store.delete_thread(&id).map_err(|e| {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": e.to_string() })),
+        )
+    })?;
+    Ok(Json(json!({ "ok": ok, "id": id })))
+}
+
+async fn handle_chat_cancel(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let cancelled = state.orchestrator.cancel_thread_run(&id).await;
+    Ok(Json(json!({ "ok": true, "cancelled": cancelled })))
+}
+
+async fn handle_chat_regenerate(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(thread_id): AxumPath<String>,
+    Json(req): Json<RegenerateRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let Some(last_user_text) = state
+        .store
+        .delete_last_assistant_message(&thread_id)
+        .map_err(internal_err)?
+    else {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "no user message to regenerate" })),
+        ));
+    };
+    let orch = Arc::clone(&state.orchestrator);
+    let tid = thread_id.clone();
+    tokio::spawn(async move {
+        let _ = orch
+            .run_turn_with_options(
+                &tid,
+                &last_user_text,
+                ChannelKind::WebStudio,
+                req.reasoning_effort,
+                req.model_profile_id,
+                Vec::new(),
+                false,
+            )
+            .await;
+    });
+    Ok(Json(
+        json!({ "status": "accepted", "thread_id": thread_id }),
+    ))
+}
+
+async fn handle_list_models(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let models = state.orchestrator.router().list_profile_statuses().await;
+    let templates = builtin_provider_templates();
+    Ok(Json(json!({ "models": models, "templates": templates })))
+}
+
+async fn handle_upsert_model(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    Json(req): Json<UpsertModelRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let clean_id = req.id.trim().to_string();
+    if clean_id.is_empty() || req.model.trim().is_empty() || req.base_url.trim().is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "id, base_url, and model are required" })),
+        ));
+    }
+    let env_key_name = if req.api_key_env.trim().is_empty() {
+        if req.provider_preset == "ollama" {
+            String::new()
+        } else {
+            format!(
+                "NOVA_{}_API_KEY",
+                clean_id
+                    .to_ascii_uppercase()
+                    .replace(|c: char| !c.is_ascii_alphanumeric(), "_")
+            )
+        }
+    } else {
+        req.api_key_env.trim().to_string()
+    };
+
+    if let Some(raw_key) = &req.api_key {
+        let trimmed_key = raw_key.trim();
+        if !trimmed_key.is_empty() && !env_key_name.is_empty() {
+            upsert_env_vars(&state.home.env_path(), &[(&env_key_name, trimmed_key)])
+                .map_err(internal_err)?;
+        }
+    }
+
+    let profile = ModelProfile {
+        id: clean_id.clone(),
+        label: if req.label.trim().is_empty() {
+            req.model.trim().to_string()
+        } else {
+            req.label.trim().to_string()
+        },
+        provider_preset: if req.provider_preset.trim().is_empty() {
+            "custom".to_string()
+        } else {
+            req.provider_preset.trim().to_string()
+        },
+        kind: req.kind,
+        base_url: req.base_url.trim().trim_end_matches('/').to_string(),
+        api_key_env: env_key_name,
+        model: req.model.trim().to_string(),
+        context_length: req.context_length.unwrap_or(128_000),
+        reasoning_effort: req.reasoning_effort,
+        preserve_reasoning_content: req.preserve_reasoning_content,
+        allow_disable_thinking: req.allow_disable_thinking,
+        disable_thinking: req.disable_thinking,
+        supports_vision: req.supports_vision,
+        timeout_secs: 180,
+        max_tokens: 4096,
+    };
+
+    let mut next_cfg = state.orchestrator.config_snapshot().await;
+    match clean_id.as_str() {
+        "primary" => next_cfg.providers.primary = profile.to_provider_config(),
+        "worker" => next_cfg.providers.worker = profile.to_provider_config(),
+        "fast" => next_cfg.providers.fast = profile.to_provider_config(),
+        _ => {}
+    }
+    if let Some(existing) = next_cfg
+        .providers
+        .models
+        .iter_mut()
+        .find(|m| m.id == clean_id)
+    {
+        *existing = profile;
+    } else {
+        next_cfg.providers.models.push(profile);
+    }
+
+    state
+        .orchestrator
+        .update_config_and_reload(next_cfg, &state.home)
+        .await
+        .map_err(internal_err)?;
+
+    let models = state.orchestrator.router().list_profile_statuses().await;
+    Ok(Json(json!({ "ok": true, "models": models })))
+}
+
+async fn handle_delete_model(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    if matches!(id.as_str(), "primary" | "worker" | "fast") {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(
+                json!({ "error": "built-in tiers (primary/worker/fast) cannot be deleted; edit them instead" }),
+            ),
+        ));
+    }
+    let mut next_cfg = state.orchestrator.config_snapshot().await;
+    next_cfg.providers.models.retain(|m| m.id != id);
+    state
+        .orchestrator
+        .update_config_and_reload(next_cfg, &state.home)
+        .await
+        .map_err(internal_err)?;
+    let models = state.orchestrator.router().list_profile_statuses().await;
+    Ok(Json(json!({ "ok": true, "models": models })))
+}
+
+async fn handle_test_model(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    Json(req): Json<TestModelRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let (_, env_map) = NovaConfig::load_from_home(&state.home).map_err(internal_err)?;
+    let cfg_snap = state.orchestrator.config_snapshot().await;
+
+    let (p_cfg, key_secret) = if let Some(pid) = req.profile_id.as_deref()
+        && req.base_url.is_none()
+    {
+        let prof = cfg_snap
+            .providers
+            .effective_models()
+            .into_iter()
+            .find(|m| m.id == pid)
+            .ok_or_else(|| {
+                (
+                    StatusCode::NOT_FOUND,
+                    Json(json!({ "error": format!("model profile '{pid}' not found") })),
+                )
+            })?;
+        let key = req
+            .api_key
+            .filter(|s| !s.trim().is_empty())
+            .map(SecretString::new)
+            .or_else(|| NovaConfig::resolve_secret(&prof.api_key_env, &env_map))
+            .unwrap_or_default();
+        (prof.to_provider_config(), key)
+    } else {
+        let base_url = req.base_url.unwrap_or_default();
+        let model = req.model.unwrap_or_default();
+        if base_url.trim().is_empty() || model.trim().is_empty() {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "base_url and model are required for connection test" })),
+            ));
+        }
+        let env_name = req.api_key_env.unwrap_or_default();
+        let key = req
+            .api_key
+            .filter(|s| !s.trim().is_empty())
+            .map(SecretString::new)
+            .or_else(|| NovaConfig::resolve_secret(&env_name, &env_map))
+            .unwrap_or_default();
+        let p_cfg = nova_core::ProviderConfig {
+            kind: req.kind.unwrap_or(ProviderKind::OpenaiChat),
+            base_url: base_url.trim().trim_end_matches('/').to_string(),
+            api_key_env: env_name,
+            model: model.trim().to_string(),
+            context_length: 128_000,
+            reasoning_effort: Some("low".to_string()),
+            preserve_reasoning_content: false,
+            allow_disable_thinking: true,
+            disable_thinking: false,
+            timeout_secs: 20,
+            max_tokens: 16,
+        };
+        (p_cfg, key)
+    };
+
+    let probe_client = HttpLlmProvider::new("probe", p_cfg, key_secret).map_err(internal_err)?;
+    let res = probe_client.probe_connection().await;
+    Ok(Json(serde_json::to_value(res).unwrap_or(Value::Null)))
+}
+
+async fn handle_list_atoms(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let atoms = state
+        .store
+        .list_active_atoms(None, 200)
+        .map_err(internal_err)?;
+    Ok(Json(json!({ "atoms": atoms })))
+}
+
+async fn handle_create_atom(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    Json(req): Json<CreateAtomRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let parsed_kind = AtomKind::parse(&req.kind).map_err(|e| {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": e.to_string() })),
+        )
+    })?;
+    let vis = req
+        .visibility
+        .as_deref()
+        .map(Visibility::parse)
+        .unwrap_or(Visibility::Private);
+    let out = state
+        .store
+        .retain_atom(NewAtomInput {
+            id: None,
+            kind: parsed_kind,
+            subject: req.subject,
+            content: req.content,
+            tags: req.tags,
+            confidence: 1.0,
+            decay_exempt: req.decay_exempt || parsed_kind == AtomKind::Constraint,
+            visibility: vis,
+            valid_from: None,
+            valid_to: None,
+            supersedes_id: None,
+            supersede_reason: None,
+            provenance: json!({ "source": "web_studio" }),
+        })
+        .map_err(internal_err)?;
+    Ok(Json(serde_json::to_value(out).unwrap_or(Value::Null)))
+}
+
+async fn handle_update_atom(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+    Json(req): Json<UpdateAtomRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let ok = state
+        .store
+        .update_atom(&id, &req.subject, &req.content, &req.tags, req.decay_exempt)
+        .map_err(internal_err)?;
+    Ok(Json(json!({ "ok": ok, "id": id })))
+}
+
+async fn handle_delete_atom(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let ok = state.store.delete_atom(&id).map_err(internal_err)?;
+    Ok(Json(json!({ "ok": ok, "id": id })))
+}
+
+async fn handle_get_hot_files(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let cfg = state.orchestrator.config_snapshot().await;
+    let soul = std::fs::read_to_string(state.home.soul_path()).unwrap_or_default();
+    let user = std::fs::read_to_string(state.home.user_path()).unwrap_or_default();
+    let memory = std::fs::read_to_string(state.home.memory_md_path()).unwrap_or_default();
+    Ok(Json(json!({
+        "files": [
+            { "name": "SOUL.md", "content": soul, "max_chars": cfg.memory.hot_soul_max_chars },
+            { "name": "USER.md", "content": user, "max_chars": cfg.memory.hot_user_max_chars },
+            { "name": "MEMORY.md", "content": memory, "max_chars": cfg.memory.hot_memory_max_chars }
+        ]
+    })))
+}
+
+async fn handle_save_hot_file(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(file): AxumPath<String>,
+    Json(req): Json<SaveHotFileRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let target = match file.as_str() {
+        "SOUL.md" => state.home.soul_path(),
+        "USER.md" => state.home.user_path(),
+        "MEMORY.md" => state.home.memory_md_path(),
+        _ => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "only SOUL.md, USER.md, and MEMORY.md are editable" })),
+            ));
+        }
+    };
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent).map_err(internal_err)?;
+    }
+    std::fs::write(&target, &req.content).map_err(internal_err)?;
+    state
+        .orchestrator
+        .reload_hot_context(&state.home)
+        .await
+        .map_err(internal_err)?;
+    Ok(Json(json!({
+        "ok": true,
+        "file": file,
+        "chars": req.content.chars().count()
+    })))
 }
 
 async fn handle_memory_stats(
@@ -645,6 +1191,149 @@ async fn handle_list_jobs(
     Ok(Json(json!({ "jobs": jobs })))
 }
 
+async fn handle_toggle_job(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+    Json(req): Json<ToggleJobRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let ok = state
+        .scheduler
+        .set_job_enabled(&id, req.enabled)
+        .map_err(internal_err)?;
+    Ok(Json(json!({ "ok": ok, "id": id, "enabled": req.enabled })))
+}
+
+async fn handle_run_job_now(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let cfg = state.orchestrator.config_snapshot().await;
+    let res = state
+        .scheduler
+        .trigger_job_now(&id, cfg.memory.decay_half_life_days)
+        .map_err(internal_err)?;
+    Ok(Json(res))
+}
+
+async fn handle_list_skills(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let skills: Vec<Value> = state
+        .orchestrator
+        .tools()
+        .skill_loader()
+        .list()
+        .iter()
+        .map(|s| {
+            json!({
+                "name": s.name,
+                "description": s.description,
+                "path": s.path.display().to_string(),
+            })
+        })
+        .collect();
+    Ok(Json(json!({ "skills": skills })))
+}
+
+async fn handle_list_mcp(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let status = state.mcp_pool.status().await;
+    let configs = state.mcp_pool.list_configs();
+    Ok(Json(json!({ "status": status, "configs": configs })))
+}
+
+async fn handle_upsert_mcp(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    Json(req): Json<UpsertMcpRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let clean_name = req.name.trim().to_string();
+    if clean_name.is_empty()
+        || !clean_name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "invalid MCP server name (use letters, digits, _ or -)" })),
+        ));
+    }
+    if req.transport == "stdio" && req.command.trim().is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "stdio MCP server requires a command" })),
+        ));
+    }
+    let mut next_cfg = state.orchestrator.config_snapshot().await;
+    next_cfg.mcp_servers.insert(
+        clean_name.clone(),
+        McpServerConfig {
+            transport: req.transport,
+            command: req.command.trim().to_string(),
+            args: req.args,
+            url: req.url.trim().to_string(),
+            env: std::collections::HashMap::new(),
+            idle_ttl_secs: req.idle_ttl_secs.unwrap_or(900),
+            timeout_secs: 60,
+            tier: req.tier.unwrap_or_else(|| "local_write".to_string()),
+            description: req.description.trim().to_string(),
+        },
+    );
+    state
+        .orchestrator
+        .update_config_and_reload(next_cfg, &state.home)
+        .await
+        .map_err(internal_err)?;
+    let status = state.mcp_pool.status().await;
+    Ok(Json(
+        json!({ "ok": true, "name": clean_name, "status": status }),
+    ))
+}
+
+async fn handle_delete_mcp(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(name): AxumPath<String>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let mut next_cfg = state.orchestrator.config_snapshot().await;
+    next_cfg.mcp_servers.remove(&name);
+    state
+        .orchestrator
+        .update_config_and_reload(next_cfg, &state.home)
+        .await
+        .map_err(internal_err)?;
+    let status = state.mcp_pool.status().await;
+    Ok(Json(json!({ "ok": true, "status": status })))
+}
+
+async fn handle_inspect_mcp(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    AxumPath(name): AxumPath<String>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    match state.mcp_pool.inspect_namespace(&name).await {
+        Ok(v) => Ok(Json(v)),
+        Err(e) => Ok(Json(json!({
+            "namespace": name,
+            "ok": false,
+            "error": e.to_string(),
+            "tools": []
+        }))),
+    }
+}
+
 /// Exposes optional read-only JSON status widgets configured strictly inside personal `NOVA_HOME`.
 async fn handle_readonly_widgets(
     State(state): State<WebStudioState>,
@@ -756,10 +1445,10 @@ mod tests {
             .retain_atom(NewAtomInput {
                 id: None,
                 kind: AtomKind::Constraint,
-                subject: "健康/运动禁忌".to_string(),
-                content: "胆碱能性荨麻疹：中高强度运动前需提前服用氯雷他定，严格避免突然升温出汗"
+                subject: "Dietary Allergy Safeguard".to_string(),
+                content: "Severe peanut and tree-nut allergy: avoid peanut oil, satay sauce, and crushed nut toppings; ask kitchen about cross-contamination."
                     .to_string(),
-                tags: vec!["health".into(), "exercise".into()],
+                tags: vec!["allergy".into(), "dining".into()],
                 confidence: 1.0,
                 decay_exempt: true,
                 visibility: Visibility::Private,
@@ -775,12 +1464,12 @@ mod tests {
         };
         store
             .upsert_scene(
-                "nova://scenes/health_exercise",
-                "健康与运动执行场景",
-                "跑步、健身等运动类问题强制关联胆碱能性荨麻疹防护约束。",
-                "运动前提前服用氯雷他定。",
+                "nova://scenes/dining_safety",
+                "Dining & Allergy Safeguard",
+                "Restaurant and Thai dinner queries enforce severe peanut and tree-nut allergy constraints.",
+                "Never recommend dishes using peanut oil or satay peanut sauce.",
                 std::slice::from_ref(&atom_id),
-                &["跑步".into(), "5公里".into(), "操场".into()],
+                &["泰餐".into(), "Thai".into(), "dinner".into()],
                 Visibility::Private,
             )
             .unwrap();
@@ -914,11 +1603,11 @@ mod tests {
             .unwrap()
             .to_string();
 
-        // Authenticated recall hits L1+L2 medical constraint for running
+        // Authenticated recall hits L1+L2 allergy constraint for Thai dinner
         let recall_resp = client
             .post(format!("{base}/hub/api/memory/recall"))
             .header(header::COOKIE, &cookie_hdr)
-            .json(&json!({ "query": "今晚想去操场跑个5公里" }))
+            .json(&json!({ "query": "今晚想约朋友吃顿泰餐，有什么推荐吗？" }))
             .send()
             .await
             .unwrap();
@@ -926,7 +1615,7 @@ mod tests {
         let recall_json: Value = recall_resp.json().await.unwrap();
         assert!(!recall_json["skipped"].as_bool().unwrap());
         let body_str = recall_json.to_string();
-        assert!(body_str.contains("胆碱能性荨麻疹"));
+        assert!(body_str.contains("peanut"));
 
         // Embedded SPA index serves cleanly at /hub/ and static assets serve with 200
         let resp = client.get(format!("{base}/hub/")).send().await.unwrap();
@@ -949,5 +1638,86 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(missing_api.status(), StatusCode::NOT_FOUND);
+
+        // v0.2.0 Models hot-reload & provider templates API
+        let models_resp = client
+            .get(format!("{base}/hub/api/models"))
+            .header(header::COOKIE, &cookie_hdr)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(models_resp.status(), StatusCode::OK);
+        let models_json: Value = models_resp.json().await.unwrap();
+        assert!(models_json["templates"].as_array().unwrap().len() >= 7);
+
+        let upsert_model = client
+            .post(format!("{base}/hub/api/models"))
+            .header(header::COOKIE, &cookie_hdr)
+            .json(&json!({
+                "id": "local_ollama",
+                "label": "Ollama Qwen3",
+                "provider_preset": "ollama",
+                "kind": "openai_chat",
+                "base_url": "http://127.0.0.1:11434/v1",
+                "model": "qwen3:14b",
+                "allow_disable_thinking": true,
+                "supports_vision": true
+            }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(upsert_model.status(), StatusCode::OK);
+        let upserted: Value = upsert_model.json().await.unwrap();
+        assert!(upserted.to_string().contains("local_ollama"));
+
+        // v0.2.0 Memory Atom CRUD + Hot file allowlist security guard
+        let created_atom = client
+            .post(format!("{base}/hub/api/memory/atoms"))
+            .header(header::COOKIE, &cookie_hdr)
+            .json(&json!({
+                "kind": "constraint",
+                "subject": "Peanut allergy",
+                "content": "Strictly avoid peanut sauce",
+                "tags": ["allergy", "peanut"],
+                "decay_exempt": true
+            }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(created_atom.status(), StatusCode::OK);
+        let created_json: Value = created_atom.json().await.unwrap();
+        let new_id = created_json["id"].as_str().unwrap().to_string();
+
+        let patched = client
+            .patch(format!("{base}/hub/api/memory/atoms/{new_id}"))
+            .header(header::COOKIE, &cookie_hdr)
+            .json(&json!({
+                "subject": "Peanut & tree-nut allergy",
+                "content": "Avoid peanut and satay sauce",
+                "tags": ["allergy", "peanut", "satay"],
+                "decay_exempt": true
+            }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(patched.status(), StatusCode::OK);
+
+        let bad_hot = client
+            .put(format!("{base}/hub/api/memory/hot/.env"))
+            .header(header::COOKIE, &cookie_hdr)
+            .json(&json!({ "content": "hacked" }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(bad_hot.status(), StatusCode::BAD_REQUEST);
+
+        let good_hot = client
+            .put(format!("{base}/hub/api/memory/hot/SOUL.md"))
+            .header(header::COOKIE, &cookie_hdr)
+            .json(&json!({ "content": "# Nova\nDirect and thoughtful." }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(good_hot.status(), StatusCode::OK);
     }
 }

@@ -23,6 +23,13 @@ export interface HealthResponse {
   primary_model: string;
 }
 
+export interface Attachment {
+  name: string;
+  mime_type: string;
+  data_url?: string;
+  text_content?: string;
+}
+
 export interface ThreadSummary {
   id: string;
   title: string;
@@ -38,6 +45,8 @@ export interface ChatMessage {
   content: string;
   reasoning_content?: string | null;
   channel?: string | null;
+  attachments?: Attachment[];
+  model?: string | null;
   created_at: string;
 }
 
@@ -62,30 +71,6 @@ export interface RecallOutcome {
   hits: RecallSignalBreakdown[];
 }
 
-export interface GraphNodeView {
-  id: string;
-  label: string;
-  layer: string;
-  kind: string;
-  uri: string;
-  decay_exempt: boolean;
-  salience: number;
-  summary: string;
-}
-
-export interface GraphEdge {
-  source_key: string;
-  target_type: string;
-  target_id: string;
-  relation: string;
-  weight: number;
-}
-
-export interface GraphSnapshot {
-  nodes: GraphNodeView[];
-  edges: GraphEdge[];
-}
-
 export interface MemoryStats {
   atoms_active: number;
   atoms_superseded: number;
@@ -98,13 +83,52 @@ export interface MemoryStats {
   messages_l0: number;
 }
 
+export interface MemoryAtom {
+  id: string;
+  kind: 'fact' | 'constraint' | 'preference' | 'experience' | 'foresight';
+  subject: string;
+  content: string;
+  tags: string[];
+  confidence: number;
+  salience: number;
+  decay_exempt: boolean;
+  visibility: 'private' | 'shared';
+  valid_from: string;
+  valid_to?: string | null;
+  updated_at: string;
+}
+
+export interface GraphNodeView {
+  id: string;
+  uri: string;
+  layer: 'L1' | 'L2';
+  kind: string;
+  label: string;
+  summary: string;
+  salience: number;
+  decay_exempt: boolean;
+}
+
+export interface GraphEdgeView {
+  source_key: string;
+  target_type: string;
+  target_id: string;
+  relation: string;
+  weight: number;
+}
+
+export interface GraphSnapshot {
+  nodes: GraphNodeView[];
+  edges: GraphEdgeView[];
+}
+
 export interface SupersessionEntry {
   id: number;
   table_name: string;
   record_id: string;
-  new_record_id?: string | null;
-  slot_key?: string | null;
-  snapshot_json: Record<string, unknown>;
+  new_record_id: string;
+  slot_key: string;
+  snapshot_json: string;
   superseded_at: string;
   reason?: string | null;
 }
@@ -117,7 +141,12 @@ export interface L3Proposal {
   rationale: string;
   status: string;
   created_at: string;
-  resolved_at?: string | null;
+}
+
+export interface HotFileEntry {
+  name: 'SOUL.md' | 'USER.md' | 'MEMORY.md';
+  content: string;
+  max_chars: number;
 }
 
 export interface Artifact {
@@ -125,6 +154,7 @@ export interface Artifact {
   kind: 'markdown' | 'mermaid' | 'drawio_xml' | 'html' | 'code' | 'diff';
   title: string;
   content: string;
+  source_thread_id?: string | null;
   created_at: string;
 }
 
@@ -152,8 +182,6 @@ export interface TraceSummary {
   thread_id: string;
   channel: string;
   model_name: string;
-  started_at: string;
-  finished_at?: string | null;
   status: string;
   tainted: boolean;
   prompt_tokens: number;
@@ -161,6 +189,8 @@ export interface TraceSummary {
   cache_read_tokens: number;
   cache_hit_pct: number;
   total_cost_usd: number;
+  started_at: string;
+  finished_at?: string | null;
 }
 
 export interface ScheduledJob {
@@ -169,6 +199,7 @@ export interface ScheduledJob {
   cron_expr: string;
   lane: string;
   mode: string;
+  payload: string;
   urgency: string;
   enabled: boolean;
   last_run_at?: string | null;
@@ -179,22 +210,75 @@ export interface ScheduledJob {
 export interface DeliveryStatusSnapshot {
   pending_weixin_digests: Array<{
     id: number;
+    category: string;
     title: string;
     summary: string;
-    article_id?: string | null;
     created_at: string;
   }>;
   recent_outbox: Array<{
     id: string;
-    category: string;
-    title: string;
-    primary_channel: string;
-    final_channel: string;
+    channel: string;
     status: string;
-    detail?: string | null;
+    detail: string;
     created_at: string;
   }>;
   articles_count: number;
+}
+
+export type ProviderKind = 'openai_chat' | 'openai_responses' | 'anthropic_messages';
+
+export interface ModelProfileStatus {
+  id: string;
+  label: string;
+  provider_preset: string;
+  kind: ProviderKind;
+  base_url: string;
+  api_key_env: string;
+  model: string;
+  context_length: number;
+  reasoning_effort?: string | null;
+  preserve_reasoning_content: boolean;
+  allow_disable_thinking: boolean;
+  disable_thinking: boolean;
+  supports_vision: boolean;
+  has_api_key: boolean;
+  requires_api_key: boolean;
+}
+
+export interface ProviderTemplate {
+  id: string;
+  name: string;
+  kind: ProviderKind;
+  default_base_url: string;
+  default_api_key_env: string;
+  suggested_models: string[];
+  requires_api_key: boolean;
+  supports_vision: boolean;
+  allow_disable_thinking: boolean;
+}
+
+export interface ProviderTestResult {
+  ok: boolean;
+  latency_ms: number;
+  status_code: number;
+  detail: string;
+}
+
+export interface SkillEntry {
+  name: string;
+  description: string;
+  path: string;
+}
+
+export interface McpServerConfigView {
+  transport: string;
+  command: string;
+  args: string[];
+  url: string;
+  idle_ttl_secs: number;
+  timeout_secs: number;
+  tier: string;
+  description: string;
 }
 
 export type AgUiEvent =
@@ -209,10 +293,45 @@ export type AgUiEvent =
       hits: RecallSignalBreakdown[];
     }
   | { type: 'REASONING_DELTA'; run_id: string; delta: string }
-  | { type: 'TOOL_CALL_START'; run_id: string; tool_call_id: string; tool_name: string; tier: string; tainted: boolean }
-  | { type: 'TOOL_CALL_END'; run_id: string; tool_call_id: string; tool_name: string; ok: boolean; preview: string; duration_ms: number }
-  | { type: 'APPROVAL_REQUIRED'; run_id: string; approval_id: string; tool_name: string; reason: string; tainted: boolean; arguments_preview: string }
+  | {
+      type: 'TOOL_CALL_START';
+      run_id: string;
+      tool_call_id: string;
+      tool_name: string;
+      tier: string;
+      tainted: boolean;
+    }
+  | {
+      type: 'TOOL_CALL_END';
+      run_id: string;
+      tool_call_id: string;
+      tool_name: string;
+      ok: boolean;
+      preview: string;
+      duration_ms: number;
+    }
+  | {
+      type: 'APPROVAL_REQUIRED';
+      run_id: string;
+      approval_id: string;
+      tool_name: string;
+      reason: string;
+      tainted: boolean;
+      arguments_preview: string;
+    }
   | { type: 'TEXT_DELTA'; run_id: string; delta: string }
   | { type: 'ARTIFACT_CREATED'; run_id: string; artifact: Artifact }
-  | { type: 'RUN_FINISHED'; run_id: string; thread_id: string; elapsed_ms: number; usage: { prompt_tokens: number; completion_tokens: number; cache_read_tokens: number } }
+  | {
+      type: 'RUN_FINISHED';
+      run_id: string;
+      thread_id: string;
+      usage: {
+        prompt_tokens: number;
+        completion_tokens: number;
+        cache_read_tokens: number;
+        estimated_cost_usd: number;
+      };
+      elapsed_ms: number;
+    }
+  | { type: 'RUN_CANCELLED'; run_id: string; thread_id: string }
   | { type: 'RUN_ERROR'; run_id: string; message: string };

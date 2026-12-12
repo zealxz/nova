@@ -1,0 +1,22 @@
+services:
+  nova:
+    build: .
+    container_name: nova
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18780:18780"
+    volumes:
+      - nova_data:/data
+    environment:
+      - NOVA_HOME=/data
+      # Optional: pass provider key directly or configure via Nova Studio Settings UI
+      - NOVA_PRIMARY_API_KEY=${NOVA_PRIMARY_API_KEY:-}
+      - NOVA_OPENAI_API_KEY=${NOVA_OPENAI_API_KEY:-}
+      - NOVA_ANTHROPIC_API_KEY=${NOVA_ANTHROPIC_API_KEY:-}
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+volumes:
+  nova_data:

@@ -258,6 +258,76 @@ impl NovaScheduler {
         })
     }
 
+    pub fn set_job_enabled(&self, job_id: &str, enabled: bool) -> Result<bool> {
+        self.store.with_conn(|conn| {
+            let n = conn.execute(
+                "UPDATE scheduler_jobs SET enabled = ?1 WHERE id = ?2",
+                params![i32::from(enabled), job_id],
+            )?;
+            Ok(n > 0)
+        })
+    }
+
+    pub fn trigger_job_now(
+        &self,
+        job_id: &str,
+        decay_half_life_days: f64,
+    ) -> Result<serde_json::Value> {
+        let job = self
+            .list_jobs()?
+            .into_iter()
+            .find(|j| j.id == job_id)
+            .ok_or_else(|| NovaError::Validation(format!("scheduled job '{job_id}' not found")))?;
+        let now = Utc::now();
+        let (status, summary) = match job.mode.as_str() {
+            "reflect" => {
+                let reflector =
+                    nova_memory::Reflector::new(self.store.clone(), decay_half_life_days);
+                let rep = reflector.run_sleep_cycle(now)?;
+                (
+                    "ok_manual",
+                    serde_json::to_value(rep).unwrap_or(serde_json::Value::Null),
+                )
+            }
+            "health" => {
+                let stats = self.store.stats()?;
+                (
+                    "ok_manual",
+                    serde_json::json!({
+                        "mode": "deterministic_readonly_health_check",
+                        "atoms_active": stats.atoms_active,
+                        "scenes": stats.scenes,
+                        "fts_rows": stats.fts_rows,
+                        "supersessions": stats.supersessions,
+                    }),
+                )
+            }
+            _ => (
+                "queued_manual",
+                serde_json::json!({
+                    "mode": job.mode,
+                    "lane": job.lane,
+                    "detail": "Manual trigger recorded; next runner tick will dispatch payload.",
+                }),
+            ),
+        };
+        let now_iso = now.to_rfc3339();
+        self.store.with_conn(|conn| {
+            conn.execute(
+                "UPDATE scheduler_jobs SET last_run_at = ?1, last_status = ?2 WHERE id = ?3",
+                params![now_iso, status, job_id],
+            )?;
+            Ok(())
+        })?;
+        Ok(serde_json::json!({
+            "job_id": job.id,
+            "name": job.name,
+            "status": status,
+            "ran_at": now_iso,
+            "summary": summary,
+        }))
+    }
+
     /// Evaluates whether output should be delivered, silently dropped (`SILENT_OK`), deferred for quiet hours, or skipped as duplicate.
     pub fn evaluate_dispatch(
         &self,
@@ -542,5 +612,34 @@ mod tests {
         assert_eq!(due.len(), 1);
         assert_eq!(due[0].1, "复查体检报告");
         assert!(sched.claim_due_foresights(now).unwrap().is_empty());
+    }
+
+    #[test]
+    fn manual_trigger_and_toggle_update_scheduler_state() {
+        let store = MemoryStore::open_in_memory().unwrap();
+        let sched = NovaScheduler::new(store, SchedulerConfig::default()).unwrap();
+        sched.seed_default_nova_jobs().unwrap();
+        assert!(sched.set_job_enabled("nova_sleep_reflect", false).unwrap());
+        let jobs = sched.list_jobs().unwrap();
+        assert!(
+            !jobs
+                .iter()
+                .find(|j| j.id == "nova_sleep_reflect")
+                .unwrap()
+                .enabled
+        );
+
+        let res = sched.trigger_job_now("nova_sleep_reflect", 45.0).unwrap();
+        assert_eq!(res["status"], "ok_manual");
+        let jobs_after = sched.list_jobs().unwrap();
+        assert_eq!(
+            jobs_after
+                .iter()
+                .find(|j| j.id == "nova_sleep_reflect")
+                .unwrap()
+                .last_status
+                .as_deref(),
+            Some("ok_manual")
+        );
     }
 }

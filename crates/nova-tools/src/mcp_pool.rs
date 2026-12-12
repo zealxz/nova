@@ -157,7 +157,7 @@ impl RunningStdioServer {
 /// - Phase 2: Spawns stdio MCP child lazily on first `describe` / `call` and auto-reaps after idle TTL.
 #[derive(Clone)]
 pub struct LazyMcpPool {
-    configs: Arc<HashMap<String, McpServerConfig>>,
+    configs: Arc<std::sync::RwLock<HashMap<String, McpServerConfig>>>,
     running: Arc<Mutex<HashMap<String, RunningStdioServer>>>,
     schema_cache: Arc<Mutex<HashMap<String, Vec<Value>>>>,
     http_client: reqwest::Client,
@@ -166,23 +166,39 @@ pub struct LazyMcpPool {
 impl LazyMcpPool {
     pub fn new(configs: HashMap<String, McpServerConfig>) -> Self {
         Self {
-            configs: Arc::new(configs),
+            configs: Arc::new(std::sync::RwLock::new(configs)),
             running: Arc::new(Mutex::new(HashMap::new())),
             schema_cache: Arc::new(Mutex::new(HashMap::new())),
             http_client: reqwest::Client::new(),
         }
     }
 
+    pub async fn hot_reload(&self, next: HashMap<String, McpServerConfig>) {
+        if let Ok(mut guard) = self.configs.write() {
+            *guard = next;
+        }
+        self.schema_cache.lock().await.clear();
+        let mut running = self.running.lock().await;
+        for (_, srv) in running.drain() {
+            srv.shutdown().await;
+        }
+    }
+
+    pub fn list_configs(&self) -> HashMap<String, McpServerConfig> {
+        self.configs.read().map(|g| g.clone()).unwrap_or_default()
+    }
+
     /// Compact static catalog injected into immutable system prompt (~20 tokens per MCP server).
     pub fn render_static_catalog(&self) -> String {
-        if self.configs.is_empty() {
+        let cfgs = self.list_configs();
+        if cfgs.is_empty() {
             return String::new();
         }
-        let mut keys: Vec<&String> = self.configs.keys().collect();
+        let mut keys: Vec<&String> = cfgs.keys().collect();
         keys.sort();
         keys.into_iter()
             .map(|k| {
-                let c = &self.configs[k];
+                let c = &cfgs[k];
                 let desc = if c.description.trim().is_empty() {
                     format!("Lazy MCP server ({})", c.transport)
                 } else {
@@ -198,8 +214,8 @@ impl LazyMcpPool {
     }
 
     pub fn tier_for_namespace(&self, namespace: &str) -> nova_core::ActionTier {
-        match self
-            .configs
+        let cfgs = self.list_configs();
+        match cfgs
             .get(namespace)
             .map(|c| c.tier.as_str())
             .unwrap_or("local_write")
@@ -214,13 +230,16 @@ impl LazyMcpPool {
         if let Some(cached) = self.schema_cache.lock().await.get(namespace).cloned() {
             return Ok(cached);
         }
-        let cfg = self.configs.get(namespace).ok_or_else(|| NovaError::Tool {
-            tool: "mcp_describe".to_string(),
-            message: format!("unknown MCP namespace '{namespace}'"),
-        })?;
+        let cfg = self
+            .list_configs()
+            .remove(namespace)
+            .ok_or_else(|| NovaError::Tool {
+                tool: "mcp_describe".to_string(),
+                message: format!("unknown MCP namespace '{namespace}'"),
+            })?;
 
         let result = self
-            .invoke_raw(namespace, cfg, "tools/list", json!({}))
+            .invoke_raw(namespace, &cfg, "tools/list", json!({}))
             .await?;
         let tools = result
             .get("tools")
@@ -234,19 +253,35 @@ impl LazyMcpPool {
         Ok(tools)
     }
 
+    pub async fn inspect_namespace(&self, namespace: &str) -> Result<Value> {
+        self.schema_cache.lock().await.remove(namespace);
+        let started = Instant::now();
+        let tools = self.describe_namespace(namespace).await?;
+        Ok(json!({
+            "namespace": namespace,
+            "ok": true,
+            "latency_ms": started.elapsed().as_millis() as u64,
+            "tools_count": tools.len(),
+            "tools": tools,
+        }))
+    }
+
     pub async fn call_tool(
         &self,
         namespace: &str,
         tool_name: &str,
         arguments: Value,
     ) -> Result<Value> {
-        let cfg = self.configs.get(namespace).ok_or_else(|| NovaError::Tool {
-            tool: "mcp_call".to_string(),
-            message: format!("unknown MCP namespace '{namespace}'"),
-        })?;
+        let cfg = self
+            .list_configs()
+            .remove(namespace)
+            .ok_or_else(|| NovaError::Tool {
+                tool: "mcp_call".to_string(),
+                message: format!("unknown MCP namespace '{namespace}'"),
+            })?;
         self.invoke_raw(
             namespace,
-            cfg,
+            &cfg,
             "tools/call",
             json!({ "name": tool_name, "arguments": arguments }),
         )
@@ -317,10 +352,11 @@ impl LazyMcpPool {
     }
 
     pub async fn status(&self) -> McpPoolStatus {
+        let cfgs = self.list_configs();
         let running = self.running.lock().await;
         let cache = self.schema_cache.lock().await;
         let mut servers = Vec::new();
-        for (ns, cfg) in self.configs.iter() {
+        for (ns, cfg) in cfgs.iter() {
             servers.push(McpServerRuntimeState {
                 namespace: ns.clone(),
                 transport: cfg.transport.clone(),
@@ -331,7 +367,7 @@ impl LazyMcpPool {
         }
         servers.sort_by(|a, b| a.namespace.cmp(&b.namespace));
         McpPoolStatus {
-            configured_servers: self.configs.len(),
+            configured_servers: cfgs.len(),
             active_processes: running.len(),
             servers,
         }

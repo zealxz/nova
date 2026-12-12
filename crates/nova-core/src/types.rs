@@ -29,6 +29,16 @@ pub struct ToolCall {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Attachment {
+    pub name: String,
+    pub mime_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_content: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChatMessage {
     pub id: String,
     pub thread_id: String,
@@ -43,6 +53,10 @@ pub struct ChatMessage {
     pub tool_call_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub channel: Option<ChannelKind>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<Attachment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     pub created_at: DateTime<Utc>,
 }
 
@@ -51,6 +65,15 @@ impl ChatMessage {
         thread_id: impl Into<String>,
         content: impl Into<String>,
         channel: ChannelKind,
+    ) -> Self {
+        Self::user_with_attachments(thread_id, content, channel, Vec::new())
+    }
+
+    pub fn user_with_attachments(
+        thread_id: impl Into<String>,
+        content: impl Into<String>,
+        channel: ChannelKind,
+        attachments: Vec<Attachment>,
     ) -> Self {
         Self {
             id: uuid::Uuid::new_v4().to_string(),
@@ -61,6 +84,8 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             tool_call_id: None,
             channel: Some(channel),
+            attachments,
+            model: None,
             created_at: Utc::now(),
         }
     }
@@ -69,6 +94,15 @@ impl ChatMessage {
         thread_id: impl Into<String>,
         content: impl Into<String>,
         reasoning_content: Option<String>,
+    ) -> Self {
+        Self::assistant_with_model(thread_id, content, reasoning_content, None)
+    }
+
+    pub fn assistant_with_model(
+        thread_id: impl Into<String>,
+        content: impl Into<String>,
+        reasoning_content: Option<String>,
+        model: Option<String>,
     ) -> Self {
         Self {
             id: uuid::Uuid::new_v4().to_string(),
@@ -79,6 +113,8 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             tool_call_id: None,
             channel: None,
+            attachments: Vec::new(),
+            model,
             created_at: Utc::now(),
         }
     }
@@ -97,6 +133,8 @@ impl ChatMessage {
             tool_calls: Vec::new(),
             tool_call_id: Some(tool_call_id.into()),
             channel: None,
+            attachments: Vec::new(),
+            model: None,
             created_at: Utc::now(),
         }
     }
@@ -235,6 +273,10 @@ pub enum AgUiEvent {
         thread_id: String,
         usage: TokenUsage,
         elapsed_ms: u64,
+    },
+    RunCancelled {
+        run_id: String,
+        thread_id: String,
     },
     RunError {
         run_id: String,

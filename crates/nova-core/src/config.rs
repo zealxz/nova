@@ -209,6 +209,186 @@ impl Default for EmbeddingConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelProfile {
+    pub id: String,
+    pub label: String,
+    #[serde(default = "default_provider_preset")]
+    pub provider_preset: String,
+    #[serde(default)]
+    pub kind: ProviderKind,
+    pub base_url: String,
+    #[serde(default)]
+    pub api_key_env: String,
+    pub model: String,
+    #[serde(default = "default_context_length")]
+    pub context_length: usize,
+    #[serde(default)]
+    pub reasoning_effort: Option<String>,
+    #[serde(default)]
+    pub preserve_reasoning_content: bool,
+    #[serde(default)]
+    pub allow_disable_thinking: bool,
+    #[serde(default)]
+    pub disable_thinking: bool,
+    #[serde(default)]
+    pub supports_vision: bool,
+    #[serde(default = "default_timeout_secs")]
+    pub timeout_secs: u64,
+    #[serde(default = "default_max_tokens")]
+    pub max_tokens: u32,
+}
+
+fn default_provider_preset() -> String {
+    "custom".to_string()
+}
+
+impl ModelProfile {
+    pub fn to_provider_config(&self) -> ProviderConfig {
+        ProviderConfig {
+            kind: self.kind,
+            base_url: self.base_url.clone(),
+            api_key_env: self.api_key_env.clone(),
+            model: self.model.clone(),
+            context_length: self.context_length,
+            reasoning_effort: self.reasoning_effort.clone(),
+            preserve_reasoning_content: self.preserve_reasoning_content,
+            allow_disable_thinking: self.allow_disable_thinking,
+            disable_thinking: self.disable_thinking,
+            timeout_secs: self.timeout_secs,
+            max_tokens: self.max_tokens,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProviderTemplate {
+    pub id: String,
+    pub name: String,
+    pub kind: ProviderKind,
+    pub default_base_url: String,
+    pub default_api_key_env: String,
+    pub suggested_models: Vec<String>,
+    pub requires_api_key: bool,
+    pub supports_vision: bool,
+    pub allow_disable_thinking: bool,
+}
+
+pub fn builtin_provider_templates() -> Vec<ProviderTemplate> {
+    vec![
+        ProviderTemplate {
+            id: "zai".into(),
+            name: "Z.AI / Zhipu GLM".into(),
+            kind: ProviderKind::OpenaiChat,
+            default_base_url: "https://open.bigmodel.cn/api/coding/paas/v4".into(),
+            default_api_key_env: "NOVA_PRIMARY_API_KEY".into(),
+            suggested_models: vec![
+                "glm-5.4".into(),
+                "glm-5.3".into(),
+                "glm-5-turbo".into(),
+                "glm-4.5-air".into(),
+            ],
+            requires_api_key: true,
+            supports_vision: true,
+            allow_disable_thinking: false,
+        },
+        ProviderTemplate {
+            id: "openai".into(),
+            name: "OpenAI".into(),
+            kind: ProviderKind::OpenaiChat,
+            default_base_url: "https://api.openai.com/v1".into(),
+            default_api_key_env: "NOVA_OPENAI_API_KEY".into(),
+            suggested_models: vec![
+                "gpt-5".into(),
+                "gpt-4.1".into(),
+                "gpt-4.1-mini".into(),
+                "o4-mini".into(),
+            ],
+            requires_api_key: true,
+            supports_vision: true,
+            allow_disable_thinking: true,
+        },
+        ProviderTemplate {
+            id: "anthropic".into(),
+            name: "Anthropic Claude".into(),
+            kind: ProviderKind::AnthropicMessages,
+            default_base_url: "https://api.anthropic.com/v1".into(),
+            default_api_key_env: "NOVA_ANTHROPIC_API_KEY".into(),
+            suggested_models: vec![
+                "claude-sonnet-4-20250514".into(),
+                "claude-3-7-sonnet-latest".into(),
+                "claude-3-5-haiku-latest".into(),
+            ],
+            requires_api_key: true,
+            supports_vision: true,
+            allow_disable_thinking: true,
+        },
+        ProviderTemplate {
+            id: "gemini".into(),
+            name: "Google Gemini (OpenAI Compat)".into(),
+            kind: ProviderKind::OpenaiChat,
+            default_base_url: "https://generativelanguage.googleapis.com/v1beta/openai".into(),
+            default_api_key_env: "NOVA_GEMINI_API_KEY".into(),
+            suggested_models: vec!["gemini-2.5-pro".into(), "gemini-2.5-flash".into()],
+            requires_api_key: true,
+            supports_vision: true,
+            allow_disable_thinking: true,
+        },
+        ProviderTemplate {
+            id: "deepseek".into(),
+            name: "DeepSeek".into(),
+            kind: ProviderKind::OpenaiChat,
+            default_base_url: "https://api.deepseek.com/v1".into(),
+            default_api_key_env: "NOVA_DEEPSEEK_API_KEY".into(),
+            suggested_models: vec!["deepseek-reasoner".into(), "deepseek-chat".into()],
+            requires_api_key: true,
+            supports_vision: false,
+            allow_disable_thinking: true,
+        },
+        ProviderTemplate {
+            id: "openrouter".into(),
+            name: "OpenRouter".into(),
+            kind: ProviderKind::OpenaiChat,
+            default_base_url: "https://openrouter.ai/api/v1".into(),
+            default_api_key_env: "NOVA_OPENROUTER_API_KEY".into(),
+            suggested_models: vec![
+                "anthropic/claude-sonnet-4".into(),
+                "openai/gpt-4.1".into(),
+                "google/gemini-2.5-pro".into(),
+            ],
+            requires_api_key: true,
+            supports_vision: true,
+            allow_disable_thinking: true,
+        },
+        ProviderTemplate {
+            id: "ollama".into(),
+            name: "Ollama (Local)".into(),
+            kind: ProviderKind::OpenaiChat,
+            default_base_url: "http://127.0.0.1:11434/v1".into(),
+            default_api_key_env: "".into(),
+            suggested_models: vec![
+                "qwen3:14b".into(),
+                "llama3.3:latest".into(),
+                "deepseek-r1:14b".into(),
+            ],
+            requires_api_key: false,
+            supports_vision: true,
+            allow_disable_thinking: true,
+        },
+        ProviderTemplate {
+            id: "custom".into(),
+            name: "Custom OpenAI-Compatible".into(),
+            kind: ProviderKind::OpenaiChat,
+            default_base_url: "http://127.0.0.1:8000/v1".into(),
+            default_api_key_env: "NOVA_CUSTOM_API_KEY".into(),
+            suggested_models: vec![],
+            requires_api_key: false,
+            supports_vision: false,
+            allow_disable_thinking: true,
+        },
+    ]
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProvidersSection {
     pub primary: ProviderConfig,
     pub worker: ProviderConfig,
@@ -216,7 +396,97 @@ pub struct ProvidersSection {
     #[serde(default)]
     pub fallbacks: Vec<ProviderConfig>,
     #[serde(default)]
+    pub models: Vec<ModelProfile>,
+    #[serde(default)]
     pub embedding: EmbeddingConfig,
+}
+
+impl ProvidersSection {
+    /// Returns all selectable model profiles, synthesizing defaults from primary/worker/fast when empty.
+    pub fn effective_models(&self) -> Vec<ModelProfile> {
+        let mut list = vec![
+            ModelProfile {
+                id: "primary".into(),
+                label: format!("{} (Primary)", self.primary.model),
+                provider_preset: infer_preset(&self.primary.base_url),
+                kind: self.primary.kind,
+                base_url: self.primary.base_url.clone(),
+                api_key_env: self.primary.api_key_env.clone(),
+                model: self.primary.model.clone(),
+                context_length: self.primary.context_length,
+                reasoning_effort: self.primary.reasoning_effort.clone(),
+                preserve_reasoning_content: self.primary.preserve_reasoning_content,
+                allow_disable_thinking: self.primary.allow_disable_thinking,
+                disable_thinking: self.primary.disable_thinking,
+                supports_vision: true,
+                timeout_secs: self.primary.timeout_secs,
+                max_tokens: self.primary.max_tokens,
+            },
+            ModelProfile {
+                id: "worker".into(),
+                label: format!("{} (Balanced)", self.worker.model),
+                provider_preset: infer_preset(&self.worker.base_url),
+                kind: self.worker.kind,
+                base_url: self.worker.base_url.clone(),
+                api_key_env: self.worker.api_key_env.clone(),
+                model: self.worker.model.clone(),
+                context_length: self.worker.context_length,
+                reasoning_effort: self.worker.reasoning_effort.clone(),
+                preserve_reasoning_content: self.worker.preserve_reasoning_content,
+                allow_disable_thinking: self.worker.allow_disable_thinking,
+                disable_thinking: self.worker.disable_thinking,
+                supports_vision: true,
+                timeout_secs: self.worker.timeout_secs,
+                max_tokens: self.worker.max_tokens,
+            },
+            ModelProfile {
+                id: "fast".into(),
+                label: format!("{} (Fast)", self.fast.model),
+                provider_preset: infer_preset(&self.fast.base_url),
+                kind: self.fast.kind,
+                base_url: self.fast.base_url.clone(),
+                api_key_env: self.fast.api_key_env.clone(),
+                model: self.fast.model.clone(),
+                context_length: self.fast.context_length,
+                reasoning_effort: self.fast.reasoning_effort.clone(),
+                preserve_reasoning_content: self.fast.preserve_reasoning_content,
+                allow_disable_thinking: self.fast.allow_disable_thinking,
+                disable_thinking: self.fast.disable_thinking,
+                supports_vision: false,
+                timeout_secs: self.fast.timeout_secs,
+                max_tokens: self.fast.max_tokens,
+            },
+        ];
+        for custom in &self.models {
+            if let Some(slot) = list.iter_mut().find(|m| m.id == custom.id) {
+                *slot = custom.clone();
+            } else {
+                list.push(custom.clone());
+            }
+        }
+        list
+    }
+}
+
+fn infer_preset(base_url: &str) -> String {
+    let l = base_url.to_lowercase();
+    if l.contains("bigmodel.cn") || l.contains("z.ai") {
+        "zai".into()
+    } else if l.contains("api.openai.com") {
+        "openai".into()
+    } else if l.contains("anthropic.com") {
+        "anthropic".into()
+    } else if l.contains("generativelanguage.googleapis.com") {
+        "gemini".into()
+    } else if l.contains("deepseek.com") {
+        "deepseek".into()
+    } else if l.contains("openrouter.ai") {
+        "openrouter".into()
+    } else if l.contains("11434") || l.contains("ollama") {
+        "ollama".into()
+    } else {
+        "custom".into()
+    }
 }
 
 impl Default for ProvidersSection {
@@ -262,6 +532,7 @@ impl Default for ProvidersSection {
                 max_tokens: 1024,
             },
             fallbacks: Vec::new(),
+            models: Vec::new(),
             embedding: EmbeddingConfig::default(),
         }
     }
@@ -742,6 +1013,14 @@ impl NovaConfig {
         Ok((cfg, env_map))
     }
 
+    pub fn save_to_home(&self, home: &NovaHome) -> Result<()> {
+        home.ensure_layout()?;
+        let body = toml::to_string_pretty(self)
+            .map_err(|e| NovaError::Config(format!("failed to serialize config: {e}")))?;
+        std::fs::write(home.config_path(), body)?;
+        Ok(())
+    }
+
     pub fn resolve_secret(
         env_key: &str,
         env_file_map: &HashMap<String, SecretString>,
@@ -785,6 +1064,50 @@ pub fn parse_env_file(path: &Path) -> Result<HashMap<String, SecretString>> {
         }
     }
     Ok(map)
+}
+
+pub fn upsert_env_vars(path: &Path, updates: &[(&str, &str)]) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let existing_text = if path.exists() {
+        std::fs::read_to_string(path)?
+    } else {
+        "# Nova runtime secrets (0600, never committed)\n".to_string()
+    };
+    let mut lines: Vec<String> = existing_text.lines().map(ToString::to_string).collect();
+    for (k, v) in updates {
+        let clean_k = k.trim();
+        if clean_k.is_empty() {
+            continue;
+        }
+        let clean_v = v.replace(['\r', '\n'], "");
+        let rendered = format!("{clean_k}={clean_v}");
+        let mut replaced = false;
+        for line in &mut lines {
+            if let Some((ek, _)) = line.split_once('=')
+                && ek.trim() == clean_k
+            {
+                *line = rendered.clone();
+                replaced = true;
+                break;
+            }
+        }
+        if !replaced {
+            lines.push(rendered);
+        }
+    }
+    let mut final_body = lines.join("\n");
+    if !final_body.ends_with('\n') {
+        final_body.push('\n');
+    }
+    std::fs::write(path, final_body)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
 }
 
 pub fn expand_tilde(raw: &str) -> PathBuf {

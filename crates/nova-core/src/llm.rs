@@ -7,11 +7,11 @@ use futures_util::StreamExt;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tokio::sync::{Mutex, mpsc};
+use tokio::sync::{Mutex, RwLock, mpsc};
 
-use crate::config::{ProviderConfig, ProviderKind, ProvidersSection, SecretString};
+use crate::config::{ModelProfile, ProviderConfig, ProviderKind, ProvidersSection, SecretString};
 use crate::error::{NovaError, Result};
-use crate::types::{ChatMessage, Role, TokenUsage, ToolCall, ToolDefinition};
+use crate::types::{Attachment, ChatMessage, Role, TokenUsage, ToolCall, ToolDefinition};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -64,6 +64,102 @@ pub struct HttpLlmProvider {
     client: Client,
 }
 
+fn format_text_with_attachments(base_text: &str, attachments: &[Attachment]) -> String {
+    let mut out = base_text.to_string();
+    for att in attachments {
+        if let Some(txt) = &att.text_content
+            && !txt.is_empty()
+        {
+            out.push_str(&format!(
+                "\n\n<attachment name=\"{}\" mime=\"{}\">\n{}\n</attachment>",
+                att.name, att.mime_type, txt
+            ));
+        }
+    }
+    out
+}
+
+fn build_openai_content_value(msg: &ChatMessage) -> Value {
+    let combined_text = format_text_with_attachments(&msg.content, &msg.attachments);
+    let image_urls: Vec<&str> = msg
+        .attachments
+        .iter()
+        .filter(|a| a.mime_type.starts_with("image/"))
+        .filter_map(|a| a.data_url.as_deref())
+        .collect();
+    if image_urls.is_empty() {
+        json!(combined_text)
+    } else {
+        let mut parts = Vec::with_capacity(image_urls.len() + 1);
+        parts.push(json!({ "type": "text", "text": combined_text }));
+        for url in image_urls {
+            parts.push(json!({
+                "type": "image_url",
+                "image_url": { "url": url }
+            }));
+        }
+        Value::Array(parts)
+    }
+}
+
+fn build_anthropic_content_value(msg: &ChatMessage) -> Value {
+    let combined_text = format_text_with_attachments(&msg.content, &msg.attachments);
+    let images: Vec<(&str, &str)> = msg
+        .attachments
+        .iter()
+        .filter(|a| a.mime_type.starts_with("image/"))
+        .filter_map(|a| {
+            let url = a.data_url.as_deref()?;
+            let (_, b64) = url.split_once(";base64,")?;
+            Some((a.mime_type.as_str(), b64))
+        })
+        .collect();
+    if images.is_empty() {
+        json!(combined_text)
+    } else {
+        let mut parts = Vec::with_capacity(images.len() + 1);
+        for (mime, b64) in images {
+            parts.push(json!({
+                "type": "image",
+                "source": {
+                    "type": "base64",
+                    "media_type": mime,
+                    "data": b64,
+                }
+            }));
+        }
+        parts.push(json!({ "type": "text", "text": combined_text }));
+        Value::Array(parts)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProviderTestResult {
+    pub ok: bool,
+    pub latency_ms: u64,
+    pub status_code: u16,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelProfileStatus {
+    pub id: String,
+    pub label: String,
+    pub provider_preset: String,
+    pub kind: ProviderKind,
+    pub base_url: String,
+    pub api_key_env: String,
+    pub model: String,
+    pub context_length: usize,
+    pub reasoning_effort: Option<String>,
+    pub preserve_reasoning_content: bool,
+    pub allow_disable_thinking: bool,
+    pub disable_thinking: bool,
+    pub supports_vision: bool,
+    pub has_api_key: bool,
+    pub requires_api_key: bool,
+}
+
 impl HttpLlmProvider {
     pub fn new(
         label: impl Into<String>,
@@ -81,6 +177,72 @@ impl HttpLlmProvider {
         })
     }
 
+    pub async fn probe_connection(&self) -> ProviderTestResult {
+        let started = Instant::now();
+        let req = LlmRequest {
+            messages: vec![ChatMessage::user(
+                "probe",
+                "Reply with OK",
+                crate::types::ChannelKind::Cli,
+            )],
+            tools: Vec::new(),
+            temperature: Some(0.0),
+            max_tokens: Some(12),
+            reasoning_effort_override: Some("low".to_string()),
+            json_mode: false,
+        };
+        let url = self.endpoint_url();
+        let payload = match self.cfg.kind {
+            ProviderKind::AnthropicMessages => self.build_anthropic_payload(&req, false),
+            ProviderKind::OpenaiChat | ProviderKind::OpenaiResponses => {
+                self.build_openai_chat_payload(&req, false)
+            }
+        };
+        let mut builder = self.client.post(&url).json(&payload);
+        if !self.api_key.is_empty() {
+            builder = match self.cfg.kind {
+                ProviderKind::AnthropicMessages => builder
+                    .header("x-api-key", self.api_key.expose())
+                    .header("anthropic-version", "2023-06-01"),
+                ProviderKind::OpenaiChat | ProviderKind::OpenaiResponses => {
+                    builder.bearer_auth(self.api_key.expose())
+                }
+            };
+        } else if self.cfg.kind == ProviderKind::AnthropicMessages {
+            builder = builder.header("anthropic-version", "2023-06-01");
+        }
+
+        match builder.timeout(Duration::from_secs(20)).send().await {
+            Ok(resp) => {
+                let code = resp.status().as_u16();
+                let ms = started.elapsed().as_millis() as u64;
+                if resp.status().is_success() {
+                    ProviderTestResult {
+                        ok: true,
+                        latency_ms: ms,
+                        status_code: code,
+                        detail: format!("Connected to {} ({} ms)", self.cfg.model, ms),
+                    }
+                } else {
+                    let body = resp.text().await.unwrap_or_default();
+                    let safe: String = body.chars().take(240).collect();
+                    ProviderTestResult {
+                        ok: false,
+                        latency_ms: ms,
+                        status_code: code,
+                        detail: format!("HTTP {code}: {safe}"),
+                    }
+                }
+            }
+            Err(e) => ProviderTestResult {
+                ok: false,
+                latency_ms: started.elapsed().as_millis() as u64,
+                status_code: 0,
+                detail: e.to_string(),
+            },
+        }
+    }
+
     pub fn build_openai_chat_payload(&self, req: &LlmRequest, stream: bool) -> Value {
         let messages: Vec<Value> = req
             .messages
@@ -94,7 +256,7 @@ impl HttpLlmProvider {
                 };
                 let mut obj = json!({
                     "role": role,
-                    "content": m.content,
+                    "content": build_openai_content_value(m),
                 });
                 if m.role == Role::Assistant
                     && self.cfg.preserve_reasoning_content
@@ -147,12 +309,14 @@ impl HttpLlmProvider {
         }
 
         // GLM-5.4 enforces thinking; never send thinking.type="disabled" unless allow_disable_thinking=true.
-        if self.cfg.allow_disable_thinking && self.cfg.disable_thinking {
+        let requested_off = req.reasoning_effort_override.as_deref() == Some("off");
+        if self.cfg.allow_disable_thinking && (self.cfg.disable_thinking || requested_off) {
             payload["thinking"] = json!({ "type": "disabled" });
         } else {
             let effort = req
                 .reasoning_effort_override
                 .as_deref()
+                .filter(|v| *v != "off")
                 .or(self.cfg.reasoning_effort.as_deref());
             if let Some(eff) = effort
                 && !eff.trim().is_empty()
@@ -206,7 +370,7 @@ impl HttpLlmProvider {
                 };
                 json!({
                     "role": role,
-                    "content": m.content,
+                    "content": build_anthropic_content_value(m),
                 })
             })
             .collect();
@@ -455,7 +619,10 @@ impl LlmProvider for HttpLlmProvider {
             }
             ProviderKind::OpenaiChat | ProviderKind::OpenaiResponses => {
                 let p = self.build_openai_chat_payload(&req, false);
-                let b = self.client.post(&url).bearer_auth(self.api_key.expose());
+                let mut b = self.client.post(&url);
+                if !self.api_key.is_empty() {
+                    b = b.bearer_auth(self.api_key.expose());
+                }
                 (p, b)
             }
         };
@@ -493,13 +660,11 @@ impl LlmProvider for HttpLlmProvider {
 
         let url = self.endpoint_url();
         let payload = self.build_openai_chat_payload(&req, true);
-        let resp = self
-            .client
-            .post(&url)
-            .bearer_auth(self.api_key.expose())
-            .json(&payload)
-            .send()
-            .await?;
+        let mut builder = self.client.post(&url);
+        if !self.api_key.is_empty() {
+            builder = builder.bearer_auth(self.api_key.expose());
+        }
+        let resp = builder.json(&payload).send().await?;
 
         let status = resp.status();
         if !status.is_success() {
@@ -615,10 +780,98 @@ struct BreakerState {
     opened_until: Option<Instant>,
 }
 
-/// Routes requests across Primary / Worker / Fast tiers with circuit-breaker fallback protection.
-pub struct TieredModelRouter {
+struct RouterState {
     tiers: HashMap<ModelTier, Arc<dyn LlmProvider>>,
     fallbacks: Vec<Arc<dyn LlmProvider>>,
+    profiles: HashMap<String, Arc<dyn LlmProvider>>,
+    profile_statuses: Vec<ModelProfileStatus>,
+}
+
+fn build_router_state(
+    section: &ProvidersSection,
+    env_map: &HashMap<String, SecretString>,
+) -> Result<RouterState> {
+    let mut tiers: HashMap<ModelTier, Arc<dyn LlmProvider>> = HashMap::new();
+    for (tier, label, cfg) in [
+        (ModelTier::Primary, "primary", &section.primary),
+        (ModelTier::Worker, "worker", &section.worker),
+        (ModelTier::Fast, "fast", &section.fast),
+    ] {
+        let key = crate::config::NovaConfig::resolve_secret(&cfg.api_key_env, env_map)
+            .unwrap_or_default();
+        tiers.insert(
+            tier,
+            Arc::new(HttpLlmProvider::new(label, cfg.clone(), key)?),
+        );
+    }
+
+    let mut fallbacks: Vec<Arc<dyn LlmProvider>> = Vec::new();
+    for (idx, cfg) in section.fallbacks.iter().enumerate() {
+        let key = crate::config::NovaConfig::resolve_secret(&cfg.api_key_env, env_map)
+            .unwrap_or_default();
+        fallbacks.push(Arc::new(HttpLlmProvider::new(
+            format!("fallback_{idx}"),
+            cfg.clone(),
+            key,
+        )?));
+    }
+
+    let mut profiles: HashMap<String, Arc<dyn LlmProvider>> = HashMap::new();
+    let mut profile_statuses = Vec::new();
+    for prof in section.effective_models() {
+        let key_opt = crate::config::NovaConfig::resolve_secret(&prof.api_key_env, env_map);
+        let requires_api_key = profile_requires_key(&prof);
+        let has_api_key = !requires_api_key || key_opt.is_some();
+        let key = key_opt.unwrap_or_default();
+        let provider: Arc<dyn LlmProvider> = Arc::new(HttpLlmProvider::new(
+            prof.id.clone(),
+            prof.to_provider_config(),
+            key,
+        )?);
+        profiles.insert(prof.id.clone(), provider);
+        profile_statuses.push(ModelProfileStatus {
+            id: prof.id,
+            label: prof.label,
+            provider_preset: prof.provider_preset,
+            kind: prof.kind,
+            base_url: prof.base_url,
+            api_key_env: prof.api_key_env,
+            model: prof.model,
+            context_length: prof.context_length,
+            reasoning_effort: prof.reasoning_effort,
+            preserve_reasoning_content: prof.preserve_reasoning_content,
+            allow_disable_thinking: prof.allow_disable_thinking,
+            disable_thinking: prof.disable_thinking,
+            supports_vision: prof.supports_vision,
+            has_api_key,
+            requires_api_key,
+        });
+    }
+
+    Ok(RouterState {
+        tiers,
+        fallbacks,
+        profiles,
+        profile_statuses,
+    })
+}
+
+fn profile_requires_key(prof: &ModelProfile) -> bool {
+    let lower_url = prof.base_url.to_lowercase();
+    if prof.provider_preset == "ollama"
+        || lower_url.starts_with("http://127.0.0.1")
+        || lower_url.starts_with("http://localhost")
+    {
+        false
+    } else {
+        !prof.api_key_env.trim().is_empty()
+    }
+}
+
+/// Routes requests across Primary / Worker / Fast tiers and hot-swappable named ModelProfiles
+/// with circuit-breaker fallback protection.
+pub struct TieredModelRouter {
+    state: RwLock<RouterState>,
     breakers: Mutex<HashMap<String, BreakerState>>,
 }
 
@@ -627,36 +880,22 @@ impl TieredModelRouter {
         section: &ProvidersSection,
         env_map: &HashMap<String, SecretString>,
     ) -> Result<Self> {
-        let mut tiers: HashMap<ModelTier, Arc<dyn LlmProvider>> = HashMap::new();
-        for (tier, label, cfg) in [
-            (ModelTier::Primary, "primary", &section.primary),
-            (ModelTier::Worker, "worker", &section.worker),
-            (ModelTier::Fast, "fast", &section.fast),
-        ] {
-            let key = crate::config::NovaConfig::resolve_secret(&cfg.api_key_env, env_map)
-                .unwrap_or_default();
-            tiers.insert(
-                tier,
-                Arc::new(HttpLlmProvider::new(label, cfg.clone(), key)?),
-            );
-        }
-
-        let mut fallbacks: Vec<Arc<dyn LlmProvider>> = Vec::new();
-        for (idx, cfg) in section.fallbacks.iter().enumerate() {
-            let key = crate::config::NovaConfig::resolve_secret(&cfg.api_key_env, env_map)
-                .unwrap_or_default();
-            fallbacks.push(Arc::new(HttpLlmProvider::new(
-                format!("fallback_{idx}"),
-                cfg.clone(),
-                key,
-            )?));
-        }
-
+        let state = build_router_state(section, env_map)?;
         Ok(Self {
-            tiers,
-            fallbacks,
+            state: RwLock::new(state),
             breakers: Mutex::new(HashMap::new()),
         })
+    }
+
+    pub async fn hot_reload(
+        &self,
+        section: &ProvidersSection,
+        env_map: &HashMap<String, SecretString>,
+    ) -> Result<()> {
+        let next = build_router_state(section, env_map)?;
+        *self.state.write().await = next;
+        self.breakers.lock().await.clear();
+        Ok(())
     }
 
     pub fn with_providers(
@@ -670,17 +909,55 @@ impl TieredModelRouter {
         tiers.insert(ModelTier::Worker, worker);
         tiers.insert(ModelTier::Fast, fast);
         Self {
-            tiers,
-            fallbacks,
+            state: RwLock::new(RouterState {
+                tiers,
+                fallbacks,
+                profiles: HashMap::new(),
+                profile_statuses: Vec::new(),
+            }),
             breakers: Mutex::new(HashMap::new()),
         }
     }
 
-    pub fn model_for(&self, tier: ModelTier) -> &str {
-        self.tiers
+    pub async fn list_profile_statuses(&self) -> Vec<ModelProfileStatus> {
+        self.state.read().await.profile_statuses.clone()
+    }
+
+    pub async fn has_key_for_profile(&self, profile_id: Option<&str>) -> bool {
+        let guard = self.state.read().await;
+        let target = profile_id.unwrap_or("primary");
+        if let Some(st) = guard.profile_statuses.iter().find(|p| p.id == target) {
+            return st.has_api_key;
+        }
+        guard
+            .profile_statuses
+            .first()
+            .map(|p| p.has_api_key)
+            .unwrap_or(false)
+    }
+
+    pub async fn model_for(&self, tier: ModelTier) -> String {
+        self.state
+            .read()
+            .await
+            .tiers
             .get(&tier)
-            .map(|p| p.model_name())
-            .unwrap_or("unconfigured")
+            .map(|p| p.model_name().to_string())
+            .unwrap_or_else(|| "unconfigured".to_string())
+    }
+
+    pub async fn model_for_profile(&self, profile_id: Option<&str>) -> String {
+        let guard = self.state.read().await;
+        if let Some(pid) = profile_id
+            && let Some(p) = guard.profiles.get(pid)
+        {
+            return p.model_name().to_string();
+        }
+        guard
+            .tiers
+            .get(&ModelTier::Primary)
+            .map(|p| p.model_name().to_string())
+            .unwrap_or_else(|| "unconfigured".to_string())
     }
 
     async fn is_circuit_open(&self, label: &str) -> bool {
@@ -710,24 +987,35 @@ impl TieredModelRouter {
         }
     }
 
-    fn candidate_chain(&self, tier: ModelTier) -> Vec<Arc<dyn LlmProvider>> {
+    async fn candidate_chain(
+        &self,
+        tier: ModelTier,
+        profile_id: Option<&str>,
+    ) -> Vec<Arc<dyn LlmProvider>> {
+        let guard = self.state.read().await;
         let mut chain = Vec::new();
-        if let Some(p) = self.tiers.get(&tier) {
+        if let Some(pid) = profile_id
+            && let Some(p) = guard.profiles.get(pid)
+        {
+            chain.push(Arc::clone(p));
+            return chain;
+        }
+        if let Some(p) = guard.tiers.get(&tier) {
             chain.push(Arc::clone(p));
         }
         if tier == ModelTier::Primary
-            && let Some(w) = self.tiers.get(&ModelTier::Worker)
+            && let Some(w) = guard.tiers.get(&ModelTier::Worker)
         {
             chain.push(Arc::clone(w));
         }
-        for fb in &self.fallbacks {
+        for fb in &guard.fallbacks {
             chain.push(Arc::clone(fb));
         }
         chain
     }
 
     pub async fn complete(&self, tier: ModelTier, req: LlmRequest) -> Result<LlmResponse> {
-        let chain = self.candidate_chain(tier);
+        let chain = self.candidate_chain(tier, None).await;
         let mut last_err = NovaError::Config("no providers configured".to_string());
         for provider in chain {
             let label = provider.provider_label().to_string();
@@ -754,7 +1042,17 @@ impl TieredModelRouter {
         req: LlmRequest,
         tx: mpsc::Sender<StreamChunk>,
     ) -> Result<LlmResponse> {
-        let chain = self.candidate_chain(tier);
+        self.stream_profile(None, tier, req, tx).await
+    }
+
+    pub async fn stream_profile(
+        &self,
+        profile_id: Option<&str>,
+        fallback_tier: ModelTier,
+        req: LlmRequest,
+        tx: mpsc::Sender<StreamChunk>,
+    ) -> Result<LlmResponse> {
+        let chain = self.candidate_chain(fallback_tier, profile_id).await;
         let mut last_err = NovaError::Config("no providers configured".to_string());
         for provider in chain {
             let label = provider.provider_label().to_string();
@@ -910,5 +1208,66 @@ mod tests {
         assert_eq!(resp.usage.cache_read_tokens, 850);
         assert!((resp.usage.cache_hit_ratio() - 0.85).abs() < 1e-6);
         assert_eq!(chunks.len(), 3);
+    }
+
+    #[test]
+    fn multimodal_attachments_serialize_for_openai_and_anthropic() {
+        let cfg = ProviderConfig {
+            kind: ProviderKind::OpenaiChat,
+            base_url: "https://example.invalid/v1".to_string(),
+            api_key_env: "KEY".to_string(),
+            model: "gpt-4.1".to_string(),
+            context_length: 128_000,
+            reasoning_effort: None,
+            preserve_reasoning_content: false,
+            allow_disable_thinking: true,
+            disable_thinking: false,
+            timeout_secs: 60,
+            max_tokens: 1024,
+        };
+        let p = HttpLlmProvider::new("vision", cfg, SecretString::new("k")).unwrap();
+        let msg = ChatMessage::user_with_attachments(
+            "t1",
+            "Inspect this image",
+            ChannelKind::WebStudio,
+            vec![
+                Attachment {
+                    name: "shot.png".into(),
+                    mime_type: "image/png".into(),
+                    data_url: Some("data:image/png;base64,iVBORw0KGgo=".into()),
+                    text_content: None,
+                },
+                Attachment {
+                    name: "notes.txt".into(),
+                    mime_type: "text/plain".into(),
+                    data_url: None,
+                    text_content: Some("hello attachment".into()),
+                },
+            ],
+        );
+        let req = LlmRequest {
+            messages: vec![msg],
+            tools: vec![],
+            temperature: None,
+            max_tokens: None,
+            reasoning_effort_override: None,
+            json_mode: false,
+        };
+        let oa = p.build_openai_chat_payload(&req, false);
+        let parts = oa["messages"][0]["content"].as_array().unwrap();
+        assert_eq!(parts.len(), 2);
+        assert!(
+            parts[0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("hello attachment")
+        );
+        assert_eq!(parts[1]["type"], "image_url");
+
+        let ant = p.build_anthropic_payload(&req, false);
+        let ant_parts = ant["messages"][0]["content"].as_array().unwrap();
+        assert_eq!(ant_parts[0]["type"], "image");
+        assert_eq!(ant_parts[0]["source"]["media_type"], "image/png");
+        assert_eq!(ant_parts[0]["source"]["data"], "iVBORw0KGgo=");
     }
 }

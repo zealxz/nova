@@ -5,9 +5,9 @@ use std::time::Instant;
 use chrono::Utc;
 use nova_core::compaction::{fold_deterministic_dag_node, should_compact};
 use nova_core::{
-    ActionTier, AgUiEvent, Artifact, ArtifactKind, ChannelKind, ChatMessage, HotContext,
-    LlmRequest, ModelTier, NovaConfig, NovaError, Result, SpanRecord, StreamChunk,
-    TieredModelRouter, TokenAuditRecord, TraceRecorder, assemble_turn_messages,
+    ActionTier, AgUiEvent, Artifact, ArtifactKind, Attachment, ChannelKind, ChatMessage,
+    HotContext, LlmRequest, ModelTier, NovaConfig, NovaError, NovaHome, Result, SpanRecord,
+    StreamChunk, TieredModelRouter, TokenAuditRecord, TraceRecorder, assemble_turn_messages,
     build_static_system_prompt,
 };
 use nova_memory::{MemoryStore, RecallEngine, RecallQuery};
@@ -15,7 +15,7 @@ use nova_sandbox::TaintContext;
 use nova_tools::ToolRegistry;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tokio::sync::{Mutex, broadcast, mpsc, oneshot};
+use tokio::sync::{Mutex, RwLock, broadcast, mpsc, oneshot};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SequencedEvent {
@@ -142,7 +142,7 @@ impl ApprovalHub {
 }
 
 pub struct AgentOrchestrator {
-    cfg: NovaConfig,
+    cfg: Arc<RwLock<NovaConfig>>,
     store: MemoryStore,
     recall: Arc<RecallEngine>,
     router: Arc<TieredModelRouter>,
@@ -150,7 +150,8 @@ pub struct AgentOrchestrator {
     hot_context: Arc<Mutex<HotContext>>,
     events: EventStreamHub,
     approvals: ApprovalHub,
-    has_primary_key: bool,
+    active_cancels: Arc<Mutex<HashMap<String, oneshot::Sender<()>>>>,
+    _initial_has_primary_key: bool,
 }
 
 impl AgentOrchestrator {
@@ -167,7 +168,7 @@ impl AgentOrchestrator {
         has_primary_key: bool,
     ) -> Self {
         Self {
-            cfg,
+            cfg: Arc::new(RwLock::new(cfg)),
             store,
             recall,
             router,
@@ -175,7 +176,8 @@ impl AgentOrchestrator {
             hot_context: Arc::new(Mutex::new(hot_context)),
             events,
             approvals,
-            has_primary_key,
+            active_cancels: Arc::new(Mutex::new(HashMap::new())),
+            _initial_has_primary_key: has_primary_key,
         }
     }
 
@@ -187,6 +189,54 @@ impl AgentOrchestrator {
         &self.approvals
     }
 
+    pub fn router(&self) -> &Arc<TieredModelRouter> {
+        &self.router
+    }
+
+    pub fn tools(&self) -> &Arc<ToolRegistry> {
+        &self.tools
+    }
+
+    pub async fn config_snapshot(&self) -> NovaConfig {
+        self.cfg.read().await.clone()
+    }
+
+    pub async fn update_config_and_reload(
+        &self,
+        next_cfg: NovaConfig,
+        home: &NovaHome,
+    ) -> Result<()> {
+        next_cfg.save_to_home(home)?;
+        let (_, env_map) = NovaConfig::load_from_home(home)?;
+        self.router
+            .hot_reload(&next_cfg.providers, &env_map)
+            .await?;
+        let next_hot = HotContext::load(home, &next_cfg.memory)?;
+        *self.hot_context.lock().await = next_hot;
+        self.tools
+            .mcp_pool()
+            .hot_reload(next_cfg.mcp_servers.clone())
+            .await;
+        *self.cfg.write().await = next_cfg;
+        Ok(())
+    }
+
+    pub async fn reload_hot_context(&self, home: &NovaHome) -> Result<()> {
+        let mem_cfg = self.cfg.read().await.memory.clone();
+        let next_hot = HotContext::load(home, &mem_cfg)?;
+        *self.hot_context.lock().await = next_hot;
+        Ok(())
+    }
+
+    pub async fn cancel_thread_run(&self, thread_id: &str) -> bool {
+        if let Some(tx) = self.active_cancels.lock().await.remove(thread_id) {
+            let _ = tx.send(());
+            true
+        } else {
+            false
+        }
+    }
+
     pub async fn run_turn(
         &self,
         thread_id: &str,
@@ -194,9 +244,41 @@ impl AgentOrchestrator {
         channel: ChannelKind,
         reasoning_override: Option<String>,
     ) -> Result<(String, ChatMessage)> {
+        self.run_turn_with_options(
+            thread_id,
+            user_text,
+            channel,
+            reasoning_override,
+            None,
+            Vec::new(),
+            true,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn run_turn_with_options(
+        &self,
+        thread_id: &str,
+        user_text: &str,
+        channel: ChannelKind,
+        reasoning_override: Option<String>,
+        model_profile_id: Option<String>,
+        attachments: Vec<Attachment>,
+        persist_user_message: bool,
+    ) -> Result<(String, ChatMessage)> {
         let run_id = format!("run_{}", &uuid::Uuid::new_v4().simple().to_string()[..12]);
         let started = Instant::now();
-        let model_name = self.router.model_for(ModelTier::Primary).to_string();
+        let model_name = self
+            .router
+            .model_for_profile(model_profile_id.as_deref())
+            .await;
+
+        let (cancel_tx, mut cancel_rx) = oneshot::channel::<()>();
+        self.active_cancels
+            .lock()
+            .await
+            .insert(thread_id.to_string(), cancel_tx);
 
         self.store.with_conn(|conn| {
             TraceRecorder::start_trace(
@@ -216,8 +298,11 @@ impl AgentOrchestrator {
             })
             .await;
 
-        let user_msg = ChatMessage::user(thread_id, user_text, channel);
-        self.store.append_message(&user_msg)?;
+        let user_msg =
+            ChatMessage::user_with_attachments(thread_id, user_text, channel, attachments);
+        if persist_user_message {
+            self.store.append_message(&user_msg)?;
+        }
 
         // 1. Pre-turn 4-signal hybrid recall (keeps Hot System Prompt static & cache-warm)
         let recall_start = Utc::now();
@@ -253,8 +338,15 @@ impl AgentOrchestrator {
             })
             .await;
 
-        if !self.has_primary_key {
-            let err_msg = "未配置主力模型 API Key（请在 NOVA_HOME/.env 中填写 NOVA_PRIMARY_API_KEY 后重试）；前置记忆召回与 Turn X-Ray 已完成。".to_string();
+        let has_key = self
+            .router
+            .has_key_for_profile(model_profile_id.as_deref())
+            .await;
+        if !has_key {
+            self.active_cancels.lock().await.remove(thread_id);
+            let err_msg = format!(
+                "Model '{model_name}' requires an API key. Open Settings -> Models to add your key or select a local Ollama model."
+            );
             let _ = self.store.with_conn(|conn| {
                 TraceRecorder::finish_trace(
                     conn,
@@ -274,22 +366,24 @@ impl AgentOrchestrator {
             return Err(NovaError::Config(err_msg));
         }
 
+        let cfg_snap = self.cfg.read().await.clone();
+
         // 2. Load recent thread history + check lossless LCM DAG compaction threshold
         let mut history = self.store.load_thread_messages(thread_id, 60)?;
         if history.last().map(|m| m.id.as_str()) == Some(user_msg.id.as_str()) {
             history.pop();
         }
-        if self.cfg.compaction.enabled
+        if cfg_snap.compaction.enabled
             && should_compact(
                 &history,
-                self.cfg.providers.primary.context_length,
-                self.cfg.compaction.high_water_ratio,
-                self.cfg.compaction.protect_recent_turns,
+                cfg_snap.providers.primary.context_length,
+                cfg_snap.compaction.high_water_ratio,
+                cfg_snap.compaction.protect_recent_turns,
             )
         {
             let fold_len = history
                 .len()
-                .saturating_sub(self.cfg.compaction.protect_recent_turns);
+                .saturating_sub(cfg_snap.compaction.protect_recent_turns);
             let to_fold: Vec<ChatMessage> = history.drain(..fold_len).collect();
             let dag_node = fold_deterministic_dag_node(thread_id, None, &to_fold);
             self.store.save_dag_node(&dag_node)?;
@@ -363,10 +457,59 @@ impl AgentOrchestrator {
                 json_mode: false,
             };
 
-            let resp = self
-                .router
-                .stream(ModelTier::Primary, req, chunk_tx)
-                .await?;
+            let stream_fut = self.router.stream_profile(
+                model_profile_id.as_deref(),
+                ModelTier::Primary,
+                req,
+                chunk_tx,
+            );
+            let resp = tokio::select! {
+                _ = &mut cancel_rx => {
+                    forwarder.abort();
+                    self.active_cancels.lock().await.remove(thread_id);
+                    let _ = self.store.with_conn(|conn| {
+                        TraceRecorder::finish_trace(
+                            conn,
+                            &run_id,
+                            "cancelled",
+                            taint.is_tainted(),
+                            &recall_res.hits,
+                            total_usage.estimated_cost_usd,
+                        )
+                    });
+                    self.events
+                        .emit(AgUiEvent::RunCancelled {
+                            run_id: run_id.clone(),
+                            thread_id: thread_id.to_string(),
+                        })
+                        .await;
+                    return Err(NovaError::Validation("generation cancelled by user".into()));
+                }
+                res = stream_fut => match res {
+                    Ok(r) => r,
+                    Err(e) => {
+                        let _ = forwarder.await;
+                        self.active_cancels.lock().await.remove(thread_id);
+                        let _ = self.store.with_conn(|conn| {
+                            TraceRecorder::finish_trace(
+                                conn,
+                                &run_id,
+                                "error",
+                                taint.is_tainted(),
+                                &recall_res.hits,
+                                total_usage.estimated_cost_usd,
+                            )
+                        });
+                        self.events
+                            .emit(AgUiEvent::RunError {
+                                run_id: run_id.clone(),
+                                message: e.to_string(),
+                            })
+                            .await;
+                        return Err(e);
+                    }
+                }
+            };
             let _ = forwarder.await;
             let llm_ms = llm_t0.elapsed().as_millis() as u64;
 
@@ -511,6 +654,8 @@ impl AgentOrchestrator {
             }
         }
 
+        self.active_cancels.lock().await.remove(thread_id);
+
         // Detect rich Mermaid / HTML / DrawIO artifacts to project into Side-by-Side Canvas
         for art in extract_artifacts(&final_reply, thread_id) {
             self.events
@@ -521,7 +666,12 @@ impl AgentOrchestrator {
                 .await;
         }
 
-        let assistant_msg = ChatMessage::assistant(thread_id, &final_reply, final_reasoning);
+        let assistant_msg = ChatMessage::assistant_with_model(
+            thread_id,
+            &final_reply,
+            final_reasoning,
+            Some(model_name),
+        );
         self.store.append_message(&assistant_msg)?;
 
         self.store.with_conn(|conn| {

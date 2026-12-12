@@ -96,6 +96,8 @@ pub fn assemble_turn_messages(
             tool_calls: Vec::new(),
             tool_call_id: None,
             channel: None,
+            attachments: Vec::new(),
+            model: None,
             created_at: current_user_message.created_at,
         });
     }
@@ -151,26 +153,26 @@ mod tests {
     fn static_system_prefix_is_byte_stable_across_different_recalls() {
         let hot = HotContext {
             soul_md: "I am Nova.".to_string(),
-            user_md: "User is zealx.".to_string(),
+            user_md: "User is Alex.".to_string(),
             memory_md: "Warm DB active.".to_string(),
             skills_catalog: "- personal-kb".to_string(),
-            mcp_catalog: "- qq-mail".to_string(),
+            mcp_catalog: "- filesystem".to_string(),
         };
         let sys = build_static_system_prompt(&hot);
-        let u1 = ChatMessage::user("main", "今晚跑 5 公里", ChannelKind::WeChat);
+        let u1 = ChatMessage::user("main", "今晚约朋友吃泰餐", ChannelKind::WeChat);
         let u2 = ChatMessage::user("main", "周末看什么电影", ChannelKind::WeChat);
 
-        let m1 = assemble_turn_messages(&sys, &[], Some("胆碱能性荨麻疹应对"), &u1);
+        let m1 = assemble_turn_messages(&sys, &[], Some("花生与坚果重度过敏约束"), &u1);
         let m2 = assemble_turn_messages(&sys, &[], Some("已看电影：花束般的恋爱"), &u2);
 
         assert_eq!(m1[0].content, m2[0].content);
-        assert!(m1[1].content.contains("胆碱能性荨麻疹应对"));
+        assert!(m1[1].content.contains("花生与坚果重度过敏约束"));
         assert!(m2[1].content.contains("花束般的恋爱"));
     }
 
     #[test]
     fn token_estimator_handles_cjk_and_ascii() {
-        assert!(estimate_tokens("今晚下班想去操场跑个5公里") >= 8);
+        assert!(estimate_tokens("今晚想约朋友去吃泰餐有什么推荐") >= 8);
         assert!(estimate_tokens("hello world from rust") >= 5);
     }
 }

@@ -1,12 +1,79 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
+import hljs from 'highlight.js/lib/common';
+import { Check, Copy } from 'lucide-react';
+import { MermaidDiagram } from './MermaidDiagram';
 
 interface MarkdownArticleProps {
   markdown: string;
+  theme?: 'dark' | 'light';
+  onOpenMermaid?: (code: string) => void;
 }
+
+const CodeFenceBlock: React.FC<{ lang: string; code: string }> = ({ lang, code }) => {
+  const [copied, setCopied] = useState(false);
+
+  const highlighted = useMemo(() => {
+    try {
+      if (lang && hljs.getLanguage(lang)) {
+        return hljs.highlight(code, { language: lang }).value;
+      }
+      return hljs.highlightAuto(code).value;
+    } catch {
+      return code
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+  }, [code, lang]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // ignore clipboard restriction
+    }
+  };
+
+  return (
+    <div
+      className="my-3 overflow-hidden rounded-xl border hairline"
+      style={{ backgroundColor: 'var(--code-bg)' }}
+    >
+      <div className="flex items-center justify-between border-b hairline px-3 py-1.5 text-[11px]">
+        <span className="font-mono uppercase" style={{ color: 'var(--text-muted)' }}>
+          {lang || 'code'}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] transition hover:bg-white/10"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          {copied ? (
+            <>
+              <Check className="h-3 w-3" style={{ color: 'var(--accent)' }} />
+              <span>Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-3 w-3" />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
+      </div>
+      <pre className="overflow-x-auto p-3.5 font-mono text-xs leading-6">
+        <code className="hljs" dangerouslySetInnerHTML={{ __html: highlighted }} />
+      </pre>
+    </div>
+  );
+};
 
 function renderInline(text: string): React.ReactNode[] {
   const parts: React.ReactNode[] = [];
-  const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)]+\))/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let key = 0;
@@ -18,7 +85,7 @@ function renderInline(text: string): React.ReactNode[] {
     const token = match[0];
     if (token.startsWith('**') && token.endsWith('**')) {
       parts.push(
-        <strong key={`b-${key++}`} className="font-semibold text-zinc-100">
+        <strong key={`b-${key++}`} className="font-semibold" style={{ color: 'var(--text-primary)' }}>
           {token.slice(2, -2)}
         </strong>
       );
@@ -26,11 +93,30 @@ function renderInline(text: string): React.ReactNode[] {
       parts.push(
         <code
           key={`c-${key++}`}
-          className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[12px] text-teal-300"
+          className="rounded px-1.5 py-0.5 font-mono text-[12px]"
+          style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
         >
           {token.slice(1, -1)}
         </code>
       );
+    } else if (token.startsWith('[')) {
+      const m = token.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+      if (m) {
+        parts.push(
+          <a
+            key={`a-${key++}`}
+            href={m[2]}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-dotted underline-offset-4 hover:opacity-80"
+            style={{ color: 'var(--accent)' }}
+          >
+            {m[1]}
+          </a>
+        );
+      } else {
+        parts.push(token);
+      }
     }
     lastIndex = match.index + token.length;
   }
@@ -41,24 +127,25 @@ function renderInline(text: string): React.ReactNode[] {
   return parts;
 }
 
-export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) => {
+export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({
+  markdown,
+  theme = 'dark',
+  onOpenMermaid,
+}) => {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
   const blocks: React.ReactNode[] = [];
   let i = 0;
   let blockKey = 0;
 
   while (i < lines.length) {
-    const line = lines[i];
-    const trimmed = line.trim();
-
+    const trimmed = lines[i].trim();
     if (!trimmed) {
       i += 1;
       continue;
     }
 
-    // Fenced code / mermaid blocks
     if (trimmed.startsWith('```')) {
-      const lang = trimmed.slice(3).trim() || 'code';
+      const lang = trimmed.slice(3).trim().toLowerCase();
       const codeLines: string[] = [];
       i += 1;
       while (i < lines.length && !lines[i].trim().startsWith('```')) {
@@ -66,26 +153,29 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) =>
         i += 1;
       }
       if (i < lines.length) i += 1;
-      blocks.push(
-        <div
-          key={`fence-${blockKey++}`}
-          className="my-4 overflow-hidden rounded-xl border hairline bg-[#0c0f15]"
-        >
-          <div className="border-b hairline bg-[#10131a] px-3 py-1.5 font-mono text-[10px] tracking-wider text-teal-300 uppercase">
-            {lang === 'mermaid' ? 'Mermaid 结构图谱源码' : lang}
-          </div>
-          <pre className="overflow-x-auto p-3.5 font-mono text-xs leading-6 text-zinc-300">
-            {codeLines.join('\n')}
-          </pre>
-        </div>
-      );
+      const body = codeLines.join('\n');
+      if (lang === 'mermaid') {
+        blocks.push(
+          <MermaidDiagram
+            key={`mmd-${blockKey++}`}
+            code={body}
+            theme={theme}
+            onOpenArtifact={onOpenMermaid}
+          />
+        );
+      } else {
+        blocks.push(<CodeFenceBlock key={`code-${blockKey++}`} lang={lang} code={body} />);
+      }
       continue;
     }
 
-    // Headings
     if (trimmed.startsWith('### ')) {
       blocks.push(
-        <h3 key={`h3-${blockKey++}`} className="mt-6 mb-2 text-base font-semibold text-zinc-100">
+        <h3
+          key={`h3-${blockKey++}`}
+          className="mt-5 mb-2 text-base font-semibold"
+          style={{ color: 'var(--text-primary)' }}
+        >
           {renderInline(trimmed.slice(4))}
         </h3>
       );
@@ -94,7 +184,11 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) =>
     }
     if (trimmed.startsWith('## ')) {
       blocks.push(
-        <h2 key={`h2-${blockKey++}`} className="mt-7 mb-2.5 text-lg font-semibold text-zinc-100">
+        <h2
+          key={`h2-${blockKey++}`}
+          className="mt-6 mb-2.5 text-lg font-semibold"
+          style={{ color: 'var(--text-primary)' }}
+        >
           {renderInline(trimmed.slice(3))}
         </h2>
       );
@@ -103,7 +197,11 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) =>
     }
     if (trimmed.startsWith('# ')) {
       blocks.push(
-        <h2 key={`h1-${blockKey++}`} className="mt-6 mb-3 text-xl font-semibold text-zinc-100">
+        <h2
+          key={`h1-${blockKey++}`}
+          className="mt-5 mb-3 text-xl font-semibold"
+          style={{ color: 'var(--text-primary)' }}
+        >
           {renderInline(trimmed.slice(2))}
         </h2>
       );
@@ -111,7 +209,6 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) =>
       continue;
     }
 
-    // Blockquotes
     if (trimmed.startsWith('>')) {
       const quoteLines: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith('>')) {
@@ -121,7 +218,12 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) =>
       blocks.push(
         <blockquote
           key={`q-${blockKey++}`}
-          className="my-4 rounded-r-lg border-l-2 border-teal-400/60 bg-teal-400/5 px-4 py-2.5 text-sm leading-7 text-zinc-200"
+          className="my-3.5 rounded-r-lg border-l-2 px-4 py-2.5 text-sm leading-7"
+          style={{
+            borderColor: 'var(--accent)',
+            backgroundColor: 'var(--accent-soft)',
+            color: 'var(--text-primary)',
+          }}
         >
           {renderInline(quoteLines.join(' '))}
         </blockquote>
@@ -129,7 +231,6 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) =>
       continue;
     }
 
-    // Unordered list
     if (/^[-*]\s+/.test(trimmed)) {
       const items: string[] = [];
       while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
@@ -137,7 +238,11 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) =>
         i += 1;
       }
       blocks.push(
-        <ul key={`ul-${blockKey++}`} className="my-3 list-disc space-y-1.5 pl-5 text-sm leading-7 text-zinc-300">
+        <ul
+          key={`ul-${blockKey++}`}
+          className="my-2.5 list-disc space-y-1.5 pl-5 text-sm leading-7"
+          style={{ color: 'var(--text-secondary)' }}
+        >
           {items.map((item, idx) => (
             <li key={idx}>{renderInline(item)}</li>
           ))}
@@ -146,7 +251,6 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) =>
       continue;
     }
 
-    // Ordered list
     if (/^\d+\.\s+/.test(trimmed)) {
       const items: string[] = [];
       while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
@@ -154,7 +258,11 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) =>
         i += 1;
       }
       blocks.push(
-        <ol key={`ol-${blockKey++}`} className="my-3 list-decimal space-y-1.5 pl-5 text-sm leading-7 text-zinc-300">
+        <ol
+          key={`ol-${blockKey++}`}
+          className="my-2.5 list-decimal space-y-1.5 pl-5 text-sm leading-7"
+          style={{ color: 'var(--text-secondary)' }}
+        >
           {items.map((item, idx) => (
             <li key={idx}>{renderInline(item)}</li>
           ))}
@@ -163,7 +271,6 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) =>
       continue;
     }
 
-    // Paragraph
     const paraLines: string[] = [];
     while (
       i < lines.length &&
@@ -178,11 +285,15 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({ markdown }) =>
       i += 1;
     }
     blocks.push(
-      <p key={`p-${blockKey++}`} className="my-3 text-sm leading-8 text-zinc-300">
+      <p
+        key={`p-${blockKey++}`}
+        className="my-2.5 text-sm leading-7"
+        style={{ color: 'var(--text-primary)' }}
+      >
         {renderInline(paraLines.join(' '))}
       </p>
     );
   }
 
-  return <div className="space-y-1">{blocks}</div>;
+  return <div className="space-y-0.5">{blocks}</div>;
 };

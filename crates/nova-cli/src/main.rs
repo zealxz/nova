@@ -445,92 +445,142 @@ fn build_embedding_provider(
     Ok(Arc::new(NoopEmbeddingProvider))
 }
 
-/// Seeds strictly synthetic anonymized showcase data for `--seed-demo` evaluation & live UI preview.
+/// Seeds universal anonymized developer + everyday showcase data for `--seed-demo` evaluation & live UI preview.
 fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
     store.retain_atom(NewAtomInput {
-        id: Some("atom_health_urticaria".to_string()),
+        id: Some("atom_allergy_peanut".to_string()),
         kind: AtomKind::Constraint,
-        subject: "胆碱能性荨麻疹应对方案".to_string(),
-        content: "高热或运动出汗时容易起风团瘙痒；中高强度跑步前 30 分钟可按说明口服氯雷他定预防，运动后温水降温并避免立刻洗过烫热水澡。".to_string(),
-        tags: vec!["健康".to_string(), "运动".to_string(), "跑步".to_string(), "出汗".to_string(), "氯雷他定".to_string()],
+        subject: "严重花生与坚果过敏".to_string(),
+        content: "存在严重花生与树坚果过敏（Peanut & tree-nut allergy）；点餐与食谱推荐必须第一时间提醒避开花生酱、沙爹酱、腰果与碎花生，并向餐厅确认无交叉污染。".to_string(),
+        tags: vec!["饮食".to_string(), "过敏".to_string(), "花生".to_string(), "安全".to_string(), "allergy".to_string(), "peanut".to_string()],
         confidence: 1.0,
         decay_exempt: true,
         visibility: Visibility::Private,
-        valid_from: Some("2026-03-01T00:00:00+08:00".to_string()),
+        valid_from: Some("2025-09-01T00:00:00+08:00".to_string()),
         valid_to: None,
         supersedes_id: None,
         supersede_reason: None,
         provenance: json!({"source": "demo_seed"}),
     })?;
     store.retain_atom(NewAtomInput {
-        id: Some("atom_fitness_q2".to_string()),
+        id: Some("atom_backend_v1".to_string()),
         kind: AtomKind::Preference,
-        subject: "季度运动计划".to_string(),
-        content: "2026Q2 运动计划：每周三次夜间慢跑 3 公里，无力量训练。".to_string(),
-        tags: vec!["运动".to_string(), "计划".to_string(), "跑步".to_string()],
+        subject: "默认后端服务架构".to_string(),
+        content: "2025Q4 默认方案：新服务采用 Python FastAPI + Redis 微服务部署。".to_string(),
+        tags: vec![
+            "后端".to_string(),
+            "架构".to_string(),
+            "框架".to_string(),
+            "Python".to_string(),
+        ],
         confidence: 0.9,
         decay_exempt: false,
-        visibility: Visibility::Private,
-        valid_from: Some("2026-04-01T00:00:00+08:00".to_string()),
+        visibility: Visibility::Shared,
+        valid_from: Some("2025-10-01T00:00:00+08:00".to_string()),
         valid_to: None,
         supersedes_id: None,
         supersede_reason: None,
         provenance: json!({"source": "demo_seed"}),
     })?;
     store.retain_atom(NewAtomInput {
-        id: Some("atom_fitness_q4".to_string()),
+        id: Some("atom_backend_v2".to_string()),
         kind: AtomKind::Preference,
-        subject: "季度运动计划".to_string(),
-        content: "2026Q4 运动方案：每周三次 5 公里间歇跑配两次自重核心训练，配速控制在 6 分以内并做好热身与降温。".to_string(),
-        tags: vec!["运动".to_string(), "计划".to_string(), "跑步".to_string(), "核心训练".to_string()],
-        confidence: 1.0,
-        decay_exempt: false,
-        visibility: Visibility::Private,
-        valid_from: Some("2026-10-15T00:00:00+08:00".to_string()),
-        valid_to: None,
-        supersedes_id: Some("atom_fitness_q2".to_string()),
-        supersede_reason: Some("Q4 升级训练容量并加入核心力量".to_string()),
-        provenance: json!({"source": "demo_seed"}),
-    })?;
-    store.retain_atom(NewAtomInput {
-        id: Some("atom_eng_rust".to_string()),
-        kind: AtomKind::Fact,
-        subject: "Nova 单二进制架构原则".to_string(),
-        content: "核心运行时采用 Rust + rusqlite(bundled) + sqlite-vec 静态编译，目标低配 VPS 常驻内存 <15 MiB。".to_string(),
-        tags: vec!["Rust".to_string(), "架构".to_string(), "SQLite".to_string()],
+        subject: "默认后端服务架构".to_string(),
+        content: "2026Q2 当前方案：新服务优先采用 Rust Axum + SQLite 单二进制部署，常驻内存控制在 15 MiB 以内，全面淘汰常驻解释型微服务。".to_string(),
+        tags: vec!["后端".to_string(), "架构".to_string(), "框架".to_string(), "Rust".to_string(), "Axum".to_string(), "SQLite".to_string()],
         confidence: 1.0,
         decay_exempt: false,
         visibility: Visibility::Shared,
-        valid_from: Some("2026-12-12T00:00:00+08:00".to_string()),
+        valid_from: Some("2026-04-15T00:00:00+08:00".to_string()),
+        valid_to: None,
+        supersedes_id: Some("atom_backend_v1".to_string()),
+        supersede_reason: Some("单机内存占用与运维复杂度显著下降，统一切换至 Rust Axum 单二进制".to_string()),
+        provenance: json!({"source": "demo_seed"}),
+    })?;
+    store.retain_atom(NewAtomInput {
+        id: Some("atom_db_migration_rule".to_string()),
+        kind: AtomKind::Constraint,
+        subject: "生产库零锁表索引规则".to_string(),
+        content: "PostgreSQL 生产库大表新增索引必须使用 CREATE INDEX CONCURRENTLY，严禁业务高峰期锁表迁移。".to_string(),
+        tags: vec!["数据库".to_string(), "PostgreSQL".to_string(), "索引".to_string(), "SQL".to_string(), "CONCURRENTLY".to_string()],
+        confidence: 1.0,
+        decay_exempt: true,
+        visibility: Visibility::Shared,
+        valid_from: Some("2026-01-10T00:00:00+08:00".to_string()),
         valid_to: None,
         supersedes_id: None,
         supersede_reason: None,
         provenance: json!({"source": "demo_seed"}),
     })?;
-    store.upsert_scene(
-        "nova://scenes/health-fitness",
-        "健康与运动执行场景",
-        "包含运动前胆碱能性荨麻疹预防用药、降温原则与当前 Q4 跑步核心训练方案。",
-        "1) 硬约束：存在胆碱能性荨麻疹，运动出汗易起风团瘙痒，中高强度运动前 30 分钟可服氯雷他定预防，运动后温水降温；\n2) 当前有效方案（2026Q4）：每周 3 次 5 公里间歇跑 + 2 次自重核心训练（已双时态取代 Q2 旧方案）。",
-        &[
-            "atom_health_urticaria".to_string(),
-            "atom_fitness_q4".to_string(),
+    let valid_from = (chrono::Utc::now() - chrono::Duration::days(2)).to_rfc3339();
+    let valid_to = (chrono::Utc::now() + chrono::Duration::days(10)).to_rfc3339();
+    store.retain_atom(NewAtomInput {
+        id: Some("atom_talk_foresight".to_string()),
+        kind: AtomKind::Foresight,
+        subject: "下周技术分享前瞻清单".to_string(),
+        content:
+            "下周五技术分享演讲前需提前导出离线版幻灯片，并验证本地回环演示环境以防现场网络抖动。"
+                .to_string(),
+        tags: vec![
+            "技术分享".to_string(),
+            "演讲".to_string(),
+            "幻灯片".to_string(),
+            "talk".to_string(),
+            "slides".to_string(),
         ],
+        confidence: 0.95,
+        decay_exempt: false,
+        visibility: Visibility::Private,
+        valid_from: Some(valid_from),
+        valid_to: Some(valid_to),
+        supersedes_id: None,
+        supersede_reason: None,
+        provenance: json!({"source": "demo_seed"}),
+    })?;
+
+    store.upsert_scene(
+        "nova://scenes/dining-safety",
+        "饮食与过敏安全场景",
+        "聚餐、菜系推荐或食谱咨询时自动关联严重花生与坚果过敏防护约束。",
+        "1) 永久安全约束：存在严重花生与树坚果过敏；\n2) 点餐提醒：推荐泰国菜、东南亚菜或甜品时必须提醒避开花生酱、沙爹酱、碎花生与腰果，并向餐厅确认无交叉污染。",
+        &["atom_allergy_peanut".to_string()],
         &[
-            "运动".to_string(),
-            "跑步".to_string(),
-            "操场".to_string(),
-            "5公里".to_string(),
-            "出汗".to_string(),
-            "健身".to_string(),
+            "泰国菜".to_string(),
+            "餐厅".to_string(),
+            "点餐".to_string(),
+            "聚餐".to_string(),
+            "招牌菜".to_string(),
+            "Thai".to_string(),
+            "dinner".to_string(),
         ],
         Visibility::Private,
     )?;
+    store.upsert_scene(
+        "nova://scenes/backend-architecture",
+        "后端架构与数据库规范",
+        "聚合当前有效的 Rust Axum 单二进制架构决策与生产库零锁表硬规则。",
+        "1) 当前架构决策（2026Q2）：新服务优先 Rust Axum + SQLite 单二进制部署；\n2) 生产硬规则：PostgreSQL 大表新增索引必须使用 CREATE INDEX CONCURRENTLY。",
+        &[
+            "atom_backend_v2".to_string(),
+            "atom_db_migration_rule".to_string(),
+        ],
+        &[
+            "后端".to_string(),
+            "新服务".to_string(),
+            "框架".to_string(),
+            "起手".to_string(),
+            "索引".to_string(),
+            "迁移".to_string(),
+            "backend".to_string(),
+            "SQL".to_string(),
+        ],
+        Visibility::Shared,
+    )?;
     store.create_l3_proposal(
         "USER.md",
-        "建议在 Hot 摘要补充运动前防护指针",
-        "- 运动前先检查 `nova://scenes/health-fitness` 场景卡中的防护与当前训练容量。",
-        "该硬约束在运动相关轮次高频触发，补充极简指针可进一步降低遗漏风险。",
+        "在核心画像补充饮食安全与工程偏好索引",
+        "- 外出餐饮建议优先核查花生与坚果过敏约束；新建服务端项目默认采用 Rust Axum + SQLite 单二进制。",
+        "两条记忆近期高频触发，写入极简指针可在每轮对话保持极低上下文成本的同时杜绝遗漏。",
     )?;
 
     let delivery = DeliveryRouter::new(
@@ -544,14 +594,14 @@ fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
         None,
     )?;
     delivery.archive_article(
-        "fable",
-        "每日寓言 · 玻璃钟摆（古德哈特定律）",
-        "# 玻璃钟摆\n\n镇上的钟表匠为了奖励最准时的学徒，宣布每天只看钟摆摆动的次数发薪水。一个月后，所有学徒都拆掉了齿轮，只留下空转得飞快的玻璃摆锤。\n\n> 当衡量指标本身成为考核目标时，它就不再是好指标。\n\n```mermaid\nflowchart LR\n    Metric[\"代理指标\"] --> Target[\"被当成唯一考核目标\"]\n    Target --> Gaming[\"局部刷分 / 拆掉齿轮\"]\n    Gaming --> Drift[\"真实系统目标失真\"]\n```\n",
+        "architecture",
+        "Nova 四层双时态记忆与内核沙箱架构图谱",
+        "# Nova 四层记忆与安全边界\n\nNova 将所有长期记忆、向量索引与对话状态收口到单个 SQLite 文件中，在对话前以亚毫秒级延迟完成四路混合召回，同时通过 Linux Landlock 内核沙箱与污点门控保护宿主机资产。\n\n```mermaid\nflowchart LR\n    User[\"用户消息\"] --> Gate{\"0ms 闲聊门控\"}\n    Gate -->|\"闲聊\"| LLM[\"多供应商路由\"]\n    Gate -->|\"语义检索\"| RRF[\"四路并行召回\\nFTS5 · sqlite-vec · 图谱 · 时间窗\"]\n    RRF --> Pack[\"Token 预算打包\\n硬约束逐字保留\"]\n    Pack --> LLM\n    LLM --> Sandbox[\"Landlock + TaintGate\"]\n    Sandbox --> Studio[\"Nova Studio & 多端投递\"]\n```\n\n## 核心设计原则\n\n- **单文件低常驻**：Rust + 静态编译 SQLite + 内嵌 Web Studio，Linux 实测常驻仅 ~10–12 MiB RSS。\n- **非破坏性演化**：旧决策自动进入 `supersession_log`，避免过时结论污染当前上下文。\n",
     )?;
     delivery.archive_article(
-        "macro",
-        "大周期宏观指标周报 · 示例档案",
-        "# 大周期宏观指标周报（示例）\n\n- **债务周期观察**：长端美债收益率波动反映财政赤字与通胀黏性的拉锯。\n- **配置原则**：保持资产跨周期分散，避免单一情绪驱动的仓位漂移。\n",
+        "fable",
+        "每日寓言 · 玻璃钟摆（古德哈特定律）",
+        "# 玻璃钟摆\n\n镇上的钟表匠为了奖励最准时的学徒，宣布每天只看钟摆摆动的次数发薪水。一个月后，所有学徒都拆掉了齿轮，只留下空转得飞快的玻璃摆锤。\n\n> 当衡量指标本身成为考核目标时，它就不再是好指标。\n\n```mermaid\nflowchart LR\n    Metric[\"代理指标\"] --> Target[\"唯一考核目标\"]\n    Target --> Gaming[\"拆掉齿轮局部刷分\"]\n    Gaming --> Drift[\"真实系统目标失真\"]\n```\n",
     )?;
     Ok(())
 }

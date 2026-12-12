@@ -163,7 +163,7 @@ mod tests {
                 id: Some("priv_health".to_string()),
                 kind: AtomKind::Constraint,
                 subject: "个人健康隐私".to_string(),
-                content: "胆碱能性荨麻疹私密记录".to_string(),
+                content: "花生与坚果重度过敏私密记录".to_string(),
                 tags: vec!["健康".to_string(), "隐私".to_string()],
                 confidence: 1.0,
                 decay_exempt: true,
@@ -204,12 +204,12 @@ mod tests {
                 "jsonrpc": "2.0",
                 "id": 1,
                 "method": "tools/call",
-                "params": { "name": "memory_search_shared", "arguments": { "query": "胆碱能性荨麻疹" } }
+                "params": { "name": "memory_search_shared", "arguments": { "query": "花生过敏" } }
             }))
             .await
             .unwrap();
         let priv_text = priv_resp["result"]["content"][0]["text"].as_str().unwrap();
-        assert!(!priv_text.contains("荨麻疹"));
+        assert!(!priv_text.contains("花生"));
 
         let shared_resp = mcp
             .handle_jsonrpc(&json!({

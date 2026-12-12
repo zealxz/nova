@@ -322,6 +322,59 @@ impl MemoryStore {
         })
     }
 
+    pub fn rename_thread(&self, thread_id: &str, title: &str) -> Result<bool> {
+        let clean = title.trim();
+        if clean.is_empty() {
+            return Err(NovaError::Validation("thread title cannot be empty".into()));
+        }
+        let now = Utc::now().to_rfc3339();
+        self.with_conn(|conn| {
+            let n = conn.execute(
+                "UPDATE threads SET title = ?1, updated_at = ?2 WHERE id = ?3",
+                params![clean, now, thread_id],
+            )?;
+            Ok(n > 0)
+        })
+    }
+
+    pub fn delete_thread(&self, thread_id: &str) -> Result<bool> {
+        if thread_id == "main" {
+            return Err(NovaError::Validation(
+                "cannot delete canonical main thread".into(),
+            ));
+        }
+        self.with_conn(|conn| {
+            let n = conn.execute(
+                "DELETE FROM threads WHERE id = ?1 AND is_canonical = 0",
+                params![thread_id],
+            )?;
+            Ok(n > 0)
+        })
+    }
+
+    pub fn delete_last_assistant_message(&self, thread_id: &str) -> Result<Option<String>> {
+        self.with_conn(|conn| {
+            let last_asst: Option<String> = conn
+                .query_row(
+                    "SELECT id FROM messages WHERE thread_id = ?1 AND role = 'assistant' ORDER BY created_at DESC LIMIT 1",
+                    params![thread_id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(id) = &last_asst {
+                conn.execute("DELETE FROM messages WHERE id = ?1", params![id])?;
+            }
+            let last_user: Option<String> = conn
+                .query_row(
+                    "SELECT content FROM messages WHERE thread_id = ?1 AND role = 'user' ORDER BY created_at DESC LIMIT 1",
+                    params![thread_id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            Ok(last_user)
+        })
+    }
+
     pub fn append_message(&self, msg: &ChatMessage) -> Result<()> {
         let role = match msg.role {
             Role::System => "system",
@@ -330,6 +383,7 @@ impl MemoryStore {
             Role::Tool => "tool",
         };
         let tc_json = serde_json::to_string(&msg.tool_calls)?;
+        let att_json = serde_json::to_string(&msg.attachments)?;
         let channel = msg.channel.map(|c| {
             serde_json::to_string(&c)
                 .unwrap_or_default()
@@ -344,8 +398,8 @@ impl MemoryStore {
                 params![msg.thread_id, ts],
             )?;
             conn.execute(
-                "INSERT INTO messages(id, thread_id, role, content, reasoning_content, tool_calls_json, tool_call_id, channel, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                "INSERT INTO messages(id, thread_id, role, content, reasoning_content, tool_calls_json, tool_call_id, channel, attachments_json, model_name, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                 params![
                     msg.id,
                     msg.thread_id,
@@ -355,6 +409,8 @@ impl MemoryStore {
                     tc_json,
                     msg.tool_call_id,
                     channel,
+                    att_json,
+                    msg.model,
                     ts
                 ],
             )?;
@@ -369,7 +425,7 @@ impl MemoryStore {
     pub fn load_thread_messages(&self, thread_id: &str, limit: usize) -> Result<Vec<ChatMessage>> {
         self.with_conn(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT id, thread_id, role, content, reasoning_content, tool_calls_json, tool_call_id, channel, created_at
+                "SELECT id, thread_id, role, content, reasoning_content, tool_calls_json, tool_call_id, channel, attachments_json, model_name, created_at
                  FROM (
                      SELECT * FROM messages WHERE thread_id = ?1 ORDER BY created_at DESC LIMIT ?2
                  )
@@ -385,7 +441,9 @@ impl MemoryStore {
                 };
                 let tc_raw: String = r.get(5)?;
                 let ch_raw: Option<String> = r.get(7)?;
-                let ts_raw: String = r.get(8)?;
+                let att_raw: String = r.get(8)?;
+                let model_raw: Option<String> = r.get(9)?;
+                let ts_raw: String = r.get(10)?;
                 Ok(ChatMessage {
                     id: r.get(0)?,
                     thread_id: r.get(1)?,
@@ -395,6 +453,8 @@ impl MemoryStore {
                     tool_calls: serde_json::from_str(&tc_raw).unwrap_or_default(),
                     tool_call_id: r.get(6)?,
                     channel: ch_raw.and_then(|s| serde_json::from_str(&format!("\"{s}\"")).ok()),
+                    attachments: serde_json::from_str(&att_raw).unwrap_or_default(),
+                    model: model_raw,
                     created_at: DateTime::parse_from_rfc3339(&ts_raw)
                         .map(|d| d.with_timezone(&Utc))
                         .unwrap_or_else(|_| Utc::now()),
@@ -472,6 +532,8 @@ impl MemoryStore {
                                 tool_call_id: r.get(6)?,
                                 channel: ch_raw
                                     .and_then(|s| serde_json::from_str(&format!("\"{s}\"")).ok()),
+                                attachments: Vec::new(),
+                                model: None,
                                 created_at: DateTime::parse_from_rfc3339(&ts_raw)
                                     .map(|d| d.with_timezone(&Utc))
                                     .unwrap_or_else(|_| Utc::now()),
@@ -663,6 +725,90 @@ impl MemoryStore {
                 }
             }
             Ok(out)
+        })
+    }
+
+    pub fn update_atom(
+        &self,
+        id: &str,
+        subject: &str,
+        content: &str,
+        tags: &[String],
+        decay_exempt: bool,
+    ) -> Result<bool> {
+        let clean_subject = subject.trim();
+        let clean_content = content.trim();
+        if clean_subject.is_empty() || clean_content.is_empty() {
+            return Err(NovaError::Validation(
+                "atom subject and content cannot be empty".into(),
+            ));
+        }
+        let now = Utc::now().to_rfc3339();
+        let clean_tags = dedup_tags(tags);
+        let tags_json = serde_json::to_string(&clean_tags)?;
+        let tags_str = clean_tags.join(" ");
+        let hash = compute_content_hash(&format!("{clean_subject}\n{clean_content}"));
+        self.with_conn(|conn| {
+            let n = conn.execute(
+                "UPDATE memory_atoms
+                 SET subject = ?1, content = ?2, content_hash = ?3, tags_json = ?4,
+                     decay_exempt = ?5, updated_at = ?6
+                 WHERE id = ?7",
+                params![
+                    clean_subject,
+                    clean_content,
+                    hash,
+                    tags_json,
+                    i32::from(decay_exempt),
+                    now,
+                    id,
+                ],
+            )?;
+            if n > 0 {
+                sync_fts(conn, "atom", id, clean_subject, clean_content, &tags_str)?;
+                conn.execute(
+                    "DELETE FROM memory_edges WHERE target_type = 'atom' AND target_id = ?1 AND relation = 'tagged'",
+                    params![id],
+                )?;
+                for tag in &clean_tags {
+                    conn.execute(
+                        "INSERT INTO memory_edges(source_key, target_type, target_id, relation, weight, created_at, updated_at)
+                         VALUES (?1, 'atom', ?2, 'tagged', 1.0, ?3, ?3)
+                         ON CONFLICT(source_key, target_type, target_id, relation)
+                         DO UPDATE SET updated_at = excluded.updated_at",
+                        params![tag, id, now],
+                    )?;
+                }
+            }
+            Ok(n > 0)
+        })
+    }
+
+    pub fn delete_atom(&self, id: &str) -> Result<bool> {
+        self.with_conn(|conn| {
+            let n = conn.execute("DELETE FROM memory_atoms WHERE id = ?1", params![id])?;
+            if n > 0 {
+                conn.execute(
+                    "DELETE FROM kb_fts WHERE entity_type = 'atom' AND entity_id = ?1",
+                    params![id],
+                )?;
+                conn.execute(
+                    "DELETE FROM memory_edges WHERE (target_type = 'atom' AND target_id = ?1) OR source_key = ?1",
+                    params![id],
+                )?;
+                if let Ok(rowid) = conn.query_row(
+                    "SELECT vec_rowid FROM vec_registry WHERE entity_type = 'atom' AND entity_id = ?1",
+                    params![id],
+                    |r| r.get::<_, i64>(0),
+                ) {
+                    let _ = conn.execute("DELETE FROM memory_vec WHERE rowid = ?1", params![rowid]);
+                    let _ = conn.execute(
+                        "DELETE FROM vec_registry WHERE vec_rowid = ?1",
+                        params![rowid],
+                    );
+                }
+            }
+            Ok(n > 0)
         })
     }
 

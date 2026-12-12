@@ -1,0 +1,169 @@
+<div align="center">
+
+# Nova
+
+**使用 Rust 构建的独立、轻量、单二进制个人 AI 伙伴运行时与可视化工作台。**
+
+四层双时态记忆 · 多模型热切换 · Linux Landlock 内核沙箱 · ~10–12 MiB Linux 常驻内存
+
+[**在线交互体验页**](https://zealxz.github.io/nova/) · [**快速开始**](#-快速开始) · [**架构说明**](docs/ARCHITECTURE.md) · [**English**](README.md)
+
+[![CI](https://github.com/zealxz/nova/actions/workflows/ci.yml/badge.svg)](https://github.com/zealxz/nova/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/zealxz/nova?color=14b8a6)](https://github.com/zealxz/nova/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+</div>
+
+---
+
+**Nova** 将四层双时态记忆引擎（**SQLite FTS5 + 静态链接 `sqlite-vec`**）、支持零重启热重载的多供应商模型路由、**Linux Landlock** 内核级文件系统隔离、两阶段懒加载 MCP 进程池、多端投递状态机（Web Studio PWA、Telegram、微信 iLink）以及内嵌 **React 19 + Framer Motion** 交互工作台打包进**单个约 10–12 MiB 的独立可执行文件**中，运行期零 Python、零 Node.js、零外部数据库进程依赖。
+
+面向 **2 vCPU / 4 GiB** 低配单机 VPS 长期自用与开源展示设计，让你清晰看见 AI 记住了什么、为什么召回它，并在每一轮对话中自由切换最合适的模型。
+
+<p align="center">
+  <img src="docs/media/nova-studio-brain-dark.png" alt="Nova Studio — Obsidian Dark 暗夜模式活体记忆图谱与能量脉冲召回" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/media/nova-studio-library-light.png" alt="Nova Studio — Warm Paper Light 暖纸日间模式与实时 Mermaid 架构图渲染" width="72%" />
+  &nbsp;
+  <img src="docs/media/nova-studio-mobile.png" alt="Nova Studio — 移动端响应式视图" width="24%" />
+</p>
+
+---
+
+## 实测工程指标（v0.2.0）
+
+以下数据均采集自 `release` 编译产物（`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`）与单机 VPS 真实运行环境（`Ubuntu 24.04`，`2 vCPU / 3.6 GiB RAM`，`Linux 6.8`）：
+
+| 指标 | 实测结果 | 验证方法 |
+| :--- | :--- | :--- |
+| **Linux 运行态常驻内存（RSS）** | **10.3 MiB 空闲 / 11.8 MiB 活跃** | `systemd --user` 实跑 `nova.service` 后通过 `ps -o rss` 采集 |
+| **单文件可执行体大小**（含内置 Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`） | **10.02 MiB**（Windows x86_64）/ **~11 MiB**（Linux x86_64） | `cargo build --release -p nova-cli` |
+| **四路并行记忆召回精度与延迟** | **6 / 6（100.0%）**，**p50 < 1 ms**，**p95 < 1 ms** | `nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict` |
+| **闲置 MCP 常驻开销** | **0 进程 / 0 MiB** | 两阶段懒加载 MCP 进程池（`LazyMcpPool`）+ 空闲自动回收 |
+| **内核文件系统沙箱** | **`kernel_enforced: true`**（`linux_landlock`） | Linux 6.8 下通过 `nova doctor` 验证，启用 `PR_SET_NO_NEW_PRIVS` |
+| **工作区自动化测试与静态检查** | **35 / 35 通过**，Clippy 与 `cargo fmt` 零告警 | `cargo test --workspace`（全真实 SQLite 与回环 HTTP，零 Mock） |
+
+---
+
+## 核心能力亮点
+
+### 1. 四层双时态记忆金字塔（`nova-memory`）
+- **零词面重叠的语义桥接召回**：当你随口问「今晚想约朋友吃顿泰餐，有什么推荐吗？」时，Nova 在 `< 1 ms` 内穿越 L2 活体场景图谱（`nova://scenes/...`）与 L1 双时态记忆原子，自动唤起花生与坚果重度过敏硬约束（`decay_exempt = true`），免疫时间衰减。
+- **非破坏性双时态演进**：当工程架构结论从 `2025Q4 Python FastAPI` 演进为 `2026Q2 Rust Axum + SQLite` 时，旧记录自动退出活跃 FTS 检索并在 `supersession_log` 保留完整历史快照。
+- **四路并行融合与 0 ms 闲聊跳过**：纯打招呼直接以 `0 ms` 快速跳过检索，保持基础提示词极简；正常问题并行融合 `FTS5 trigram + 中文二字回退`、`sqlite-vec` 稠密向量检索（未配置向量 API 时自动平滑回退）、1–2 跳概念触发图谱与 `foresight` 时间窗四路信号，经 `RRF × Salience` 排序后装入严格 Token 预算。
+- **人类主权 L3 热记忆**：`SOUL.md`、`USER.md`、`MEMORY.md` 构成字节稳定的静态系统前缀，维持上游推理模型的高 Prompt Cache 命中率；睡眠期 `Reflect` 仅生成变更提案，经人工点击批准后写入。
+- **按可见性隔离的只读记忆 MCP**：`nova mcp-memory` 仅向外部 MCP 客户端暴露 `visibility = "shared"` 记录，个人隐私约束在 SQL 查询层直接拦截。
+
+### 2. 多供应商模型热切换与零重启重载（`nova-core`）
+- **内置 7 大供应商模板 + 自定义 OpenAI 兼容端点**：原生预置 **Z.AI / GLM**、**OpenAI**、**Anthropic Claude**、**Google Gemini**、**DeepSeek**、**OpenRouter**、**Ollama 本地模型** 与自定义 OpenAI 兼容网关，统一适配 OpenAI Chat Completions、OpenAI Responses 与 Anthropic Messages 三类协议。
+- **输入框级单轮模型与思考深度切换**：在对话输入框底部随时切换本轮所用模型与推理深度（`auto` / `low` / `medium` / `high` / `off`）；深度思考模型（如 `glm-5.4`）完整保留 `reasoning_content` 思考链。
+- **可视化模型管理与连通性实测**：在设置页直接新增、编辑、设为主模型、删除配置或点击 **测试连通性** 获取真实延迟，保存时即时在内存中热重载 `TieredModelRouter` 无需重启服务，所有 API Key 严格持久化于 `~/.nova/.env`（`chmod 600`）。
+
+### 3. 旗舰级 Nova Studio 交互工作台（`web/` 通过 `rust-embed` 内嵌）
+- **力导向物理活体记忆图谱**：支持节点拖拽、画布平移与滚轮缩放、贝塞尔曲线能量脉冲粒子、召回声呐波纹与悬停邻域聚光，底层叠加平滑的 3D 星空粒子背景。
+- **暗夜黑曜石 / 暖纸日间双主题与中英实时切换**：提供 Obsidian Dark 与 Warm Paper Light 双主题、一键中英文切换、Framer Motion 共享元素弹簧过渡以及全局 `Cmd/Ctrl+K` 命令面板。
+- **富文本渲染与安全产物画布**：完整支持 GFM Markdown、`highlight.js` 代码高亮与一键复制、实时 **Mermaid SVG** 架构图渲染，以及严格隔离的 HTML 产物预览沙箱（`sandbox="allow-scripts"`，严禁同源权限）。
+- **完整日常重度工作台操作**：支持图片与文本/代码附件上传、流式回复即时中止（`POST /api/threads/{id}/cancel`）、重新生成、分支线程重命名与删除、L1 记忆原子增删改与免疫遗忘固定、L3 热记忆实时编辑与字符预算提示、定时任务手动立即触发与启停开关、Lazy MCP 服务增删改与工具探测、以及本地技能浏览。
+- **默认去术语化 + 开发者 X-Ray 开关**：主视图使用清晰直观的自然语言呈现；点击左侧 **开发者透视（眼睛图标）** 即可展开每轮四路 `RRF` 打分细项、`nova://` URI、Token 审计与 Prompt Cache 命中率。
+
+### 4. 内核沙箱、污点门控与高可靠多端投递
+- **Linux Landlock LSM + 跨平台 `PolicyEngine`**：通过内核级只读禁区（`sandbox.readonly_zones`）与禁止路径保护同机部署的个人网站或生产服务。
+- **`taintgate` 污点升级**：单轮对话摄入外部网页正文后，后续本地写入与外部副作用自动升级为人工审批（HITL），在工作台实时确认。
+- **统一主时间线与 `DeliveryRouter`**：Web Studio、Telegram（支持 Telegram Mini App `initData` HMAC 验签）与微信 iLink 共享同一条主时间线；长文自动归档至阅读中心并下发短摘要深链，微信令牌失效时即时切流至 Telegram 并在下次对话合并补发单条摘要。
+- **三泳道持久化调度器（`nova-scheduler`）**：SQLite 持久化 `interactive` / `cron` / `sleep` 三条隔离泳道，原生支持 `SILENT_OK` 静默丢弃、夜间静默窗口延迟、确定性 0-Token 巡检与 `foresight` 到期单次唤醒。
+
+---
+
+## 快速开始
+
+### 方式一：一键安装脚本（Linux x86_64 与 macOS Apple Silicon）
+
+自动拉取最新 Release 预编译包并校验 SHA-256 哈希，安装至 `~/.local/bin/nova`：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/zealxz/nova/main/scripts/install.sh | sh
+```
+
+初始化独立数据目录（`~/.nova`）并启动内置交互演示数据：
+
+```bash
+nova init --seed-demo
+nova doctor
+nova serve --bind 127.0.0.1:18780 --seed-demo
+```
+
+浏览器打开 **`http://127.0.0.1:18780/hub/`** 即可交互体验活体记忆图谱与全功能工作台，或在 **设置 -> 模型配置** 中填入你的任意模型 API Key 开始真实对话。
+
+### 方式二：Docker Compose
+
+```bash
+git clone https://github.com/zealxz/nova.git
+cd nova
+docker compose up -d
+```
+
+访问 **`http://127.0.0.1:18780/hub/`**，所有持久化记忆与配置保存在挂载至 `/data` 的 `nova_home` 数据卷中。
+
+### 方式三：从源码构建
+
+前置依赖：**Rust 1.88+（Edition 2024）** 与 **Node.js 20+**（仅前端打包阶段需要，运行产物无需 Node.js）。
+
+```bash
+git clone https://github.com/zealxz/nova.git
+cd nova
+cd web && npm install && npm run build && cd ..
+cargo build --release -p nova-cli
+
+./target/release/nova --home ./demo-home init --seed-demo
+./target/release/nova --home ./demo-home serve --bind 127.0.0.1:18780 --seed-demo
+```
+
+### 运行可复现记忆评测与只读迁移
+
+```bash
+# 运行严格 6 场景记忆召回评测
+nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict
+
+# 只读导入现有 Hermes 资产（完整保留人格、life_index 与解耦技能，自动跳过交易专属技能）
+nova migrate --from-hermes ~/.hermes --dry-run
+nova migrate --from-hermes ~/.hermes
+```
+
+---
+
+## 仓库目录结构
+
+```text
+nova/
+├── crates/
+│   ├── nova-core/         # 配置、密钥脱敏、稳定前缀、LCM DAG 压缩、多供应商热重载路由、OTel 追踪
+│   ├── nova-memory/       # 四层双时态 SQLite + sqlite-vec 引擎、四路 RRF 召回、Reflect、迁移与只读 MCP
+│   ├── nova-sandbox/      # Linux Landlock LSM 驱动、PolicyEngine 路径守卫、taintgate 人工审批门控
+│   ├── nova-tools/        # Markdown SKILL.md 加载器、纯 Rust 网页抽取级联、两阶段懒加载 MCP 池
+│   ├── nova-scheduler/    # 三泳道 SQLite 持久化调度器、SILENT_OK、夜间静默与 foresight 唤醒
+│   ├── nova-channels/     # 微信 iLink、Telegram Bot/TMA、DeliveryRouter 状态机与内嵌 Axum Web Studio
+│   └── nova-cli/          # 单二进制 CLI 入口（init / doctor / serve / memory / migrate / bench / mcp-memory）
+├── web/                   # Nova Studio 前端（React 19 + TypeScript + Tailwind CSS + Framer Motion + Mermaid + highlight.js）
+├── site/                  # 零 API Key 可交互 GitHub Pages 演示页（https://zealxz.github.io/nova/）
+├── benchmarks/            # 可复现记忆评测数据集（memory_eval_dataset.json）
+├── scripts/               # 含 SHA-256 校验的 POSIX 一键安装脚本（install.sh）
+├── skills-examples/       # 公开脱敏示例技能（deep-research / personal-kb / thinking-partner）
+├── docs/                  # 架构文档与实机高分辨率工作台截图
+└── .github/workflows/     # 多系统 CI（Ubuntu + macOS）、GitHub Pages 自动部署与跨平台 Release 流水线
+```
+
+详细模块依赖与 `NOVA_HOME` 目录隔离说明请参阅 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
+---
+
+## 隐私隔离与安全边界
+
+- **物理数据隔离**：全部密钥、SQLite 记忆库、人格设定与归档产物严格存放在 `NOVA_HOME`（默认 `~/.nova`，`0700`）与 `~/.nova/.env`（`0600`），与代码仓库完全物理隔离。
+- **密钥零泄露**：所有敏感凭据经 `SecretString` 包装并在日志输出中强制脱敏，绝不向浏览器前端返回明文密钥。
+- 安全报告与最小权限配置请参阅 [SECURITY.md](SECURITY.md)，贡献规范请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## License
+
+[MIT](LICENSE)

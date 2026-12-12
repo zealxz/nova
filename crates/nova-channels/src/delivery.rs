@@ -152,15 +152,23 @@ impl DeliveryRouter {
         body: &str,
     ) -> Result<ArchivedArticle> {
         let id = format!("art_{}", &uuid::Uuid::new_v4().simple().to_string()[..10]);
-        let summary: String = body
-            .lines()
-            .filter(|l| !l.trim().is_empty())
-            .take(3)
-            .collect::<Vec<_>>()
-            .join(" ")
-            .chars()
-            .take(220)
-            .collect();
+        let mut summary_lines = Vec::new();
+        let mut in_fence = false;
+        for line in body.lines() {
+            let t = line.trim();
+            if t.starts_with("```") {
+                in_fence = !in_fence;
+                continue;
+            }
+            if in_fence || t.is_empty() || t.starts_with('#') {
+                continue;
+            }
+            summary_lines.push(t.trim_start_matches('>').trim_start_matches("- ").trim());
+            if summary_lines.len() >= 2 {
+                break;
+            }
+        }
+        let summary: String = summary_lines.join(" ").chars().take(200).collect();
         let created_at = Utc::now().to_rfc3339();
         let art = ArchivedArticle {
             id: id.clone(),

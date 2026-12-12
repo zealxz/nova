@@ -803,11 +803,13 @@ mod tests {
         let store = MemoryStore::open_in_memory().unwrap();
         store
             .retain_atom(NewAtomInput {
-                id: Some("a_health".to_string()),
+                id: Some("a_allergy".to_string()),
                 kind: AtomKind::Constraint,
-                subject: "胆碱能性荨麻疹应对".to_string(),
-                content: "运动前 30 分钟可服氯雷他定预防。".to_string(),
-                tags: vec!["运动".to_string(), "健康".to_string()],
+                subject: "花生与坚果重度过敏约束".to_string(),
+                content:
+                    "严禁含花生油、沙爹酱及碎坚果配料的菜品，点餐前必须向餐厅确认后厨交叉污染。"
+                        .to_string(),
+                tags: vec!["过敏".to_string(), "饮食安全".to_string()],
                 confidence: 1.0,
                 decay_exempt: true,
                 visibility: Visibility::Private,
@@ -820,19 +822,19 @@ mod tests {
             .unwrap();
         store
             .upsert_scene(
-                "nova://scenes/health-fitness",
-                "健康与运动执行场景",
-                "运动前胆碱能性荨麻疹预防与训练计划",
-                "硬约束：存在胆碱能性荨麻疹，跑步前可服氯雷他定。",
-                &["a_health".to_string()],
-                &["操场".to_string(), "5公里".to_string(), "跑步".to_string()],
+                "nova://scenes/dining-safety",
+                "饮食与聚餐安全场景",
+                "外出聚餐、泰餐与东南亚菜系自动关联花生与坚果重度过敏约束",
+                "硬约束：存在花生与坚果重度过敏，避开花生油与沙爹酱。",
+                &["a_allergy".to_string()],
+                &["泰餐".to_string(), "聚餐".to_string(), "dinner".to_string()],
                 Visibility::Private,
             )
             .unwrap();
 
         // Also index a real 4-dim vector into sqlite-vec to exercise KNN fusion end-to-end
         store
-            .upsert_embedding("atom", "a_health", "test-embed", &[0.9, 0.1, 0.0, 0.0])
+            .upsert_embedding("atom", "a_allergy", "test-embed", &[0.9, 0.1, 0.0, 0.0])
             .unwrap();
 
         let engine = RecallEngine::new(
@@ -840,14 +842,14 @@ mod tests {
             Arc::new(NoopEmbeddingProvider),
             MemoryConfig::default(),
         );
-        let mut q = RecallQuery::new("今晚想去操场跑个5公里");
+        let mut q = RecallQuery::new("今晚想约朋友吃顿泰餐，有什么推荐吗？");
         q.query_vector = Some(vec![0.88, 0.12, 0.0, 0.0]);
         let res = engine.recall(&q).await.unwrap();
 
         assert!(!res.skipped);
-        assert!(res.context_block.contains("胆碱能性荨麻疹"));
-        assert!(res.context_block.contains("氯雷他定"));
-        // L2 scene covers a_health so it should be deduplicated rather than repeated verbatim
+        assert!(res.context_block.contains("花生"));
+        assert!(res.context_block.contains("沙爹酱"));
+        // L2 scene covers a_allergy so it should be deduplicated rather than repeated verbatim
         assert_eq!(res.hits[0].layer, "L2");
         assert!(res.hits[0].graph_score > 0.0);
     }

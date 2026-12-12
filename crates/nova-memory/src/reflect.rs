@@ -186,8 +186,8 @@ mod tests {
             .retain_atom(NewAtomInput {
                 id: Some("hard_1".to_string()),
                 kind: AtomKind::Constraint,
-                subject: "健康禁忌".to_string(),
-                content: "运动前防荨麻疹".to_string(),
+                subject: "饮食过敏禁忌".to_string(),
+                content: "严禁花生油与坚果配料".to_string(),
                 tags: vec!["健康".to_string()],
                 confidence: 1.0,
                 decay_exempt: true,

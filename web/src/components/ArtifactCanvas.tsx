@@ -1,12 +1,26 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Code2, Copy, Check, Eye, FileText, ShieldAlert, CheckCircle2, XCircle } from 'lucide-react';
+import {
+  Code2,
+  Copy,
+  Check,
+  Eye,
+  FileText,
+  ShieldAlert,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
+import type { Dict } from '../i18n';
 import type { Artifact, L3Proposal, PendingApproval } from '../types';
+import { MarkdownArticle } from './MarkdownArticle';
+import { MermaidDiagram } from './MermaidDiagram';
 
 interface ArtifactCanvasProps {
   artifact: Artifact | null;
   approvals: PendingApproval[];
   proposals: L3Proposal[];
+  theme: 'dark' | 'light';
+  dict: Dict;
   onDecideApproval: (id: string, approved: boolean) => void;
   onResolveProposal: (id: string, approved: boolean) => void;
 }
@@ -15,6 +29,8 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
   artifact,
   approvals,
   proposals,
+  theme,
+  dict,
   onDecideApproval,
   onResolveProposal,
 }) => {
@@ -30,34 +46,43 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // ignore clipboard errors in restricted contexts
+      // ignore clipboard errors
     }
   };
 
   return (
-    <aside className="flex h-full flex-col border-l hairline bg-[#0d1017]">
+    <aside className="nova-rail flex h-full flex-col border-l hairline">
       <div className="flex items-center justify-between border-b hairline px-4 py-3">
-        <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-zinc-200 uppercase">
-          <FileText className="h-3.5 w-3.5 text-teal-400" />
-          Artifact & Governance Canvas
+        <div
+          className="flex items-center gap-2 text-xs font-semibold tracking-wide uppercase"
+          style={{ color: 'var(--text-primary)' }}
+        >
+          <FileText className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+          <span>{dict.canvasTitle}</span>
         </div>
         {artifact && (
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setViewMode(viewMode === 'preview' ? 'source' : 'preview')}
-              className="inline-flex items-center gap-1 rounded-md border hairline px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/5"
+              className="inline-flex items-center gap-1 rounded-md border hairline px-2 py-1 text-[11px] transition hover:bg-white/10"
+              style={{ color: 'var(--text-secondary)' }}
             >
               {viewMode === 'preview' ? <Code2 className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-              {viewMode === 'preview' ? '源码' : '预览'}
+              {viewMode === 'preview' ? dict.source : dict.preview}
             </button>
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-1 rounded-md border hairline px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/5"
+              className="inline-flex items-center gap-1 rounded-md border hairline px-2 py-1 text-[11px] transition hover:bg-white/10"
+              style={{ color: 'var(--text-secondary)' }}
             >
-              {copied ? <Check className="h-3 w-3 text-teal-400" /> : <Copy className="h-3 w-3" />}
-              {copied ? '已复制' : '复制'}
+              {copied ? (
+                <Check className="h-3 w-3" style={{ color: 'var(--accent)' }} />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
+              {copied ? dict.copied : dict.copy}
             </button>
           </div>
         )}
@@ -69,106 +94,150 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
           {approvals.map((apr) => (
             <motion.div
               key={apr.approval_id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs"
+              initial={{ opacity: 0, y: 8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.98 }}
+              className="rounded-xl border p-3.5 text-xs"
+              style={{
+                borderColor: 'var(--amber)',
+                backgroundColor: 'var(--amber-soft)',
+              }}
             >
-              <div className="flex items-center gap-2 font-semibold text-amber-300">
-                <ShieldAlert className="h-4 w-4" />
-                {apr.tainted ? 'TaintGate 污点升级审批' : '外部副作用确认'} · {apr.tool_name}
+              <div className="flex items-center gap-2 font-semibold" style={{ color: 'var(--amber)' }}>
+                <ShieldAlert className="h-4 w-4 shrink-0" />
+                <span>
+                  {dict.pendingApprovals} · {apr.tool_name}
+                </span>
               </div>
-              <p className="mt-1.5 leading-relaxed text-zinc-300">{apr.reason}</p>
-              <pre className="mt-2 overflow-x-auto rounded-lg bg-black/40 p-2 font-mono text-[11px] text-zinc-400">
+              <p className="mt-1.5 leading-relaxed" style={{ color: 'var(--text-primary)' }}>
+                {apr.reason}
+              </p>
+              <pre
+                className="mt-2 overflow-x-auto rounded-lg p-2 font-mono text-[11px]"
+                style={{ backgroundColor: 'var(--code-bg)', color: 'var(--text-secondary)' }}
+              >
                 {apr.arguments_preview}
               </pre>
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"
                   onClick={() => onDecideApproval(apr.approval_id, true)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-teal-500 px-3 py-1.5 text-xs font-medium text-zinc-950 hover:bg-teal-400"
+                  className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:opacity-90"
+                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> 批准执行
+                  <CheckCircle2 className="h-3.5 w-3.5" /> {dict.approve}
                 </button>
                 <button
                   type="button"
                   onClick={() => onDecideApproval(apr.approval_id, false)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-white/5"
+                  className="inline-flex items-center gap-1 rounded-lg border hairline px-3 py-1.5 text-xs font-medium transition hover:bg-white/10"
+                  style={{ color: 'var(--text-secondary)' }}
                 >
-                  <XCircle className="h-3.5 w-3.5" /> 拒绝
+                  <XCircle className="h-3.5 w-3.5" /> {dict.reject}
                 </button>
               </div>
             </motion.div>
           ))}
         </AnimatePresence>
 
-        {/* Pending L3 Hot memory diff proposals */}
+        {/* Pending L3 Hot memory suggestions */}
         {pendingProposals.length > 0 && (
           <div className="space-y-2.5">
-            <div className="text-[11px] font-medium text-zinc-400">
-              待审 L3 Hot 变更提案 ({pendingProposals.length})
+            <div className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+              {dict.pendingProposals} ({pendingProposals.length})
             </div>
             {pendingProposals.map((prop) => (
-              <div
+              <motion.div
                 key={prop.id}
-                className="rounded-xl border hairline bg-[#121620] p-3.5 text-xs"
+                layout
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="nova-elevated rounded-xl p-3.5 text-xs"
               >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] text-teal-300">{prop.target_file}</span>
-                  <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-300">
-                    需人工确认
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-medium" style={{ color: 'var(--accent)' }}>
+                    {prop.target_file}
                   </span>
                 </div>
-                <div className="mt-1 font-medium text-zinc-100">{prop.diff_summary}</div>
-                <p className="mt-1 text-zinc-400">{prop.rationale}</p>
-                <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-teal-500/20 bg-teal-500/5 p-2 font-mono text-[11px] text-teal-200">
+                <div className="mt-1 font-medium" style={{ color: 'var(--text-primary)' }}>
+                  {prop.diff_summary}
+                </div>
+                <p className="mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  {prop.rationale}
+                </p>
+                <pre
+                  className="mt-2 whitespace-pre-wrap rounded-lg border hairline p-2 font-mono text-[11px]"
+                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--text-primary)' }}
+                >
                   + {prop.proposed_content}
                 </pre>
                 <div className="mt-2.5 flex gap-2">
                   <button
                     type="button"
                     onClick={() => onResolveProposal(prop.id, true)}
-                    className="rounded-md bg-teal-500 px-2.5 py-1 text-[11px] font-medium text-zinc-950 hover:bg-teal-400"
+                    className="rounded-lg px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-90"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
                   >
-                    合入 {prop.target_file}
+                    {dict.mergeInto} {prop.target_file}
                   </button>
                   <button
                     type="button"
                     onClick={() => onResolveProposal(prop.id, false)}
-                    className="rounded-md border hairline px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-white/5"
+                    className="rounded-lg border hairline px-2.5 py-1 text-[11px] transition hover:bg-white/10"
+                    style={{ color: 'var(--text-secondary)' }}
                   >
-                    驳回
+                    {dict.dismiss}
                   </button>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
         )}
 
-        {/* Active side-by-side Artifact view */}
+        {/* Active Side-by-Side Artifact Renderer */}
         {artifact ? (
-          <div className="rounded-xl border hairline bg-[#10131a]">
+          <motion.div
+            key={artifact.id}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="nova-elevated overflow-hidden rounded-xl"
+          >
             <div className="border-b hairline px-3.5 py-2.5">
-              <div className="text-xs font-semibold text-zinc-100">{artifact.title}</div>
-              <div className="mt-0.5 font-mono text-[10px] text-zinc-500">
-                {artifact.kind} · {artifact.id}
+              <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                {artifact.title}
+              </div>
+              <div className="mt-0.5 font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                {artifact.kind}
               </div>
             </div>
             <div className="p-3.5">
               {viewMode === 'source' ? (
-                <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-300">
+                <pre
+                  className="overflow-x-auto whitespace-pre-wrap rounded-lg p-2.5 font-mono text-xs leading-relaxed"
+                  style={{ backgroundColor: 'var(--code-bg)', color: 'var(--text-secondary)' }}
+                >
                   {artifact.content}
                 </pre>
+              ) : artifact.kind === 'mermaid' ? (
+                <MermaidDiagram code={artifact.content} theme={theme} />
+              ) : artifact.kind === 'html' ? (
+                <iframe
+                  title={artifact.title}
+                  sandbox="allow-scripts"
+                  srcDoc={artifact.content}
+                  className="h-96 w-full rounded-lg border hairline bg-white"
+                />
               ) : (
-                <div className="space-y-2 whitespace-pre-wrap text-xs leading-relaxed text-zinc-200">
-                  {artifact.content}
-                </div>
+                <MarkdownArticle markdown={artifact.content} theme={theme} />
               )}
             </div>
-          </div>
+          </motion.div>
         ) : (
-          <div className="rounded-xl border border-dashed hairline p-5 text-center text-xs leading-relaxed text-zinc-500">
-            对话生成的 Mermaid 架构图、HTML 交互稿、长篇寓言与宏观周报将自动呈现在此双栏画布中，支持源码与预览即时切换。
+          <div
+            className="rounded-xl border border-dashed hairline p-5 text-center text-xs leading-relaxed"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            {dict.canvasEmpty}
           </div>
         )}
       </div>

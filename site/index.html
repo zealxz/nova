@@ -1,180 +1,950 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Nova — Single-Binary Rust Personal AI Companion</title>
+    <meta
+      name="description"
+      content="A 12 MiB RSS single-binary Rust personal AI companion with a 4-tier bi-temporal memory engine, Linux Landlock sandbox, 7-provider model switcher, and embedded Web Studio PWA."
+    />
     <style>
-      :root {
-        --bg: #080a0f;
-        --surface: #0f131c;
+      :root,
+      [data-theme="dark"] {
+        --bg: #07090e;
+        --surface: rgba(15, 20, 30, 0.86);
+        --elevated: rgba(22, 29, 44, 0.92);
         --border: rgba(255, 255, 255, 0.09);
-        --text: #f4f4f5;
-        --muted: #9ca3af;
-        --teal: #2dd4bf;
+        --border-strong: rgba(255, 255, 255, 0.18);
+        --text: #f4f4f6;
+        --muted: #9ba3b4;
+        --faint: #687182;
+        --accent: #2dd4bf;
+        --accent-soft: rgba(45, 212, 191, 0.14);
+        --accent-fg: #041316;
         --amber: #f59e0b;
+        --amber-soft: rgba(245, 158, 11, 0.14);
+        --code-bg: #0b0e15;
+        --shadow: 0 20px 55px -24px rgba(0, 0, 0, 0.85);
       }
+
+      [data-theme="light"] {
+        --bg: #f7f5f0;
+        --surface: rgba(255, 255, 255, 0.92);
+        --elevated: #ffffff;
+        --border: rgba(15, 23, 42, 0.09);
+        --border-strong: rgba(15, 23, 42, 0.18);
+        --text: #151821;
+        --muted: #4b5565;
+        --faint: #778192;
+        --accent: #0d9488;
+        --accent-soft: rgba(13, 148, 136, 0.11);
+        --accent-fg: #ffffff;
+        --amber: #d97706;
+        --amber-soft: rgba(217, 119, 6, 0.12);
+        --code-bg: #f1efe9;
+        --shadow: 0 18px 45px -24px rgba(15, 23, 42, 0.18);
+      }
+
       * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
       body {
         margin: 0;
-        background: radial-gradient(circle at 50% -10%, rgba(45, 212, 191, 0.14), transparent 52%), var(--bg);
+        background: var(--bg);
         color: var(--text);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", sans-serif;
         line-height: 1.65;
+        overflow-x: hidden;
       }
-      .wrap { max-width: 1080px; margin: 0 auto; padding: 56px 20px 88px; }
-      .badge {
-        display: inline-flex; align-items: center; gap: 8px;
-        border: 1px solid rgba(45, 212, 191, 0.35);
-        background: rgba(45, 212, 191, 0.09);
-        color: #5eead4; font-size: 12px; font-weight: 600;
-        padding: 5px 12px; border-radius: 999px;
+
+      #ambient {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
       }
-      h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.15; margin: 18px 0 14px; letter-spacing: -0.02em; }
-      .lead { color: var(--muted); max-width: 720px; font-size: 1.05rem; margin: 0 0 28px; }
-      .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 42px; }
-      .btn {
-        display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px;
-        border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none;
-        border: 1px solid var(--border); color: var(--text); background: var(--surface); cursor: pointer;
+
+      .page {
+        position: relative;
+        z-index: 1;
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 24px 20px 96px;
       }
-      .btn-primary { background: var(--teal); color: #051014; border-color: transparent; }
-      .bento { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 36px; }
+
+      header.topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 16px;
+        border-radius: 16px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        backdrop-filter: blur(14px);
+        position: sticky;
+        top: 14px;
+        z-index: 20;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 15px;
+        text-decoration: none;
+        color: var(--text);
+      }
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        border: 1px solid var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: 13px;
+      }
+
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .chip-btn {
+        border: 1px solid var(--border);
+        background: var(--elevated);
+        color: var(--text);
+        border-radius: 10px;
+        padding: 6px 11px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        transition: border-color .2s ease, transform .15s ease;
+      }
+      .chip-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+
+      .hero {
+        text-align: center;
+        padding: 68px 0 42px;
+      }
+      .pill-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 600;
+        padding: 5px 14px;
+        border-radius: 999px;
+      }
+      h1 {
+        font-size: clamp(2.1rem, 5.2vw, 3.7rem);
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+        margin: 18px auto 16px;
+        max-width: 820px;
+      }
+      .lead {
+        color: var(--muted);
+        max-width: 680px;
+        margin: 0 auto 28px;
+        font-size: 1.05rem;
+      }
+
+      .install-bar {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        background: var(--code-bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 14px;
+        padding: 8px 10px 8px 16px;
+        max-width: 100%;
+        box-shadow: var(--shadow);
+      }
+      .install-bar code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        color: var(--accent);
+        word-break: break-all;
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: var(--accent-fg);
+        border: none;
+        border-radius: 10px;
+        padding: 9px 16px;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        transition: opacity .2s ease, transform .15s ease;
+      }
+      .btn-primary:hover { opacity: .9; transform: translateY(-1px); }
+
+      .hero-ctas {
+        margin-top: 18px;
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .bento {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+        gap: 14px;
+        margin: 38px 0 42px;
+      }
       .card {
-        background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 20px;
+        backdrop-filter: blur(14px);
+        box-shadow: var(--shadow);
         transition: border-color .2s ease, transform .2s ease;
       }
-      .card:hover { border-color: rgba(45, 212, 191, 0.4); transform: translateY(-2px); }
-      .metric { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.75rem; font-weight: 700; color: var(--teal); }
-      .card h3 { margin: 8px 0 6px; font-size: 1rem; }
-      .card p { margin: 0; font-size: 0.88rem; color: var(--muted); }
-      .demo-box {
-        background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden;
+      .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+      .metric {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 1.85rem;
+        font-weight: 800;
+        color: var(--accent);
+        line-height: 1.1;
       }
-      .demo-head {
-        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
-        padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 13px;
+      .card h3 { margin: 10px 0 6px; font-size: 0.98rem; }
+      .card p { margin: 0; font-size: 0.86rem; color: var(--muted); }
+
+      .section-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 46px 0 14px;
       }
-      .demo-body { padding: 18px; }
-      .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-      .pill {
-        background: #0a0d14; border: 1px solid var(--border); color: var(--text);
-        border-radius: 8px; padding: 7px 12px; font-size: 12px; cursor: pointer;
+      .section-title h2 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
+      .section-title span { font-size: 0.86rem; color: var(--muted); }
+
+      .playground {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(16px);
       }
-      .pill.active { border-color: var(--teal); color: #5eead4; background: rgba(45, 212, 191, 0.1); }
-      .result-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
-      @media (max-width: 780px) { .result-grid { grid-template-columns: 1fr; } }
-      .panel { background: #0a0d14; border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: 12.5px; }
-      .node {
-        display: inline-block; padding: 8px 12px; margin: 6px 6px 0 0; border-radius: 10px;
-        border: 1px solid var(--border); background: #121723; font-size: 12px; transition: all .25s ease;
+      .pg-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border);
       }
-      .node.lit { border-color: var(--teal); box-shadow: 0 0 18px rgba(45, 212, 191, 0.35); color: #99f6e4; }
-      .node.hard { border-color: rgba(245, 158, 11, 0.55); }
-      pre { margin: 8px 0 0; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #cbd5e1; }
+      .pg-body { padding: 18px; }
+      .presets {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .preset-btn {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        color: var(--muted);
+        border-radius: 10px;
+        padding: 8px 13px;
+        font-size: 12.5px;
+        cursor: pointer;
+        transition: all .2s ease;
+      }
+      .preset-btn:hover { border-color: var(--accent); color: var(--text); }
+      .preset-btn.active {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .graph-grid {
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        gap: 16px;
+        align-items: stretch;
+      }
+      @media (max-width: 860px) { .graph-grid { grid-template-columns: 1fr; } }
+
+      .svg-stage {
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background:
+          radial-gradient(rgba(148, 163, 184, 0.13) 1px, transparent 1px),
+          var(--code-bg);
+        background-size: 20px 20px;
+        overflow: hidden;
+        position: relative;
+      }
+      .svg-stage svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        touch-action: none;
+        user-select: none;
+      }
+      .drag-tip {
+        position: absolute;
+        right: 10px;
+        bottom: 8px;
+        font-size: 10.5px;
+        color: var(--faint);
+        pointer-events: none;
+      }
+
+      .insight-card {
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: var(--code-bg);
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .insight-status {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--accent);
+      }
+      .insight-hit {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface);
+        padding: 10px 12px;
+        font-size: 12.5px;
+      }
+      .insight-hit strong { display: block; margin-bottom: 3px; }
+      .insight-hit p { margin: 0; color: var(--muted); font-size: 12px; }
+      .xray-block {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: var(--muted);
+        border-top: 1px dashed var(--border);
+        padding-top: 10px;
+        white-space: pre-wrap;
+      }
+
+      .providers-grid {
+        display: grid;
+        grid-template-columns: 1fr 1.1fr;
+        gap: 16px;
+      }
+      @media (max-width: 820px) { .providers-grid { grid-template-columns: 1fr; } }
+
+      .provider-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .bar-row { margin-top: 12px; }
+      .bar-label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        margin-bottom: 5px;
+      }
+      .bar-track {
+        height: 10px;
+        border-radius: 999px;
+        background: var(--border);
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width .7s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      footer {
+        margin-top: 64px;
+        text-align: center;
+        font-size: 12.5px;
+        color: var(--faint);
+      }
+      footer a { color: var(--accent); text-decoration: none; }
+
+      @keyframes sonar {
+        0% { opacity: 0.85; transform: scale(0.96); }
+        75% { opacity: 0; transform: scale(1.16); }
+        100% { opacity: 0; transform: scale(1.16); }
+      }
+      .sonar { transform-box: fill-box; transform-origin: center; animation: sonar 2s infinite; }
     </style>
   </head>
   <body>
-    <div class="wrap">
-      <span class="badge">Rust 2024 · Single Binary · Zero Runtime Bloat</span>
-      <h1>Nova：单二进制 Rust 个人 AI 伙伴</h1>
-      <p class="lead">
-        把四层双时态记忆内核（L0–L3 + FTS5 trigram + sqlite-vec）、Linux Landlock 内核沙箱、两阶段懒加载 MCP、多端投递状态机与内嵌 Nova Studio PWA 编译进一个极轻可执行文件。
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="#live-demo">免 Key 交互试玩记忆召回</a>
-        <a class="btn" href="https://github.com/zealxz/nova">GitHub 源码仓库</a>
-      </div>
+    <canvas id="ambient" aria-hidden="true"></canvas>
 
-      <section class="bento">
-        <div class="card">
-          <div class="metric">&lt; 15 MiB</div>
-          <h3>单二进制低配 VPS 常驻</h3>
-          <p>静态编入 SQLite 3.x + sqlite-vec + Web Studio 静态资源；懒加载 MCP 闲置常驻 0 MiB。</p>
+    <div class="page">
+      <header class="topbar">
+        <a class="brand" href="#">
+          <span class="brand-mark">N</span>
+          <span>Nova</span>
+        </a>
+        <div class="top-actions">
+          <button id="langBtn" class="chip-btn" type="button">中文</button>
+          <button id="themeBtn" class="chip-btn" type="button">Light</button>
+          <a class="chip-btn" href="https://github.com/zealxz/nova" target="_blank" rel="noopener">GitHub</a>
         </div>
-        <div class="card">
-          <div class="metric">L0 → L3</div>
-          <h3>四层双时态记忆金字塔</h3>
-          <p>FTS5 trigram + 向量 + 1-2 跳图谱 + 时间窗四路并行 RRF 召回；旧事实非破坏性取代并留审计快照。</p>
+      </header>
+
+      <section class="hero">
+        <span class="pill-badge" id="heroBadge"></span>
+        <h1 id="heroTitle"></h1>
+        <p class="lead" id="heroLead"></p>
+
+        <div class="install-bar">
+          <code id="installCmd">curl -fsSL https://raw.githubusercontent.com/zealxz/nova/main/scripts/install.sh | sh</code>
+          <button id="copyInstall" class="btn-primary" type="button">Copy</button>
         </div>
-        <div class="card">
-          <div class="metric">Landlock</div>
-          <h3>内核级禁区隔离 + 污点审批</h3>
-          <p>Linux 6.8 内核硬强制只读禁区；读入外部网页/邮件后自动升级写与外发审批门槛。</p>
+
+        <div class="hero-ctas">
+          <a class="chip-btn" href="#playground" id="ctaDemo"></a>
+          <a class="chip-btn" href="https://github.com/zealxz/nova/releases" target="_blank" rel="noopener" id="ctaReleases"></a>
         </div>
       </section>
 
-      <section id="live-demo" class="demo-box">
-        <div class="demo-head">
-          <strong>Inspectable Brain · 交互式只读演练（零 API Key）</strong>
-          <span style="color: #5eead4; font-family: monospace;">RRF × Salience · Static Hot Prefix</span>
+      <section class="bento" id="bentoGrid"></section>
+
+      <!-- Interactive Force-Directed Living Memory Graph -->
+      <div class="section-title" id="playground">
+        <div>
+          <h2 id="pgTitle"></h2>
+          <span id="pgSub"></span>
         </div>
-        <div class="demo-body">
+        <button id="xrayToggle" class="chip-btn" type="button"></button>
+      </div>
+
+      <section class="playground">
+        <div class="pg-head">
+          <strong id="pgHeaderLabel" style="font-size:13px;"></strong>
+          <span style="font-family:monospace;font-size:11.5px;color:var(--accent);" id="pgBadge"></span>
+        </div>
+        <div class="pg-body">
           <div class="presets" id="presets"></div>
-          <div class="result-grid">
-            <div class="panel">
-              <div style="font-weight: 600; margin-bottom: 6px;">记忆图谱节点实时响应</div>
-              <div id="nodes"></div>
+          <div class="graph-grid">
+            <div class="svg-stage">
+              <svg id="graphSvg" viewBox="0 0 640 330" role="img" aria-label="Interactive Nova Memory Graph"></svg>
+              <span class="drag-tip" id="dragTip"></span>
             </div>
-            <div class="panel">
-              <div style="font-weight: 600; margin-bottom: 6px;">Turn X-Ray 召回与缓存决策</div>
-              <pre id="xray"></pre>
+            <div class="insight-card" id="insightCard"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Multi-Provider Switcher + Real Memory Footprint Comparison -->
+      <div class="section-title">
+        <div>
+          <h2 id="archTitle"></h2>
+          <span id="archSub"></span>
+        </div>
+      </div>
+
+      <section class="providers-grid">
+        <div class="card">
+          <h3 id="provTitle" style="margin-top:0;"></h3>
+          <p id="provDesc" style="margin-bottom:14px;"></p>
+          <div class="provider-pills" id="providerPills"></div>
+          <div id="providerDetail" style="margin-top:14px;padding:12px;border-radius:12px;background:var(--code-bg);border:1px solid var(--border);font-size:12px;"></div>
+        </div>
+
+        <div class="card">
+          <h3 id="benchTitle" style="margin-top:0;"></h3>
+          <p id="benchDesc" style="margin-bottom:16px;"></p>
+          <div class="bar-row">
+            <div class="bar-label">
+              <strong>Nova v0.2 (Rust + SQLite + Embedded PWA)</strong>
+              <span style="font-family:monospace;color:var(--accent);font-weight:700;">11.8 MiB RSS</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:4%;background:var(--accent);"></div>
+            </div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">
+              <span>Typical Python Agent + 3 Resident MCPs</span>
+              <span style="font-family:monospace;color:var(--muted);">706 MiB RSS</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:100%;background:rgba(148,163,184,0.45);"></div>
+            </div>
+          </div>
+          <div class="bar-row" style="margin-top:18px;">
+            <div class="bar-label">
+              <span id="recallMetricLabel"></span>
+              <span style="font-family:monospace;color:var(--accent);font-weight:700;">&lt; 1 ms (p95)</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:98%;background:var(--accent);"></div>
+            </div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">
+              <span id="mcpIdleLabel"></span>
+              <span style="font-family:monospace;color:var(--accent);font-weight:700;">0 MiB</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:100%;background:var(--amber);"></div>
             </div>
           </div>
         </div>
       </section>
+
+      <footer>
+        MIT License · Built with Rust 2024, SQLite FTS5 + sqlite-vec, Linux Landlock, and React ·
+        <a href="https://github.com/zealxz/nova" target="_blank" rel="noopener">github.com/zealxz/nova</a>
+      </footer>
     </div>
 
     <script>
-      const NODES = [
-        { id: 'scene_health', label: 'L2 场景 · 健康与运动执行', hard: false },
-        { id: 'atom_urticaria', label: 'L1 硬约束 · 胆碱能性荨麻疹应对', hard: true },
-        { id: 'atom_q4', label: 'L1 偏好 · 2026Q4 5公里间歇跑', hard: false },
-        { id: 'atom_k1', label: 'L1 事实 · K1 透气腰靠已购入', hard: false },
-        { id: 'atom_checkup', label: 'L1 前瞻 · 年度体检复查提醒', hard: false }
-      ];
-      const SCENARIOS = [
-        {
-          query: '今晚下班想去操场跑个5公里，有什么要注意的？',
-          lit: ['scene_health', 'atom_urticaria', 'atom_q4'],
-          xray: '状态: matched (0.4ms) | 注入 L2 Scene 概览 (162 tokens)\n- 命中: [L2] 健康与运动执行场景 (GRP=0.0295, FTS=0.0164)\n- 自动带出硬约束: 运动前 30 分钟可服氯雷他定预防，运动后温水降温\n- 双时态过滤: 已屏蔽被取代的 2026Q2 旧计划\n- Hot 静态前缀未变更 -> Prompt Cache 保持命中'
+      const I18N = {
+        en: {
+          langSwitch: '中文',
+          heroBadge: 'v0.2.0 · Rust 2024 Single Binary · Zero Runtime Bloat',
+          heroTitle: 'A 12 MiB Personal AI Companion with Living Memory',
+          heroLead:
+            'One binary bundles a 4-tier bi-temporal memory engine (SQLite FTS5 + sqlite-vec), Linux Landlock sandbox, 7-provider model hot-switcher, and embedded Web Studio PWA — zero Python or Node required at runtime.',
+          ctaDemo: 'Try Interactive Memory Graph ↓',
+          ctaReleases: 'Download Release Binaries',
+          bento: [
+            ['11.8 MiB', 'Measured Linux RSS', 'Measured live on Ubuntu 24.04 after real TLS LLM streaming — 60× leaner than resident Python gateways.'],
+            ['< 1 ms', '4-Signal Memory Recall', 'Parallel FTS5 trigram, sqlite-vec, 1–2 hop concept graph, and foresight windows fused under a strict token budget.'],
+            ['7+ Models', 'Hot-Swappable Providers', 'Switch between OpenAI, Claude, Gemini, Z.AI GLM, DeepSeek, OpenRouter, or local Ollama in-chat with zero restart.'],
+            ['Landlock', 'Kernel-Enforced Safety', 'Linux 6.8 Landlock LSM + TaintGate provenance tracking lock down read-only zones and gate untrusted side effects.']
+          ],
+          pgTitle: 'Interactive Memory Graph Playground',
+          pgSub: 'No API key needed. Click a prompt or drag any node to watch how Nova surfaces safeguards and current decisions.',
+          pgHeaderLabel: 'Live Simulation · Pre-Turn Hybrid Recall',
+          pgBadge: '4-Signal Fusion · Static Cache Prefix',
+          xrayOn: 'Developer X-Ray: ON',
+          xrayOff: 'Developer X-Ray: OFF',
+          dragTip: 'Drag any node to flex the physics graph',
+          archTitle: 'Engineered for Real Daily Use',
+          archSub: 'Bring any cloud provider or local Ollama model, running comfortably on a $5 VPS.',
+          provTitle: 'Zero-Restart Model Switcher',
+          provDesc: 'Built-in templates auto-configure wire protocols, vision payloads, and reasoning controls.',
+          benchTitle: 'Measured Footprint on Ubuntu 24.04',
+          benchDesc: 'Real measurements from v0.2.0 running live TLS inference on a 2 vCPU / 3.6 GiB host.',
+          recallMetricLabel: 'Strict 6-Case Memory Benchmark (100% pass)',
+          mcpIdleLabel: 'Two-Phase Lazy MCP Idle RAM Overhead',
+          scenarios: [
+            {
+              query: 'Looking for Thai food tonight — any dish picks?',
+              status: 'Relevant safeguard surfaced · 0.6 ms',
+              lit: ['scene_dining', 'atom_peanut'],
+              hits: [
+                { title: 'Dining Safety Scene', body: 'Severe peanut & tree-nut allergy: warn against Pad Thai peanut garnish, satay sauce, and cross-contamination.' },
+                { title: 'Pinned Safeguard · Peanut Allergy', body: 'Immune to Ebbinghaus memory decay — included verbatim even with zero keyword overlap.' }
+              ],
+              xray: 'Signals: GRP=0.043 (Thai -> Dining Safety) · FTS=0.016\nHard Constraint preserved verbatim · 159 tokens\nStatic Hot prefix untouched -> Prompt Cache preserved'
+            },
+            {
+              query: 'What backend framework should we use for the new service?',
+              status: 'Current decision surfaced · 0.5 ms',
+              lit: ['scene_backend', 'atom_rust'],
+              hits: [
+                { title: 'Backend Architecture (2026Q2)', body: 'Default to Rust Axum + SQLite single-binary deployment (< 15 MiB RSS).' },
+                { title: 'Stale 2025Q4 Python FastAPI excluded', body: 'Non-destructively archived in supersession_log so outdated decisions never pollute replies.' }
+              ],
+              xray: 'Bi-Temporal Filter: atom_backend_v1 (2025Q4) retired via supersession_log\nMatched: [L2] Backend Architecture + [L1] Rust Axum (2026Q2) · 132 tokens'
+            },
+            {
+              query: 'What should I prepare for next week tech talk?',
+              status: 'Active time-window reminder · 0.4 ms',
+              lit: ['atom_talk'],
+              hits: [
+                { title: 'Tech Talk Foresight Checklist', body: 'Export offline backup slides and verify local loopback demo before Friday.' }
+              ],
+              xray: 'Signal: Temporal Foresight active window (2026-12-08..12-20)\nExpired past travel reminders automatically excluded · 54 tokens'
+            },
+            {
+              query: 'Got it, thanks!',
+              status: 'Instant reply · zero memory overhead (0 ms)',
+              lit: [],
+              hits: [
+                { title: 'Zero-Bloat Fast Path', body: 'Everyday acknowledgements bypass retrieval completely — 0 extra tokens added.' }
+              ],
+              xray: 'Gate: chitchat_fast_path -> skipped=true · 0 ms · 0 tokens'
+            }
+          ],
+          nodes: [
+            { id: 'scene_dining', label: 'Dining Safety Scene', badge: 'CONTEXT SCENE', layer: 'L2', x: 185, y: 92 },
+            { id: 'scene_backend', label: 'Backend Architecture', badge: 'CONTEXT SCENE', layer: 'L2', x: 455, y: 92 },
+            { id: 'atom_peanut', label: 'Peanut Allergy', badge: 'SAFEGUARD', layer: 'L1', hard: true, x: 130, y: 235 },
+            { id: 'atom_rust', label: 'Rust Axum (2026Q2)', badge: 'PREFERENCE', layer: 'L1', x: 330, y: 235 },
+            { id: 'atom_talk', label: 'Tech Talk Slides', badge: 'FORESIGHT', layer: 'L1', x: 520, y: 235 }
+          ]
         },
-        {
-          query: '这周体检报告要重点看什么？',
-          lit: ['atom_checkup'],
-          xray: '状态: matched (0.3ms) | 命中有效时间窗内的 Foresight 信号\n- 命中: [L1 foresight] 体检复查提醒 (TMP=0.0148, FTS=0.0164)\n- 内容: 重点留意肝功能与维生素 D 水平\n- 自动过滤: 过期历史临时日程不进入上下文'
-        },
-        {
-          query: '好的收到',
-          lit: [],
-          xray: '状态: skipped (chitchat_fast_path, 0.02ms)\n- 召回数量: 0 | 额外 Token 消耗: 0\n- 直接直通主对话，零上下文膨胀'
+        zh: {
+          langSwitch: 'EN',
+          heroBadge: 'v0.2.0 · Rust 2024 单二进制 · 运行期零膨胀',
+          heroTitle: '12 MiB 常驻的个人 AI 伙伴与活体记忆引擎',
+          heroLead:
+            '一个单文件可执行体完整集成四层双时态记忆（SQLite FTS5 + sqlite-vec）、Linux Landlock 内核沙箱、7 大模型供应商热切换与内嵌 Nova Studio PWA，运行期零 Python / Node 依赖。',
+          ctaDemo: '免 Key 体验互动记忆图谱 ↓',
+          ctaReleases: '下载预编译 Release',
+          bento: [
+            ['11.8 MiB', '实测 Linux 常驻内存', 'Ubuntu 24.04 完成真实 TLS 大模型流式推理后的实测 RSS，较常驻 Python 方案降低 60 倍。'],
+            ['< 1 ms', '四路并行混合召回', 'FTS5 trigram + sqlite-vec 向量 + 1–2 跳图谱 + 时间窗并行 RRF 融合，严格控制 Token 预算。'],
+            ['7+ 模型', '零重启热切换供应商', '对话栏随时切换 OpenAI、Claude、Gemini、Z.AI GLM、DeepSeek、OpenRouter 与本地 Ollama。'],
+            ['Landlock', '内核级安全边界', 'Linux 6.8 Landlock LSM + 污点审批门控保护只读目录，摄入不可信网页后自动升级写操作确认。']
+          ],
+          pgTitle: '交互式活体记忆图谱演练场',
+          pgSub: '无需 API Key。点击下方场景或自由拖拽图谱节点，直观观察记忆唤醒与硬约束保护。',
+          pgHeaderLabel: '实时模拟 · 对话前四路混合召回',
+          pgBadge: '四路融合 · 静态前缀保缓存',
+          xrayOn: '开发者 X-Ray：开启',
+          xrayOff: '开发者 X-Ray：关闭',
+          dragTip: '拖拽任意节点体验物理弹性连线',
+          archTitle: '面向长期真实自用的工程打磨',
+          archSub: '自由切换云端与本地模型，在 2 vCPU / 4 GiB 低配单机上从容常驻。',
+          provTitle: '多供应商零重启热切换',
+          provDesc: '内置 7 大主流供应商模板，自动适配协议差异、多模态图片输入与思考强度控制。',
+          benchTitle: 'Ubuntu 24.04 实测资源占用',
+          benchDesc: '基于 2 vCPU / 3.6 GiB 主机实机采集，包含内嵌前端与实时 HTTPS 推理。',
+          recallMetricLabel: '6 类严格记忆评测集（100% 通过）',
+          mcpIdleLabel: '两阶段懒加载 MCP 闲置常驻开销',
+          scenarios: [
+            {
+              query: '今晚想找家泰国菜庆祝，推荐几个招牌菜？',
+              status: '自动浮现安全约束 · 0.6 ms',
+              lit: ['scene_dining', 'atom_peanut'],
+              hits: [
+                { title: '饮食与过敏安全场景', body: '存在严重花生与坚果过敏：主动提醒避开花生酱、沙爹酱、碎花生并向店家确认无交叉污染。' },
+                { title: '永久安全约束 · 免疫遗忘衰减', body: '即便提问中未出现「花生」二字，依然通过图谱语义桥接逐字保留原约束。' }
+              ],
+              xray: '信号拆解：GRP=0.043（泰国菜 -> 饮食安全场景）· FTS=0.016\n硬约束逐字保留 · 159 tokens\n静态 Hot 前缀未变更 -> Prompt Cache 保持命中'
+            },
+            {
+              query: '新服务用什么后端框架起手？',
+              status: '命中最新双时态决策 · 0.5 ms',
+              lit: ['scene_backend', 'atom_rust'],
+              hits: [
+                { title: '当前架构决策（2026Q2）', body: '优先采用 Rust Axum + SQLite 单二进制部署，常驻内存控制在 15 MiB 以内。' },
+                { title: '已屏蔽过时的 2025Q4 Python FastAPI 旧方案', body: '旧方案非破坏性归档在 supersession_log 中，彻底杜绝过期记忆误导。' }
+              ],
+              xray: '双时态过滤：atom_backend_v1（2025Q4）已被取代并退出召回\n命中：[L2] 后端架构规范 + [L1] Rust Axum（2026Q2）· 132 tokens'
+            },
+            {
+              query: '下周技术分享演讲要提前准备什么？',
+              status: '命中活跃时间窗前瞻 · 0.4 ms',
+              lit: ['atom_talk'],
+              hits: [
+                { title: '下周技术分享前瞻清单', body: '周五演讲前提前导出离线版幻灯片，并准备本地回环演示环境防网络抖动。' }
+              ],
+              xray: '信号：Temporal Foresight 有效窗口命中\n已过期历史差旅行程自动静默过滤 · 54 tokens'
+            },
+            {
+              query: '好的收到',
+              status: '日常寒暄直通 · 零记忆开销 (0 ms)',
+              lit: [],
+              hits: [
+                { title: '零膨胀快速通道', body: '简短确认与寒暄直接跳过检索引擎，不增加任何额外延迟与 Token 消耗。' }
+              ],
+              xray: '门控：chitchat_fast_path -> skipped=true · 0 ms · 0 tokens'
+            }
+          ],
+          nodes: [
+            { id: 'scene_dining', label: '饮食与过敏安全场景', badge: '情境场景', layer: 'L2', x: 185, y: 92 },
+            { id: 'scene_backend', label: '后端架构与数据库规范', badge: '情境场景', layer: 'L2', x: 455, y: 92 },
+            { id: 'atom_peanut', label: '严重花生与坚果过敏', badge: '永久约束', layer: 'L1', hard: true, x: 130, y: 235 },
+            { id: 'atom_rust', label: 'Rust Axum (2026Q2)', badge: '当前偏好', layer: 'L1', x: 330, y: 235 },
+            { id: 'atom_talk', label: '技术分享前瞻清单', badge: '时间前瞻', layer: 'L1', x: 520, y: 235 }
+          ]
         }
+      };
+
+      const PROVIDERS = [
+        { id: 'zai', name: 'Z.AI GLM', model: 'glm-5.4 / glm-5-turbo', protocol: 'OpenAI Chat + Preserved Reasoning', note: 'Keeps reasoning_content across turns and controls depth via reasoning_effort.' },
+        { id: 'openai', name: 'OpenAI', model: 'gpt-5 / gpt-4.1 / o4-mini', protocol: 'OpenAI Chat & Responses + Vision', note: 'Full streaming SSE, tool calling, multimodal image_url, and Prompt Cache telemetry.' },
+        { id: 'anthropic', name: 'Anthropic', model: 'claude-sonnet-4 / haiku', protocol: 'Native Anthropic Messages + Ephemeral Cache', note: 'Automatic ephemeral cache_control on static Hot system prefix + base64 image blocks.' },
+        { id: 'gemini', name: 'Gemini', model: 'gemini-2.5-pro / flash', protocol: 'OpenAI-Compatible Endpoint + Vision', note: 'Plug directly into Google AI Studio OpenAI compatibility endpoint.' },
+        { id: 'deepseek', name: 'DeepSeek', model: 'deepseek-reasoner / chat', protocol: 'OpenAI Chat + Reasoning', note: 'Supports streaming reasoning deltas with collapsible calm Thinking Shimmer.' },
+        { id: 'openrouter', name: 'OpenRouter', model: 'Any 200+ Models', protocol: 'Unified OpenRouter API', note: 'Route across top cloud models with a single API key.' },
+        { id: 'ollama', name: 'Ollama Local', model: 'qwen3:14b / llama3.3', protocol: 'Localhost · Zero API Key', note: '100% private offline companion running against http://127.0.0.1:11434/v1.' }
       ];
 
-      const presetsEl = document.getElementById('presets');
-      const nodesEl = document.getElementById('nodes');
-      const xrayEl = document.getElementById('xray');
+      const EDGES = [
+        ['scene_dining', 'atom_peanut'],
+        ['scene_backend', 'atom_rust']
+      ];
 
-      function render(idx) {
-        presetsEl.innerHTML = '';
-        SCENARIOS.forEach((sc, i) => {
-          const btn = document.createElement('button');
-          btn.className = 'pill' + (i === idx ? ' active' : '');
-          btn.textContent = sc.query;
-          btn.onclick = () => render(i);
-          presetsEl.appendChild(btn);
+      let lang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+      let theme = 'dark';
+      let scenarioIdx = 0;
+      let providerIdx = 0;
+      let xray = false;
+      let nodeCoords = {};
+      let dragging = null;
+      let pulseRing = { r: 0, a: 0 };
+
+      function initCoords() {
+        I18N.en.nodes.forEach((n) => {
+          if (!nodeCoords[n.id]) nodeCoords[n.id] = { x: n.x, y: n.y };
         });
-        const active = SCENARIOS[idx];
-        nodesEl.innerHTML = '';
-        NODES.forEach((n) => {
-          const span = document.createElement('span');
-          span.className = 'node' + (active.lit.includes(n.id) ? ' lit' : '') + (n.hard ? ' hard' : '');
-          span.textContent = n.label + (n.hard ? ' [免疫衰减]' : '');
-          nodesEl.appendChild(span);
-        });
-        xrayEl.textContent = active.xray;
       }
-      render(0);
+      initCoords();
+
+      function renderAll() {
+        const t = I18N[lang];
+        document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        document.documentElement.dataset.theme = theme;
+        document.getElementById('langBtn').textContent = t.langSwitch;
+        document.getElementById('themeBtn').textContent = theme === 'dark' ? 'Light' : 'Dark';
+        document.getElementById('heroBadge').textContent = t.heroBadge;
+        document.getElementById('heroTitle').textContent = t.heroTitle;
+        document.getElementById('heroLead').textContent = t.heroLead;
+        document.getElementById('ctaDemo').textContent = t.ctaDemo;
+        document.getElementById('ctaReleases').textContent = t.ctaReleases;
+        document.getElementById('pgTitle').textContent = t.pgTitle;
+        document.getElementById('pgSub').textContent = t.pgSub;
+        document.getElementById('pgHeaderLabel').textContent = t.pgHeaderLabel;
+        document.getElementById('pgBadge').textContent = t.pgBadge;
+        document.getElementById('xrayToggle').textContent = xray ? t.xrayOn : t.xrayOff;
+        document.getElementById('dragTip').textContent = t.dragTip;
+        document.getElementById('archTitle').textContent = t.archTitle;
+        document.getElementById('archSub').textContent = t.archSub;
+        document.getElementById('provTitle').textContent = t.provTitle;
+        document.getElementById('provDesc').textContent = t.provDesc;
+        document.getElementById('benchTitle').textContent = t.benchTitle;
+        document.getElementById('benchDesc').textContent = t.benchDesc;
+        document.getElementById('recallMetricLabel').textContent = t.recallMetricLabel;
+        document.getElementById('mcpIdleLabel').textContent = t.mcpIdleLabel;
+
+        const bento = document.getElementById('bentoGrid');
+        bento.innerHTML = t.bento
+          .map(([m, h, p]) => `<div class="card"><div class="metric">${m}</div><h3>${h}</h3><p>${p}</p></div>`)
+          .join('');
+
+        const presets = document.getElementById('presets');
+        presets.innerHTML = '';
+        t.scenarios.forEach((sc, idx) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'preset-btn' + (idx === scenarioIdx ? ' active' : '');
+          b.textContent = sc.query;
+          b.onclick = () => {
+            scenarioIdx = idx;
+            if (sc.lit.length) pulseRing = { r: 16, a: 0.45 };
+            renderPlayground();
+          };
+          presets.appendChild(b);
+        });
+
+        const pills = document.getElementById('providerPills');
+        pills.innerHTML = '';
+        PROVIDERS.forEach((p, idx) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'preset-btn' + (idx === providerIdx ? ' active' : '');
+          b.textContent = p.name;
+          b.onclick = () => { providerIdx = idx; renderProviders(); };
+          pills.appendChild(b);
+        });
+        renderProviders();
+        renderPlayground();
+      }
+
+      function renderProviders() {
+        const pills = document.querySelectorAll('#providerPills .preset-btn');
+        pills.forEach((el, i) => el.classList.toggle('active', i === providerIdx));
+        const p = PROVIDERS[providerIdx];
+        document.getElementById('providerDetail').innerHTML = `
+          <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <strong>${p.name}</strong>
+            <span style="font-family:monospace;color:var(--accent);">${p.model}</span>
+          </div>
+          <div style="font-family:monospace;font-size:11px;color:var(--faint);margin-bottom:6px;">${p.protocol}</div>
+          <div style="color:var(--muted);">${p.note}</div>
+        `;
+      }
+
+      function renderPlayground() {
+        const t = I18N[lang];
+        const sc = t.scenarios[scenarioIdx];
+        document.querySelectorAll('#presets .preset-btn').forEach((el, i) => el.classList.toggle('active', i === scenarioIdx));
+
+        const isDark = theme === 'dark';
+        const accent = isDark ? '#2dd4bf' : '#0d9488';
+        const amber = isDark ? '#f59e0b' : '#d97706';
+        const svg = document.getElementById('graphSvg');
+
+        let html = `
+          <defs>
+            <filter id="g" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="3.5" result="b" />
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+        `;
+
+        EDGES.forEach(([sId, dId]) => {
+          const s = nodeCoords[sId];
+          const d = nodeCoords[dId];
+          const lit = sc.lit.includes(sId) || sc.lit.includes(dId);
+          const y1 = s.y + 30;
+          const y2 = d.y - 30;
+          const mid = (y1 + y2) / 2;
+          const path = `M ${s.x} ${y1} C ${s.x} ${mid}, ${d.x} ${mid}, ${d.x} ${y2}`;
+          html += `<path d="${path}" fill="none" stroke="${lit ? accent : (isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.18)')}" stroke-width="${lit ? 2.2 : 1.2}" stroke-dasharray="${lit ? 'none' : '4 4'}" />`;
+          if (lit) {
+            html += `<circle r="4" fill="${accent}" filter="url(#g)"><animateMotion dur="1.5s" repeatCount="indefinite" path="${path}" /></circle>`;
+          }
+        });
+
+        t.nodes.forEach((n) => {
+          const c = nodeCoords[n.id];
+          const lit = sc.lit.includes(n.id);
+          const w = n.layer === 'L2' ? 176 : 158;
+          const h = 60;
+          const stroke = lit ? accent : (n.hard ? amber : (isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.16)'));
+          const fill = lit
+            ? (isDark ? 'rgba(20,184,166,0.16)' : 'rgba(13,148,136,0.12)')
+            : (isDark ? '#121723' : '#ffffff');
+          html += `
+            <g data-node="${n.id}" transform="translate(${c.x - w / 2}, ${c.y - h / 2})" style="cursor:grab;">
+              ${lit ? `<rect class="sonar" x="-4" y="-4" width="${w + 8}" height="${h + 8}" rx="14" fill="none" stroke="${accent}" stroke-width="1.5" />` : ''}
+              <rect width="${w}" height="${h}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="${lit ? 2 : 1}" ${lit ? 'filter="url(#g)"' : ''} />
+              <text x="12" y="21" font-size="9.5" font-weight="700" fill="${lit ? accent : (n.hard ? amber : (isDark ? '#94a3b8' : '#64748b'))}">${n.badge}</text>
+              <text x="12" y="42" font-size="12" font-weight="600" fill="${isDark ? '#f4f4f6' : '#151821'}">${n.label}</text>
+            </g>
+          `;
+        });
+        svg.innerHTML = html;
+
+        const insight = document.getElementById('insightCard');
+        insight.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div class="insight-status"><span>${sc.status}</span></div>
+            ${sc.hits.map((h) => `<div class="insight-hit"><strong>${h.title}</strong><p>${h.body}</p></div>`).join('')}
+          </div>
+          ${xray ? `<div class="xray-block">${sc.xray}</div>` : ''}
+        `;
+      }
+
+      // Pointer drag for interactive physics graph nodes
+      const svgEl = document.getElementById('graphSvg');
+      svgEl.addEventListener('pointerdown', (e) => {
+        const g = e.target.closest('g[data-node]');
+        if (!g) return;
+        dragging = g.getAttribute('data-node');
+        svgEl.setPointerCapture(e.pointerId);
+      });
+      svgEl.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const rect = svgEl.getBoundingClientRect();
+        const x = Math.max(95, Math.min(545, ((e.clientX - rect.left) / rect.width) * 640));
+        const y = Math.max(40, Math.min(290, ((e.clientY - rect.top) / rect.height) * 330));
+        nodeCoords[dragging] = { x, y };
+        renderPlayground();
+      });
+      svgEl.addEventListener('pointerup', () => { dragging = null; });
+
+      document.getElementById('langBtn').onclick = () => { lang = lang === 'en' ? 'zh' : 'en'; renderAll(); };
+      document.getElementById('themeBtn').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; renderAll(); };
+      document.getElementById('xrayToggle').onclick = () => { xray = !xray; renderAll(); };
+      document.getElementById('copyInstall').onclick = async () => {
+        const cmd = document.getElementById('installCmd').textContent;
+        try { await navigator.clipboard.writeText(cmd); } catch {}
+        const btn = document.getElementById('copyInstall');
+        btn.textContent = lang === 'zh' ? '已复制' : 'Copied!';
+        setTimeout(() => { btn.textContent = lang === 'zh' ? '复制' : 'Copy'; }, 1500);
+      };
+
+      // 3D Depth Constellation Ambient Canvas
+      (function startAmbient() {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const canvas = document.getElementById('ambient');
+        const ctx = canvas.getContext('2d');
+        let w = window.innerWidth, h = window.innerHeight;
+        let mx = 0.5, my = 0.5;
+        function resize() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          w = window.innerWidth; h = window.innerHeight;
+          canvas.width = w * dpr; canvas.height = h * dpr;
+          canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resize();
+        window.addEventListener('resize', resize);
+        window.addEventListener('pointermove', (e) => { mx = e.clientX / Math.max(1, w); my = e.clientY / Math.max(1, h); }, { passive: true });
+        const stars = Array.from({ length: 42 }, (_, i) => ({
+          x: Math.random() * w, y: Math.random() * h, z: 0.3 + Math.random() * 0.8,
+          vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25, accent: i % 4 === 0
+        }));
+        function frame() {
+          ctx.clearRect(0, 0, w, h);
+          const isDark = theme === 'dark';
+          const px = (mx - 0.5) * 24, py = (my - 0.5) * 24;
+          const grad = ctx.createRadialGradient(w * 0.5 + px * 2, h * 0.1, 20, w * 0.5, h * 0.3, Math.max(w, h) * 0.7);
+          grad.addColorStop(0, isDark ? 'rgba(45,212,191,0.11)' : 'rgba(13,148,136,0.09)');
+          grad.addColorStop(1, 'transparent');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+
+          if (pulseRing.a > 0.005) {
+            pulseRing.r += 10; pulseRing.a *= 0.94;
+            ctx.beginPath();
+            ctx.arc(w * 0.5, h * 0.45, pulseRing.r, 0, Math.PI * 2);
+            ctx.strokeStyle = isDark ? `rgba(45,212,191,${pulseRing.a})` : `rgba(13,148,136,${pulseRing.a})`;
+            ctx.stroke();
+          }
+
+          const pts = stars.map((s) => {
+            s.x = (s.x + s.vx * s.z + w) % w;
+            s.y = (s.y + s.vy * s.z + h) % h;
+            return { x: s.x + px * s.z, y: s.y + py * s.z, z: s.z, accent: s.accent };
+          });
+          for (let i = 0; i < pts.length; i++) {
+            for (let j = i + 1; j < pts.length; j++) {
+              const d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
+              if (d < 140) {
+                const a = (1 - d / 140) * (isDark ? 0.14 : 0.09);
+                ctx.beginPath();
+                ctx.moveTo(pts[i].x, pts[i].y);
+                ctx.lineTo(pts[j].x, pts[j].y);
+                ctx.strokeStyle = (pts[i].accent || pts[j].accent)
+                  ? (isDark ? `rgba(45,212,191,${a})` : `rgba(13,148,136,${a})`)
+                  : (isDark ? `rgba(148,163,184,${a * 0.7})` : `rgba(71,85,105,${a * 0.6})`);
+                ctx.stroke();
+              }
+            }
+            ctx.beginPath();
+            ctx.arc(pts[i].x, pts[i].y, 1.8 * pts[i].z, 0, Math.PI * 2);
+            ctx.fillStyle = pts[i].accent ? (isDark ? 'rgba(45,212,191,0.65)' : 'rgba(13,148,136,0.55)') : (isDark ? 'rgba(203,213,225,0.35)' : 'rgba(71,85,105,0.3)');
+            ctx.fill();
+          }
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      })();
+
+      renderAll();
     </script>
   </body>
 </html>

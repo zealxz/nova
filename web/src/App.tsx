@@ -1,43 +1,66 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   BookOpen,
   Brain,
-  Clock,
+  Check,
+  Command,
+  Copy,
+  Cpu,
+  Eye,
   GitBranch,
-  History,
+  Globe,
+  Image as ImageIcon,
   Lock,
   MessageSquare,
+  Moon,
   PanelRightOpen,
+  Paperclip,
+  Pencil,
   Plus,
-  RefreshCw,
-  Search,
+  RotateCw,
   Send,
-  Shield,
   Sparkles,
+  Square,
+  Sun,
+  Trash2,
   X,
 } from 'lucide-react';
 import { api } from './api';
+import { AmbientParticles } from './components/AmbientParticles';
 import { ArtifactCanvas } from './components/ArtifactCanvas';
+import { BrainWorkspace } from './components/BrainWorkspace';
+import { CommandPalette, OnboardingModal } from './components/CommandPalette';
 import { MarkdownArticle } from './components/MarkdownArticle';
-import { MemoryGraph } from './components/MemoryGraph';
+import { SettingsPanel } from './components/SettingsPanel';
 import { TurnXRayPanel } from './components/TurnXRayPanel';
+import {
+  DEMO_RECALL_PRESETS,
+  detectInitialLocale,
+  getDict,
+  type Locale,
+} from './i18n';
 import type {
   AgUiEvent,
   ArchivedArticle,
   Artifact,
+  Attachment,
   ChatMessage,
   DeliveryStatusSnapshot,
-  GraphNodeView,
   GraphSnapshot,
   HealthResponse,
+  HotFileEntry,
   L3Proposal,
+  McpServerConfigView,
+  MemoryAtom,
   MemoryStats,
+  ModelProfileStatus,
   PendingApproval,
-  RecallOutcome,
+  ProviderTemplate,
   RecallSignalBreakdown,
   ScheduledJob,
+  SkillEntry,
   SupersessionEntry,
   ThreadSummary,
   TraceSummary,
@@ -45,25 +68,34 @@ import type {
 
 type TabKey = 'workspace' | 'brain' | 'reader' | 'system';
 
-const RECALL_PRESETS = [
-  '今晚下班想去操场跑个5公里，有什么要注意的？',
-  '我现在执行的季度运动计划是什么？',
-  'Nova 单二进制架构原则是什么？',
-  '好的收到',
-];
-
 export const App: React.FC = () => {
   const [tab, setTab] = useState<TabKey>('workspace');
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    const saved = localStorage.getItem('nova_theme');
+    return saved === 'light' ? 'light' : 'dark';
+  });
+  const [locale, setLocale] = useState<Locale>(() => detectInitialLocale());
+  const [showXRay, setShowXRay] = useState(false);
+  const [pulseCount, setPulseCount] = useState(0);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+
   const [authNeeded, setAuthNeeded] = useState(false);
   const [authed, setAuthed] = useState(true);
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [models, setModels] = useState<ModelProfileStatus[]>([]);
+  const [templates, setTemplates] = useState<ProviderTemplate[]>([]);
+  const [activeModelId, setActiveModelId] = useState<string>('primary');
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [activeThreadId, setActiveThreadId] = useState('main');
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [composer, setComposer] = useState('');
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [reasoningEffort, setReasoningEffort] = useState('default');
   const [sending, setSending] = useState(false);
   const [streamText, setStreamText] = useState('');
@@ -72,17 +104,16 @@ export const App: React.FC = () => {
   const [lastTurnHits, setLastTurnHits] = useState<RecallSignalBreakdown[]>([]);
   const [lastTurnElapsed, setLastTurnElapsed] = useState(0);
   const [lastCachePct, setLastCachePct] = useState(0);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [activeArtifact, setActiveArtifact] = useState<Artifact | null>(null);
+  const [mobileCanvasOpen, setMobileCanvasOpen] = useState(false);
 
   const [graph, setGraph] = useState<GraphSnapshot>({ nodes: [], edges: [] });
+  const [atoms, setAtoms] = useState<MemoryAtom[]>([]);
   const [memStats, setMemStats] = useState<MemoryStats | null>(null);
-  const [recallInput, setRecallInput] = useState(RECALL_PRESETS[0]);
-  const [recallOutcome, setRecallOutcome] = useState<RecallOutcome | null>(null);
-  const [recallLoading, setRecallLoading] = useState(false);
-  const [selectedNode, setSelectedNode] = useState<GraphNodeView | null>(null);
   const [supersessions, setSupersessions] = useState<SupersessionEntry[]>([]);
   const [proposals, setProposals] = useState<L3Proposal[]>([]);
-  const [reflectNotice, setReflectNotice] = useState('');
+  const [hotFiles, setHotFiles] = useState<HotFileEntry[]>([]);
 
   const [articles, setArticles] = useState<ArchivedArticle[]>([]);
   const [activeArticle, setActiveArticle] = useState<ArchivedArticle | null>(null);
@@ -90,55 +121,99 @@ export const App: React.FC = () => {
   const [traces, setTraces] = useState<TraceSummary[]>([]);
   const [delivery, setDelivery] = useState<DeliveryStatusSnapshot | null>(null);
   const [jobs, setJobs] = useState<ScheduledJob[]>([]);
+  const [skills, setSkills] = useState<SkillEntry[]>([]);
+  const [mcpConfigs, setMcpConfigs] = useState<Record<string, McpServerConfigView>>({});
   const [sseConnected, setSseConnected] = useState(false);
-  const [mobileCanvasOpen, setMobileCanvasOpen] = useState(false);
 
   const lastEventIdRef = useRef<number>(0);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const dict = getDict(locale);
+  const activeModel = models.find((m) => m.id === activeModelId) ?? models[0] ?? null;
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('nova_theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    localStorage.setItem('nova_locale', locale);
+    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+  }, [locale]);
+
+  // Global Cmd/Ctrl+K shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const loadAll = useCallback(async () => {
     try {
-      const [h, th, g, ms, sup, prop, art, apr, tr, dlv, jb] = await Promise.all([
-        api.health(),
-        api.listThreads(),
-        api.memoryGraph(),
-        api.memoryStats(),
-        api.supersessions(),
-        api.proposals(),
-        api.articles(),
-        api.approvals(),
-        api.traces(),
-        api.deliveryStatus(),
-        api.schedulerJobs(),
-      ]);
+      const [h, md, th, g, at, ms, sup, prop, hf, art, apr, tr, dlv, jb, sk, mc] =
+        await Promise.all([
+          api.health(),
+          api.listModels(),
+          api.listThreads(),
+          api.memoryGraph(),
+          api.listAtoms(),
+          api.memoryStats(),
+          api.supersessions(),
+          api.proposals(),
+          api.hotFiles(),
+          api.articles(),
+          api.approvals(),
+          api.traces(),
+          api.deliveryStatus(),
+          api.schedulerJobs(),
+          api.skills(),
+          api.listMcp(),
+        ]);
       setHealth(h);
+      setModels(md.models);
+      setTemplates(md.templates);
       setThreads(th.threads);
       setGraph(g);
+      setAtoms(at.atoms);
       setMemStats(ms);
       setSupersessions(sup.entries);
       setProposals(prop.proposals);
+      setHotFiles(hf.files);
       setArticles(art.articles);
-      if (art.articles.length > 0 && !activeArticle) {
-        setActiveArticle(art.articles[0]);
+      if (art.articles.length > 0) {
+        setActiveArticle((prev) => prev ?? art.articles[0]);
       }
       setApprovals(apr.approvals);
       setTraces(tr.traces);
       setDelivery(dlv);
       setJobs(jb.jobs);
+      setSkills(sk.skills);
+      setMcpConfigs(mc.configs);
     } catch {
-      // auth gate will catch unauthorized calls
+      // auth gate handles unauthorized states
     }
-  }, [activeArticle]);
+  }, []);
 
   const loadMessages = useCallback(async (tid: string) => {
     try {
       const res = await api.threadMessages(tid);
       setMessages(res.messages);
     } catch {
-      // handled cleanly
+      // ignore
     }
   }, []);
 
-  // Bootstrap authentication (including automatic Telegram Mini App WebApp initData auth)
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length, streamText]);
+
+  // Bootstrap authentication + Telegram Mini App auto-auth
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -173,7 +248,7 @@ export const App: React.FC = () => {
     };
   }, [loadAll, loadMessages]);
 
-  // Handle deep-link hash `#article/{id}` from WeChat/Telegram DeliveryRouter
+  // Deep-link `#article/{id}`
   useEffect(() => {
     const syncHash = () => {
       const h = window.location.hash;
@@ -191,7 +266,7 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('hashchange', syncHash);
   }, [articles]);
 
-  // Resumable AG-UI SSE connection (`Last-Event-ID` cursor replay on reconnect)
+  // Resumable AG-UI SSE connection (`Last-Event-ID`)
   useEffect(() => {
     if (!authed) return;
     let es: EventSource | null = null;
@@ -218,6 +293,7 @@ export const App: React.FC = () => {
               break;
             case 'RECALL_COMPLETED':
               setLastTurnHits(ev.hits);
+              if (ev.hits.length > 0) setPulseCount((c) => c + 1);
               break;
             case 'REASONING_DELTA':
               setStreamReasoning((prev) => prev + ev.delta);
@@ -256,6 +332,12 @@ export const App: React.FC = () => {
               void loadAll();
               break;
             }
+            case 'RUN_CANCELLED':
+              setSending(false);
+              setStreamText('');
+              setStreamReasoning('');
+              void loadMessages(ev.thread_id);
+              break;
             case 'RUN_ERROR':
               setSending(false);
               setStreamError(ev.message);
@@ -263,15 +345,13 @@ export const App: React.FC = () => {
               break;
           }
         } catch {
-          // ignore malformed SSE heartbeat
+          // ignore keepalive comments
         }
       };
       es.onerror = () => {
         setSseConnected(false);
         es?.close();
-        if (!disposed) {
-          retryTimer = window.setTimeout(connect, 2500);
-        }
+        if (!disposed) retryTimer = window.setTimeout(connect, 2500);
       };
     };
 
@@ -292,139 +372,216 @@ export const App: React.FC = () => {
       await loadAll();
       await loadMessages('main');
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : '登录失败');
+      setAuthError(err instanceof Error ? err.message : 'Login failed');
     }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    const next: Attachment[] = [];
+    for (const f of Array.from(files).slice(0, 4)) {
+      if (f.size > 5 * 1024 * 1024) continue;
+      if (f.type.startsWith('image/')) {
+        const dataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.readAsDataURL(f);
+        });
+        next.push({ name: f.name, mime_type: f.type, data_url: dataUrl });
+      } else {
+        const txt = await f.text();
+        next.push({
+          name: f.name,
+          mime_type: f.type || 'text/plain',
+          text_content: txt.slice(0, 24_000),
+        });
+      }
+    }
+    setAttachments((prev) => [...prev, ...next]);
+    e.target.value = '';
   };
 
   const handleSendChat = async (e: React.FormEvent) => {
     e.preventDefault();
     const clean = composer.trim();
-    if (!clean || sending) return;
+    if ((!clean && attachments.length === 0) || sending) return;
+    const payloadAttachments = [...attachments];
     setComposer('');
+    setAttachments([]);
     setStreamError('');
     setSending(true);
     try {
-      await api.submitChat(activeThreadId, clean, reasoningEffort);
+      await api.submitChat(activeThreadId, clean, {
+        reasoning_effort: reasoningEffort,
+        model_profile_id: activeModelId,
+        attachments: payloadAttachments,
+      });
       await loadMessages(activeThreadId);
     } catch (err) {
       setSending(false);
-      setStreamError(err instanceof Error ? err.message : '发送失败');
+      setStreamError(err instanceof Error ? err.message : 'Send failed');
+    }
+  };
+
+  const handleStopChat = async () => {
+    await api.cancelChat(activeThreadId);
+    setSending(false);
+  };
+
+  const handleRegenerate = async () => {
+    if (sending) return;
+    setStreamError('');
+    setSending(true);
+    try {
+      await api.regenerateChat(activeThreadId, {
+        reasoning_effort: reasoningEffort,
+        model_profile_id: activeModelId,
+      });
+    } catch (err) {
+      setSending(false);
+      setStreamError(err instanceof Error ? err.message : 'Regenerate failed');
     }
   };
 
   const handleNewThread = async () => {
-    const label = `分支线程 ${threads.length + 1}`;
+    const label = locale === 'zh' ? `分支 ${threads.length + 1}` : `Branch ${threads.length + 1}`;
     const created = await api.createThread(label);
     setActiveThreadId(created.id);
     await loadAll();
     await loadMessages(created.id);
   };
 
-  const handleRunRecall = async (queryText?: string) => {
-    const q = (queryText ?? recallInput).trim();
-    if (!q) return;
-    setRecallInput(q);
-    setRecallLoading(true);
-    try {
-      const res = await api.memoryRecall(q);
-      setRecallOutcome(res);
-    } finally {
-      setRecallLoading(false);
-    }
-  };
-
-  const handleReflect = async () => {
-    setReflectNotice('正在执行睡眠期巩固与遗忘衰减…');
-    try {
-      const rep = await api.memoryReflect();
-      setReflectNotice(
-        `完成：衰减 ${rep.decayed_atoms} 条，免疫硬约束 ${rep.immune_constraints} 条，更新场景 ${rep.scenes_updated} 个，新增 L3 提案 ${rep.proposals_created} 条。`
-      );
+  const handleRenameSubmit = async (id: string) => {
+    if (renameDraft.trim()) {
+      await api.renameThread(id, renameDraft.trim());
       await loadAll();
-    } catch (err) {
-      setReflectNotice(err instanceof Error ? err.message : '执行失败');
     }
+    setRenamingId(null);
   };
 
-  const handleDecideApproval = async (id: string, approved: boolean) => {
-    await api.decideApproval(id, approved);
-    setApprovals((prev) => prev.filter((a) => a.approval_id !== id));
-  };
-
-  const handleResolveProposal = async (id: string, approved: boolean) => {
-    await api.resolveProposal(id, approved);
+  const handleDeleteThread = async (id: string) => {
+    await api.deleteThread(id);
+    if (activeThreadId === id) {
+      setActiveThreadId('main');
+      await loadMessages('main');
+    }
     await loadAll();
+  };
+
+  const handleOpenMermaidInCanvas = (code: string) => {
+    setActiveArtifact({
+      id: `mmd_${Date.now()}`,
+      kind: 'mermaid',
+      title: 'Mermaid Diagram',
+      content: code,
+      created_at: new Date().toISOString(),
+    });
+    setMobileCanvasOpen(true);
+  };
+
+  const handleCopyMessage = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMsgId(id);
+      setTimeout(() => setCopiedMsgId(null), 1500);
+    } catch {
+      // ignore
+    }
   };
 
   if (authNeeded && !authed) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#090b10] p-4">
-        <form
+      <div className="relative flex min-h-screen items-center justify-center p-4">
+        <AmbientParticles theme={theme} pulseTrigger={0} />
+        <motion.form
+          initial={{ opacity: 0, y: 12, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
           onSubmit={handleLoginSubmit}
-          className="w-full max-w-sm rounded-2xl border hairline bg-[#10131a] p-6 shadow-2xl"
+          className="nova-surface relative z-10 w-full max-w-sm rounded-2xl p-6"
         >
-          <div className="flex items-center gap-2 text-base font-semibold text-zinc-100">
-            <Lock className="h-4 w-4 text-teal-400" />
-            Nova Studio 私密控制台
+          <div className="flex items-center gap-2 text-base font-semibold">
+            <Lock className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+            <span>{dict.unlockTitle}</span>
           </div>
-          <p className="mt-1 text-xs text-zinc-400">输入私有访问口令以解锁记忆图谱与对话工作台。</p>
+          <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
+            {dict.unlockSub}
+          </p>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="访问口令"
-            className="mt-4 w-full rounded-lg border hairline bg-[#090b10] px-3 py-2 text-sm text-zinc-100 outline-none focus:border-teal-400"
+            placeholder={dict.passwordPlaceholder}
+            className="mt-4 w-full rounded-xl border hairline px-3 py-2 text-sm outline-none focus:border-teal-400"
+            style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
             autoFocus
           />
           {authError && <div className="mt-2 text-xs text-rose-400">{authError}</div>}
           <button
             type="submit"
-            className="mt-4 w-full rounded-lg bg-teal-400 py-2 text-sm font-semibold text-zinc-950 hover:bg-teal-300"
+            className="mt-4 w-full rounded-xl py-2.5 text-sm font-semibold transition hover:opacity-90"
+            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
           >
-            解锁进入
+            {dict.unlockButton}
           </button>
-        </form>
+        </motion.form>
       </div>
     );
   }
 
+  const navItems: Array<[TabKey, string, React.FC<{ className?: string }>]> = [
+    ['workspace', dict.navWorkspace, MessageSquare],
+    ['brain', dict.navBrain, Brain],
+    ['reader', dict.navReader, BookOpen],
+    ['system', dict.navSettings, Activity],
+  ];
+
+  const anyReadyModel = models.some((m) => m.has_api_key);
+  const pendingCount = proposals.filter((p) => p.status === 'pending').length + approvals.length;
+
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#090b10] text-zinc-100 md:flex-row">
-      {/* Left Navigation Rail */}
+    <div className="relative flex h-screen w-screen flex-col overflow-hidden md:flex-row">
+      <AmbientParticles theme={theme} pulseTrigger={pulseCount} />
+
+      {/* Left / Mobile Top Navigation Rail */}
       <nav
-        aria-label="主导航"
-        className="flex shrink-0 items-center justify-between border-b hairline bg-[#0d1017] px-3 py-2 md:w-60 md:flex-col md:items-stretch md:justify-between md:border-r md:border-b-0 md:p-4"
+        aria-label="Primary Navigation"
+        className="nova-rail relative z-20 flex shrink-0 items-center justify-between border-b px-3 py-2 md:w-60 md:flex-col md:items-stretch md:justify-between md:border-r md:border-b-0 md:p-4"
       >
-        <div className="flex items-center gap-3 md:flex-col md:items-stretch md:gap-5">
-          <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5 md:flex-col md:items-stretch md:gap-5">
+          {/* Brand Header */}
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-teal-400/30 bg-teal-400/10 text-teal-300">
+              <div
+                className="flex h-8 w-8 items-center justify-center rounded-xl border"
+                style={{
+                  borderColor: 'var(--accent)',
+                  backgroundColor: 'var(--accent-soft)',
+                  color: 'var(--accent)',
+                }}
+              >
                 <Sparkles className="h-4 w-4" />
               </div>
               <div>
-                <div className="text-sm font-semibold tracking-tight text-zinc-100">Nova Studio</div>
-                <div className="hidden font-mono text-[10px] text-zinc-500 md:block">
-                  v{health?.version ?? '0.1.0'} · Rust Single Binary
+                <div className="text-sm font-semibold tracking-tight">Nova</div>
+                <div
+                  className="hidden text-[10px] md:block"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  {dict.brandSub} · v{health?.version ?? '0.2.0'}
                 </div>
               </div>
             </div>
             <span
-              title={sseConnected ? 'AG-UI SSE 已连接' : '重连中'}
-              className={`hidden h-2 w-2 rounded-full md:inline-block ${
-                sseConnected ? 'bg-teal-400' : 'bg-amber-400'
-              }`}
+              title={sseConnected ? dict.liveConnected : dict.reconnecting}
+              className="hidden h-2 w-2 rounded-full md:inline-block"
+              style={{ backgroundColor: sseConnected ? 'var(--accent)' : 'var(--amber)' }}
             />
           </div>
 
+          {/* Fluid Shared-Element Spring Nav Tabs */}
           <div className="flex items-center gap-1 md:flex-col md:items-stretch">
-            {(
-              [
-                ['workspace', '工作台', MessageSquare],
-                ['brain', '记忆大脑', Brain],
-                ['reader', '阅读中心', BookOpen],
-                ['system', '系统与审计', Activity],
-              ] as const
-            ).map(([key, label, Icon]) => {
+            {navItems.map(([key, label, Icon]) => {
               const active = tab === key;
               return (
                 <button
@@ -433,613 +590,815 @@ export const App: React.FC = () => {
                   aria-label={label}
                   title={label}
                   onClick={() => setTab(key)}
-                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
-                    active
-                      ? 'bg-white/10 text-zinc-100'
-                      : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'
-                  }`}
+                  className="relative flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium transition-colors md:px-3"
+                  style={{
+                    color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                  }}
                 >
-                  <Icon className={`h-4 w-4 ${active ? 'text-teal-400' : ''}`} />
-                  <span className="hidden sm:inline">{label}</span>
-                  {key === 'brain' && memStats && (
-                    <span className="ml-auto hidden rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 md:inline">
-                      {memStats.atoms_active}
-                    </span>
+                  {active && (
+                    <motion.span
+                      layoutId="nova-nav-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-xl border hairline"
+                      style={{ backgroundColor: 'var(--bg-active)' }}
+                    />
                   )}
+                  <span className="relative z-10 flex w-full items-center gap-2.5">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="hidden sm:inline">{label}</span>
+                    {key === 'brain' && memStats && (
+                      <span
+                        className="ml-auto hidden rounded-md px-1.5 py-0.5 font-mono text-[10px] md:inline"
+                        style={{
+                          backgroundColor: 'var(--bg-hover)',
+                          color: 'var(--text-muted)',
+                        }}
+                      >
+                        {memStats.atoms_active}
+                      </span>
+                    )}
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Bottom runtime health pill (desktop) */}
-        <div className="hidden space-y-2 rounded-xl border hairline bg-[#10131a] p-3 text-[11px] text-zinc-400 md:block">
-          <div className="flex items-center justify-between">
-            <span>主力模型</span>
-            <span className="font-mono text-zinc-200">{health?.primary_model ?? 'glm-5.4'}</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span>沙箱驱动</span>
-            <span className="font-mono text-teal-300">
-              {health?.sandbox.active_driver ?? 'auto'}
+        {/* Utility Controls (Theme / Locale / X-Ray / Command Palette) */}
+        <div className="flex items-center gap-1 md:flex-col md:items-stretch md:gap-2.5">
+          <button
+            type="button"
+            onClick={() => setCmdOpen(true)}
+            aria-label={dict.searchShortcut}
+            title={`${dict.searchShortcut} (Ctrl+K)`}
+            className="hidden items-center justify-between rounded-xl border hairline px-3 py-2 text-xs transition hover:bg-white/5 md:flex"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <span className="flex items-center gap-2">
+              <Command className="h-3.5 w-3.5" /> {dict.searchShortcut}
             </span>
+            <kbd className="rounded border hairline px-1.5 py-0.5 font-mono text-[10px]">
+              ⌘K
+            </kbd>
+          </button>
+
+          <div className="flex items-center gap-1 md:grid md:grid-cols-3">
+            <button
+              type="button"
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              className="flex items-center justify-center rounded-xl border hairline p-2 transition hover:bg-white/10"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              aria-label="Toggle language"
+              title="EN / 中文"
+              onClick={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
+              className="flex items-center justify-center gap-1 rounded-xl border hairline px-2 py-2 text-[11px] font-semibold transition hover:bg-white/10"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{locale === 'zh' ? 'EN' : '中'}</span>
+            </button>
+            <button
+              type="button"
+              aria-label={dict.devXrayMode}
+              title={dict.devXrayMode}
+              onClick={() => setShowXRay((v) => !v)}
+              className="flex items-center justify-center rounded-xl border p-2 transition"
+              style={{
+                borderColor: showXRay ? 'var(--accent)' : 'var(--border-hairline)',
+                backgroundColor: showXRay ? 'var(--accent-soft)' : 'transparent',
+                color: showXRay ? 'var(--accent)' : 'var(--text-secondary)',
+              }}
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </button>
           </div>
-          <div className="flex items-center justify-between">
-            <span>懒加载 MCP</span>
-            <span className="font-mono text-zinc-200">
-              {health?.mcp.active_processes ?? 0}/{health?.mcp.configured_servers ?? 0} 活跃
-            </span>
-          </div>
+
+          {/* Active Model Quick Status Card (Desktop) */}
+          <button
+            type="button"
+            onClick={() => setTab('system')}
+            className="nova-elevated hidden rounded-xl p-3 text-left text-[11px] transition hover:border-teal-400 md:block"
+          >
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--text-muted)' }}>Model</span>
+              <span
+                className="inline-block h-1.5 w-1.5 rounded-full"
+                style={{
+                  backgroundColor: activeModel?.has_api_key ? 'var(--accent)' : 'var(--amber)',
+                }}
+              />
+            </div>
+            <div className="mt-1 truncate font-mono font-semibold" style={{ color: 'var(--text-primary)' }}>
+              {activeModel?.model ?? health?.primary_model ?? 'glm-5.4'}
+            </div>
+          </button>
         </div>
       </nav>
 
-      {/* Main Content Area */}
-      <main className="flex min-h-0 flex-1 overflow-hidden">
-        {tab === 'workspace' && (
-          <div className="grid h-full w-full grid-cols-1 lg:grid-cols-[1fr_360px]">
-            {/* Chat & Canonical Main Timeline */}
-            <section className="flex min-h-0 flex-col">
-              <header className="flex flex-wrap items-center justify-between gap-2 border-b hairline bg-[#0d1017]/80 px-4 py-2.5">
-                <div className="flex items-center gap-2 overflow-x-auto">
-                  {threads.map((th) => (
-                    <button
-                      key={th.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveThreadId(th.id);
-                        void loadMessages(th.id);
-                      }}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition ${
-                        activeThreadId === th.id
-                          ? 'border-teal-400/40 bg-teal-400/10 text-teal-200'
-                          : 'hairline bg-transparent text-zinc-400 hover:bg-white/5'
-                      }`}
-                    >
-                      <GitBranch className="h-3 w-3" />
-                      {th.is_canonical ? '主时间线（微信/TG/Web共享）' : th.title}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={handleNewThread}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-dashed hairline px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200"
-                  >
-                    <Plus className="h-3 w-3" /> 新分支
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <select
-                    aria-label="思考深度"
-                    value={reasoningEffort}
-                    onChange={(e) => setReasoningEffort(e.target.value)}
-                    className="rounded-lg border hairline bg-[#10131a] px-2.5 py-1 text-xs text-zinc-300 outline-none"
-                  >
-                    <option value="default">思考深度：默认</option>
-                    <option value="low">低（快速）</option>
-                    <option value="medium">中（均衡）</option>
-                    <option value="high">高（深度）</option>
-                  </select>
-                  <button
-                    type="button"
-                    aria-label="打开治理与产物画布"
-                    onClick={() => setMobileCanvasOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border hairline bg-[#10131a] px-2.5 py-1 text-xs text-zinc-200 hover:bg-white/5 lg:hidden"
-                  >
-                    <PanelRightOpen className="h-3.5 w-3.5 text-teal-400" />
-                    <span>提案</span>
-                    {proposals.length + approvals.length > 0 && (
-                      <span className="rounded-full bg-amber-400/20 px-1.5 font-mono text-[10px] text-amber-300">
-                        {proposals.length + approvals.length}
-                      </span>
-                    )}
-                  </button>
-                </div>
-              </header>
-
-              <div className="scrollbar-thin flex-1 space-y-4 overflow-y-auto px-4 py-5 md:px-8">
-                {messages.length === 0 && !sending && (
-                  <div className="mx-auto max-w-xl rounded-2xl border hairline bg-[#10131a] p-6">
-                    <div className="text-sm font-semibold text-zinc-100">
-                      你好，我是 Nova。
-                    </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                      当前主时间线与微信 iLink、Telegram 共享会话状态。每轮对话前，我会先通过四路混合检索（FTS5 trigram + sqlite-vec + 概念图谱 + 时间窗）按 Token 预算自动召回相关 L2 场景与硬约束，同时保持 Hot 静态前缀不变以维持 Prompt Cache 高命中。
-                    </p>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {RECALL_PRESETS.slice(0, 2).map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => setComposer(p)}
-                          className="rounded-lg border hairline bg-[#090b10] px-3 py-1.5 text-left text-xs text-zinc-300 hover:border-teal-400/40"
-                        >
-                          {p}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {messages.map((m, idx) => (
-                  <div
-                    key={m.id}
-                    className={`mx-auto max-w-3xl ${
-                      m.role === 'user' ? 'flex justify-end' : ''
-                    }`}
-                  >
-                    {m.role === 'user' ? (
-                      <div className="max-w-[85%] rounded-2xl border border-teal-400/20 bg-teal-400/10 px-4 py-2.5 text-sm leading-relaxed text-zinc-100">
-                        {m.content}
-                      </div>
-                    ) : (
-                      <div className="w-full rounded-2xl border hairline bg-[#10131a] px-4 py-3.5 text-sm leading-relaxed text-zinc-200">
-                        {idx === messages.length - 1 && (lastTurnHits.length > 0 || lastTurnElapsed > 0) && (
-                          <TurnXRayPanel
-                            elapsedMs={lastTurnElapsed}
-                            hits={lastTurnHits}
-                            cacheHitPct={lastCachePct}
-                            reasoning={m.reasoning_content}
-                          />
-                        )}
-                        <div className="whitespace-pre-wrap">{m.content}</div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-
-                {sending && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="mx-auto max-w-3xl rounded-2xl border border-teal-400/30 bg-[#10131a] px-4 py-3.5 text-sm"
-                  >
-                    <div className="mb-2 flex items-center gap-2 text-xs text-teal-300">
-                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      Nova 正在思考并流式输出（AG-UI 可续传 SSE）…
-                    </div>
-                    {streamReasoning && (
-                      <div className="mb-2 rounded-lg bg-black/30 p-2 text-xs text-zinc-400">
-                        {streamReasoning}
-                      </div>
-                    )}
-                    <div className="whitespace-pre-wrap text-zinc-100">
-                      {streamText || '等待模型首字输出…'}
-                    </div>
-                  </motion.div>
-                )}
-
-                {streamError && (
-                  <div className="mx-auto max-w-3xl rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-                    {streamError}
-                    {lastTurnHits.length > 0 && (
-                      <div className="mt-2">
-                        <TurnXRayPanel
-                          elapsedMs={0}
-                          hits={lastTurnHits}
-                          cacheHitPct={0}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <form
-                onSubmit={handleSendChat}
-                className="border-t hairline bg-[#0d1017] p-3 md:px-8 md:py-4"
-              >
-                <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border hairline bg-[#10131a] p-2 focus-within:border-teal-400/50">
-                  <textarea
-                    rows={2}
-                    value={composer}
-                    onChange={(e) => setComposer(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        void handleSendChat(e);
-                      }
-                    }}
-                    placeholder="直接和 Nova 聊（Enter 发送，Shift+Enter 换行）…"
-                    className="min-h-[44px] max-h-36 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm leading-snug text-zinc-100 outline-none placeholder:text-zinc-500"
-                  />
-                  <button
-                    type="submit"
-                    disabled={sending || !composer.trim()}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-teal-400 px-3.5 text-xs font-semibold text-zinc-950 transition hover:bg-teal-300 disabled:opacity-40"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    发送
-                  </button>
-                </div>
-              </form>
-            </section>
-
-            {/* Side-by-Side Artifact & Governance Canvas */}
-            <div className="hidden min-h-0 lg:block">
-              <ArtifactCanvas
-                artifact={activeArtifact}
-                approvals={approvals}
-                proposals={proposals}
-                onDecideApproval={handleDecideApproval}
-                onResolveProposal={handleResolveProposal}
-              />
-            </div>
-
-            {mobileCanvasOpen && (
-              <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-xs lg:hidden">
-                <div className="relative flex h-full w-full max-w-sm flex-col bg-[#0d1017] shadow-2xl">
-                  <div className="flex items-center justify-between border-b hairline px-4 py-2.5">
-                    <span className="text-xs font-semibold text-zinc-200">
-                      Artifact &amp; Governance Canvas
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="关闭治理画布"
-                      onClick={() => setMobileCanvasOpen(false)}
-                      className="rounded-lg p-1 text-zinc-400 hover:bg-white/10 hover:text-zinc-100"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto">
-                    <ArtifactCanvas
-                      artifact={activeArtifact}
-                      approvals={approvals}
-                      proposals={proposals}
-                      onDecideApproval={handleDecideApproval}
-                      onResolveProposal={handleResolveProposal}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === 'brain' && (
-          <div className="scrollbar-thin h-full w-full min-w-0 overflow-x-hidden overflow-y-auto p-3.5 md:p-6">
-            <div className="mx-auto min-w-0 max-w-6xl space-y-5">
-              {/* Top Stats Strip */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[
-                  ['活跃 L1 原子', memStats?.atoms_active ?? 0, 'text-zinc-100'],
-                  ['L2 场景卡', memStats?.scenes ?? 0, 'text-teal-300'],
-                  ['双时态取代审计', memStats?.supersessions ?? 0, 'text-amber-300'],
-                  ['FTS5 索引行', memStats?.fts_rows ?? 0, 'text-zinc-100'],
-                ].map(([label, val, cls]) => (
-                  <div key={String(label)} className="rounded-xl border hairline bg-[#10131a] p-3.5">
-                    <div className="text-[11px] text-zinc-400">{label}</div>
-                    <div className={`mt-1 font-mono text-2xl font-semibold ${cls}`}>{val}</div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Interactive Live Pre-Turn Recall Tester */}
-              <div className="rounded-xl border hairline bg-[#10131a] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-zinc-100">
-                    <Search className="h-3.5 w-3.5 text-teal-400" />
-                    对话前四路混合召回实时探针（输入任意语句，观察图谱脉冲点亮）
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleReflect}
-                    className="inline-flex items-center gap-1.5 rounded-lg border hairline px-3 py-1 text-xs text-zinc-300 hover:bg-white/5"
-                  >
-                    <RefreshCw className="h-3 w-3" /> 执行睡眠期 Reflect 巩固
-                  </button>
-                </div>
-
-                <div className="mt-3 flex gap-2">
-                  <input
-                    type="text"
-                    value={recallInput}
-                    onChange={(e) => setRecallInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') void handleRunRecall();
-                    }}
-                    placeholder="输入测试语句，如：今晚下班想去操场跑个5公里，有什么要注意的？"
-                    className="flex-1 rounded-lg border hairline bg-[#090b10] px-3 py-2 text-sm text-zinc-100 outline-none focus:border-teal-400"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handleRunRecall()}
-                    disabled={recallLoading}
-                    className="rounded-lg bg-teal-400 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-teal-300 disabled:opacity-50"
-                  >
-                    {recallLoading ? '检索中…' : '执行召回'}
-                  </button>
-                </div>
-
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {RECALL_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => void handleRunRecall(preset)}
-                      className="rounded-md border hairline bg-[#090b10] px-2.5 py-1 text-[11px] text-zinc-400 hover:border-teal-400/40 hover:text-zinc-200"
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
-
-                {reflectNotice && (
-                  <div className="mt-2.5 rounded-lg border border-teal-400/25 bg-teal-400/10 px-3 py-2 text-xs text-teal-200">
-                    {reflectNotice}
-                  </div>
-                )}
-
-                {recallOutcome && (
-                  <div className="mt-3 rounded-lg border hairline bg-[#090b10] p-3 text-xs">
-                    <div className="flex flex-wrap items-center gap-3 text-zinc-400">
-                      <span>
-                        状态：
-                        <strong className="text-teal-300">
-                          {recallOutcome.skipped ? `快速跳过 (${recallOutcome.skip_reason})` : recallOutcome.skip_reason}
-                        </strong>
-                      </span>
-                      <span className="font-mono">耗时 {recallOutcome.latency_ms} ms</span>
-                      <span className="font-mono">Token 占用 {recallOutcome.token_budget_used}</span>
-                    </div>
-                    {recallOutcome.context_block && (
-                      <pre className="mt-2 whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-zinc-300">
-                        {recallOutcome.context_block}
-                      </pre>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Living Memory Graph */}
-              <MemoryGraph
-                graph={graph}
-                activeHits={recallOutcome?.hits ?? lastTurnHits}
-                selectedNodeId={selectedNode?.id ?? null}
-                onSelectNode={(n) => setSelectedNode(n)}
-              />
-
-              {/* Selected Node Detail + Supersession Audit Trail */}
-              <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-                <div className="min-w-0 rounded-xl border hairline bg-[#10131a] p-4">
-                  <div className="text-xs font-semibold text-zinc-200">选中节点详情</div>
-                  {selectedNode ? (
-                    <div className="mt-3 space-y-2 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-semibold text-zinc-100">{selectedNode.label}</span>
-                        <span className="break-all font-mono text-[11px] text-teal-300">
-                          {selectedNode.uri}
-                        </span>
-                      </div>
-                      <p className="break-words leading-relaxed text-zinc-300">
-                        {selectedNode.summary}
-                      </p>
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-zinc-400">
-                        <span>layer={selectedNode.layer}</span>
-                        <span>kind={selectedNode.kind}</span>
-                        <span>salience={selectedNode.salience.toFixed(2)}</span>
-                        <span>decay_exempt={String(selectedNode.decay_exempt)}</span>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="mt-3 text-xs text-zinc-500">
-                      点击上方图谱中的任意 L2 场景或 L1 原子节点，查看其 URI、显著度与约束状态。
-                    </p>
-                  )}
-                </div>
-
-                <div className="min-w-0 rounded-xl border hairline bg-[#10131a] p-4">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-                    <History className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                    双时态冲突取代审计日志（supersession_log）
-                  </div>
-                  <div className="mt-3 space-y-2">
-                    {supersessions.length === 0 ? (
-                      <div className="text-xs text-zinc-500">暂无历史取代记录。</div>
-                    ) : (
-                      supersessions.map((s) => (
+      {/* Main Content Stage */}
+      <main className="relative z-10 flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <AnimatePresence mode="wait">
+          {tab === 'workspace' && (
+            <motion.div
+              key="workspace"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+              className="grid h-full w-full grid-cols-1 lg:grid-cols-[1fr_360px]"
+            >
+              {/* Chat Column */}
+              <section className="flex min-h-0 min-w-0 flex-col">
+                {/* Thread Bar */}
+                <header className="nova-rail flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
+                  <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto scrollbar-thin">
+                    {threads.map((th) => {
+                      const isActive = activeThreadId === th.id;
+                      const label = th.is_canonical ? dict.mainTimeline : th.title;
+                      return (
                         <div
-                          key={s.id}
-                          className="rounded-lg border hairline bg-[#090b10] p-2.5 text-xs"
+                          key={th.id}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-xl border px-2.5 py-1 text-xs transition"
+                          style={{
+                            borderColor: isActive ? 'var(--accent)' : 'var(--border-hairline)',
+                            backgroundColor: isActive ? 'var(--accent-soft)' : 'transparent',
+                            color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
+                          }}
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px]">
-                            <span className="break-all text-amber-300">{s.slot_key}</span>
-                            <span className="break-all text-zinc-500">
-                              {s.record_id} → {s.new_record_id}
-                            </span>
-                          </div>
-                          {s.reason && (
-                            <div className="mt-1 break-words text-zinc-300">原因：{s.reason}</div>
+                          {renamingId === th.id ? (
+                            <input
+                              autoFocus
+                              value={renameDraft}
+                              onChange={(e) => setRenameDraft(e.target.value)}
+                              onBlur={() => void handleRenameSubmit(th.id)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') void handleRenameSubmit(th.id);
+                                if (e.key === 'Escape') setRenamingId(null);
+                              }}
+                              className="w-28 bg-transparent text-xs outline-none"
+                              style={{ color: 'var(--text-primary)' }}
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveThreadId(th.id);
+                                void loadMessages(th.id);
+                              }}
+                              className="inline-flex items-center gap-1.5"
+                            >
+                              <GitBranch className="h-3 w-3" />
+                              <span>{label}</span>
+                            </button>
+                          )}
+                          {isActive && !th.is_canonical && renamingId !== th.id && (
+                            <>
+                              <button
+                                type="button"
+                                aria-label={dict.renameThread}
+                                onClick={() => {
+                                  setRenamingId(th.id);
+                                  setRenameDraft(th.title);
+                                }}
+                                className="ml-0.5 rounded p-0.5 opacity-70 hover:opacity-100"
+                              >
+                                <Pencil className="h-2.5 w-2.5" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={dict.deleteThread}
+                                onClick={() => void handleDeleteThread(th.id)}
+                                className="rounded p-0.5 text-rose-400 opacity-70 hover:opacity-100"
+                              >
+                                <Trash2 className="h-2.5 w-2.5" />
+                              </button>
+                            </>
                           )}
                         </div>
-                      ))
-                    )}
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={handleNewThread}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-dashed hairline px-2.5 py-1 text-xs transition hover:border-teal-400"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      <Plus className="h-3 w-3" /> {dict.newBranch}
+                    </button>
                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
 
-        {tab === 'reader' && (
-          <div className="grid h-full w-full grid-cols-1 md:grid-cols-[300px_1fr]">
-            <aside className="scrollbar-thin border-b hairline bg-[#0d1017] p-3 md:overflow-y-auto md:border-r md:border-b-0">
-              <div className="mb-2 px-2 text-xs font-semibold text-zinc-300">
-                归档长文 · 寓言与周报 ({articles.length})
-              </div>
-              <div className="space-y-1.5">
-                {articles.map((art) => (
                   <button
-                    key={art.id}
                     type="button"
-                    onClick={() => setActiveArticle(art)}
-                    className={`w-full rounded-lg border p-3 text-left transition ${
-                      activeArticle?.id === art.id
-                        ? 'border-teal-400/40 bg-teal-400/10'
-                        : 'hairline bg-[#10131a] hover:bg-white/5'
-                    }`}
+                    aria-label={dict.openCanvas}
+                    onClick={() => setMobileCanvasOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border hairline px-2.5 py-1 text-xs lg:hidden"
+                    style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
                   >
-                    <div className="font-mono text-[10px] text-teal-300 uppercase">
-                      {art.category}
-                    </div>
-                    <div className="mt-0.5 text-xs font-medium text-zinc-100">{art.title}</div>
-                    <div className="mt-1 line-clamp-2 text-[11px] text-zinc-400">{art.summary}</div>
+                    <PanelRightOpen className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                    <span>{dict.openCanvas}</span>
+                    {pendingCount > 0 && (
+                      <span
+                        className="rounded-full px-1.5 font-mono text-[10px]"
+                        style={{ backgroundColor: 'var(--amber-soft)', color: 'var(--amber)' }}
+                      >
+                        {pendingCount}
+                      </span>
+                    )}
                   </button>
-                ))}
-              </div>
-            </aside>
+                </header>
 
-            <article className="scrollbar-thin overflow-y-auto p-6 md:p-10">
-              {activeArticle ? (
-                <div className="mx-auto max-w-2xl">
-                  <div className="font-mono text-xs text-teal-400 uppercase">
-                    {activeArticle.category} · {activeArticle.created_at.slice(0, 10)}
-                  </div>
-                  <h1 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-100">
-                    {activeArticle.title}
-                  </h1>
-                  <div className="mt-6">
-                    <MarkdownArticle markdown={activeArticle.markdown_body} />
-                  </div>
-                </div>
-              ) : (
-                <div className="text-sm text-zinc-500">暂无归档长文。</div>
-              )}
-            </article>
-          </div>
-        )}
+                {/* Messages Stream */}
+                <div className="scrollbar-thin flex-1 space-y-4 overflow-y-auto px-4 py-5 md:px-8">
+                  {messages.length === 0 && !sending && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="nova-surface mx-auto max-w-xl rounded-2xl p-6"
+                    >
+                      <div className="text-lg font-semibold tracking-tight">
+                        {dict.welcomeTitle}
+                      </div>
+                      <p
+                        className="mt-2 text-xs leading-relaxed"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {dict.welcomeBody}
+                      </p>
 
-        {tab === 'system' && (
-          <div className="scrollbar-thin h-full w-full overflow-y-auto p-4 md:p-6">
-            <div className="mx-auto max-w-6xl space-y-5">
-              {/* Sandbox & Delivery Overview */}
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-xl border hairline bg-[#10131a] p-4">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-zinc-100">
-                    <Shield className="h-4 w-4 text-teal-400" />
-                    OS 安全沙箱与懒加载 MCP 进程池
-                  </div>
-                  <div className="mt-3 space-y-1.5 text-xs text-zinc-300">
-                    <div>
-                      驱动：
-                      <span className="font-mono text-teal-300">
-                        {health?.sandbox.active_driver}
-                      </span>{' '}
-                      （内核强制：{health?.sandbox.kernel_enforced ? '已激活' : '跨平台策略模式'}）
-                    </div>
-                    <div className="text-zinc-400">{health?.sandbox.detail}</div>
-                    <div>
-                      MCP 进程：{health?.mcp.active_processes ?? 0} 活跃 /{' '}
-                      {health?.mcp.configured_servers ?? 0} 已配置（闲置常驻 0 MiB）
-                    </div>
-                  </div>
-                </div>
+                      {!anyReadyModel && (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setOnboardingOpen(true)}
+                            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition hover:opacity-90"
+                            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+                          >
+                            <Cpu className="h-3.5 w-3.5" /> {dict.setupModelCta}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTab('brain')}
+                            className="inline-flex items-center gap-1.5 rounded-xl border hairline px-4 py-2 text-xs font-medium hover:bg-white/10"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            <Brain className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />{' '}
+                            {dict.tryBrainCta}
+                          </button>
+                        </div>
+                      )}
 
-                <div className="rounded-xl border hairline bg-[#10131a] p-4">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-zinc-100">
-                    <Clock className="h-4 w-4 text-amber-400" />
-                    多端投递状态机（DeliveryRouter）
-                  </div>
-                  <div className="mt-3 space-y-1.5 text-xs text-zinc-300">
-                    <div>
-                      微信待补发摘要队列：
-                      <span className="font-mono text-amber-300">
-                        {delivery?.pending_weixin_digests.length ?? 0}
-                      </span>{' '}
-                      条
-                    </div>
-                    <div>
-                      PWA 归档长文总数：
-                      <span className="font-mono text-teal-300">
-                        {delivery?.articles_count ?? 0}
-                      </span>{' '}
-                      篇
-                    </div>
-                    <div>最近投递回执：{delivery?.recent_outbox.length ?? 0} 条</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Three-lane Scheduler Jobs */}
-              <div className="rounded-xl border hairline bg-[#10131a] p-4">
-                <div className="text-xs font-semibold text-zinc-100">
-                  三泳道持久化调度任务（interactive / cron / sleep · 默认关闭盲心跳）
-                </div>
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b hairline text-[11px] text-zinc-400">
-                      <tr>
-                        <th className="py-2 pr-4">任务</th>
-                        <th className="py-2 pr-4">Cron</th>
-                        <th className="py-2 pr-4">泳道 / 模式</th>
-                        <th className="py-2 pr-4">优先级</th>
-                        <th className="py-2">状态</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/5 text-zinc-300">
-                      {jobs.map((j) => (
-                        <tr key={j.id}>
-                          <td className="py-2.5 pr-4 font-medium text-zinc-100">{j.name}</td>
-                          <td className="py-2.5 pr-4 font-mono text-[11px] text-zinc-400">
-                            {j.cron_expr}
-                          </td>
-                          <td className="py-2.5 pr-4 font-mono text-[11px]">
-                            {j.lane} / {j.mode}
-                          </td>
-                          <td className="py-2.5 pr-4">{j.urgency}</td>
-                          <td className="py-2.5 font-mono text-[11px] text-teal-300">
-                            {j.last_status ?? 'scheduled'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Local OTel Token & Cache-Hit Audit Table */}
-              <div className="rounded-xl border hairline bg-[#10131a] p-4">
-                <div className="text-xs font-semibold text-zinc-100">
-                  本地 OTel GenAI 追踪与 Prompt Cache 命中审计
-                </div>
-                <div className="mt-3 overflow-x-auto">
-                  {traces.length === 0 ? (
-                    <div className="text-xs text-zinc-500">
-                      尚未产生对话追踪记录；在工作台发送消息后将在此记录耗时与缓存命中率。
-                    </div>
-                  ) : (
-                    <table className="w-full text-left text-xs">
-                      <thead className="border-b hairline text-[11px] text-zinc-400">
-                        <tr>
-                          <th className="py-2 pr-4">Trace ID</th>
-                          <th className="py-2 pr-4">模型</th>
-                          <th className="py-2 pr-4">状态</th>
-                          <th className="py-2 pr-4">Prompt / Cache</th>
-                          <th className="py-2">命中率</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/5 font-mono text-[11px]">
-                        {traces.map((t) => (
-                          <tr key={t.trace_id}>
-                            <td className="py-2 pr-4 text-zinc-300">{t.trace_id}</td>
-                            <td className="py-2 pr-4 text-zinc-400">{t.model_name}</td>
-                            <td className="py-2 pr-4 text-teal-300">{t.status}</td>
-                            <td className="py-2 pr-4 text-zinc-400">
-                              {t.prompt_tokens} / {t.cache_read_tokens}
-                            </td>
-                            <td className="py-2 text-emerald-300">{t.cache_hit_pct}%</td>
-                          </tr>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {DEMO_RECALL_PRESETS[locale].slice(0, 3).map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => setComposer(p)}
+                            className="rounded-xl border hairline px-3 py-1.5 text-left text-xs transition hover:border-teal-400"
+                            style={{
+                              backgroundColor: 'var(--bg-input)',
+                              color: 'var(--text-secondary)',
+                            }}
+                          >
+                            {p}
+                          </button>
                         ))}
-                      </tbody>
-                    </table>
+                      </div>
+                    </motion.div>
                   )}
+
+                  {messages.map((m, idx) => (
+                    <motion.div
+                      key={m.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                      className={`mx-auto max-w-3xl ${
+                        m.role === 'user' ? 'flex justify-end' : ''
+                      }`}
+                    >
+                      {m.role === 'user' ? (
+                        <div
+                          className="max-w-[85%] rounded-2xl border px-4 py-2.5 text-sm leading-relaxed"
+                          style={{
+                            borderColor: 'var(--accent)',
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          {m.attachments && m.attachments.length > 0 && (
+                            <div className="mb-2 flex flex-wrap gap-2">
+                              {m.attachments.map((att, ai) =>
+                                att.data_url ? (
+                                  <img
+                                    key={ai}
+                                    src={att.data_url}
+                                    alt={att.name}
+                                    className="h-24 w-24 rounded-lg border hairline object-cover"
+                                  />
+                                ) : (
+                                  <span
+                                    key={ai}
+                                    className="inline-flex items-center gap-1 rounded-lg border hairline px-2 py-1 font-mono text-[11px]"
+                                  >
+                                    <Paperclip className="h-3 w-3" /> {att.name}
+                                  </span>
+                                )
+                              )}
+                            </div>
+                          )}
+                          <div className="whitespace-pre-wrap">{m.content}</div>
+                        </div>
+                      ) : (
+                        <div className="nova-surface w-full rounded-2xl px-4 py-3.5 text-sm">
+                          {idx === messages.length - 1 &&
+                            (lastTurnHits.length > 0 || lastTurnElapsed > 0) && (
+                              <TurnXRayPanel
+                                elapsedMs={lastTurnElapsed}
+                                hits={lastTurnHits}
+                                cacheHitPct={lastCachePct}
+                                reasoning={m.reasoning_content}
+                                showXRay={showXRay}
+                                dict={dict}
+                              />
+                            )}
+                          <MarkdownArticle
+                            markdown={m.content}
+                            theme={theme}
+                            onOpenMermaid={handleOpenMermaidInCanvas}
+                          />
+                          <div
+                            className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t hairline pt-2 text-[11px]"
+                            style={{ color: 'var(--text-muted)' }}
+                          >
+                            <span className="font-mono">{m.model || activeModel?.model || 'Nova'}</span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyMessage(m.id, m.content)}
+                                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-white/10"
+                              >
+                                {copiedMsgId === m.id ? (
+                                  <Check className="h-3 w-3" style={{ color: 'var(--accent)' }} />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                                {copiedMsgId === m.id ? dict.copied : dict.copy}
+                              </button>
+                              {idx === messages.length - 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRegenerate()}
+                                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-white/10"
+                                >
+                                  <RotateCw className="h-3 w-3" /> {dict.regenerate}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </motion.div>
+                  ))}
+
+                  {/* Live Streaming Card with Calm Thinking Shimmer & Breathing Caret */}
+                  {sending && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="nova-surface mx-auto max-w-3xl rounded-2xl px-4 py-3.5 text-sm"
+                      style={{ borderColor: 'var(--accent)' }}
+                    >
+                      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+                        <span className="thinking-shimmer font-medium">
+                          {streamText ? dict.streamingReply : dict.thinkingProgress}
+                        </span>
+                        <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                          {activeModel?.model}
+                        </span>
+                      </div>
+                      {streamReasoning && showXRay && (
+                        <div
+                          className="mb-2.5 max-h-28 overflow-y-auto rounded-xl p-2.5 text-xs"
+                          style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-muted)' }}
+                        >
+                          {streamReasoning}
+                        </div>
+                      )}
+                      {streamText && (
+                        <div>
+                          <MarkdownArticle markdown={streamText} theme={theme} />
+                          <span className="streaming-caret" />
+                        </div>
+                      )}
+                    </motion.div>
+                  )}
+
+                  {streamError && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="mx-auto max-w-3xl rounded-2xl border px-4 py-3 text-xs"
+                      style={{
+                        borderColor: 'var(--amber)',
+                        backgroundColor: 'var(--amber-soft)',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>{streamError}</span>
+                        <button
+                          type="button"
+                          onClick={() => setOnboardingOpen(true)}
+                          className="rounded-lg px-3 py-1 font-semibold"
+                          style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+                        >
+                          {dict.setupModelCta}
+                        </button>
+                      </div>
+                      {lastTurnHits.length > 0 && (
+                        <div className="mt-2.5">
+                          <TurnXRayPanel
+                            elapsedMs={0}
+                            hits={lastTurnHits}
+                            cacheHitPct={0}
+                            showXRay={showXRay}
+                            dict={dict}
+                          />
+                        </div>
+                      )}
+                    </motion.div>
+                  )}
+                  <div ref={messagesEndRef} />
                 </div>
+
+                {/* Multimodal Composer with Live Model & Reasoning Switcher */}
+                <form onSubmit={handleSendChat} className="nova-rail border-t p-3 md:px-8 md:py-4">
+                  <div className="nova-surface mx-auto max-w-3xl rounded-2xl p-2.5">
+                    {/* Attachment Preview Chips */}
+                    {attachments.length > 0 && (
+                      <div className="mb-2 flex flex-wrap gap-2 px-1">
+                        {attachments.map((att, idx) => (
+                          <div
+                            key={idx}
+                            className="nova-elevated inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs"
+                          >
+                            {att.data_url ? (
+                              <ImageIcon className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                            ) : (
+                              <Paperclip className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                            )}
+                            <span className="max-w-36 truncate">{att.name}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAttachments((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="opacity-70 hover:opacity-100"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <textarea
+                      rows={2}
+                      value={composer}
+                      onChange={(e) => setComposer(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          void handleSendChat(e);
+                        }
+                      }}
+                      placeholder={dict.composerPlaceholder}
+                      className="min-h-[44px] max-h-40 w-full resize-none bg-transparent px-2 py-1 text-sm leading-snug outline-none"
+                      style={{ color: 'var(--text-primary)' }}
+                    />
+
+                    {/* Composer Control Strip: Model Switcher + Reasoning Depth + Attach + Send/Stop */}
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t hairline pt-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          multiple
+                          accept="image/*,.txt,.md,.json,.toml,.yaml,.yml,.rs,.ts,.tsx,.py,.sql,.csv"
+                          onChange={handleFileChange}
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          aria-label={dict.attachFile}
+                          title={dict.attachFile}
+                          onClick={() => fileInputRef.current?.click()}
+                          className="rounded-lg border hairline p-1.5 transition hover:bg-white/10"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          <Paperclip className="h-3.5 w-3.5" />
+                        </button>
+
+                        <select
+                          aria-label="Model Selector"
+                          value={activeModelId}
+                          onChange={(e) => setActiveModelId(e.target.value)}
+                          className="max-w-[180px] truncate rounded-lg border hairline px-2 py-1 font-mono text-[11px] outline-none"
+                          style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                        >
+                          {models.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.label}
+                            </option>
+                          ))}
+                        </select>
+
+                        <select
+                          aria-label={dict.thinkingLabel}
+                          title={
+                            activeModel && !activeModel.allow_disable_thinking
+                              ? dict.thinkingLockedHint
+                              : dict.thinkingLabel
+                          }
+                          value={reasoningEffort}
+                          onChange={(e) => setReasoningEffort(e.target.value)}
+                          className="rounded-lg border hairline px-2 py-1 text-[11px] outline-none"
+                          style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-secondary)' }}
+                        >
+                          <option value="default">{dict.thinkingLabel}: {dict.thinkingAuto}</option>
+                          <option value="low">{dict.thinkingLow}</option>
+                          <option value="medium">{dict.thinkingMedium}</option>
+                          <option value="high">{dict.thinkingHigh}</option>
+                          {activeModel?.allow_disable_thinking && (
+                            <option value="off">{dict.thinkingOff}</option>
+                          )}
+                        </select>
+                      </div>
+
+                      {sending ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleStopChat()}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-rose-500 px-3.5 text-xs font-semibold text-white transition hover:bg-rose-400"
+                        >
+                          <Square className="h-3 w-3 fill-current" /> {dict.stop}
+                        </button>
+                      ) : (
+                        <button
+                          type="submit"
+                          disabled={!composer.trim() && attachments.length === 0}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition hover:opacity-90 disabled:opacity-40"
+                          style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+                        >
+                          <Send className="h-3.5 w-3.5" /> {dict.send}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </form>
+              </section>
+
+              {/* Desktop Side-by-Side Artifact & Approvals Canvas */}
+              <div className="hidden min-h-0 lg:block">
+                <ArtifactCanvas
+                  artifact={activeArtifact}
+                  approvals={approvals}
+                  proposals={proposals}
+                  theme={theme}
+                  dict={dict}
+                  onDecideApproval={async (id, ok) => {
+                    await api.decideApproval(id, ok);
+                    setApprovals((prev) => prev.filter((a) => a.approval_id !== id));
+                  }}
+                  onResolveProposal={async (id, ok) => {
+                    await api.resolveProposal(id, ok);
+                    await loadAll();
+                  }}
+                />
               </div>
-            </div>
-          </div>
-        )}
+
+              {/* Mobile Canvas Drawer */}
+              <AnimatePresence>
+                {mobileCanvasOpen && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-xs lg:hidden"
+                    onClick={() => setMobileCanvasOpen(false)}
+                  >
+                    <motion.div
+                      initial={{ x: '100%' }}
+                      animate={{ x: 0 }}
+                      exit={{ x: '100%' }}
+                      transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="nova-rail flex h-full w-full max-w-sm flex-col shadow-2xl"
+                    >
+                      <div className="flex items-center justify-between border-b hairline px-4 py-2.5">
+                        <span className="text-xs font-semibold">{dict.canvasTitle}</span>
+                        <button
+                          type="button"
+                          aria-label={dict.close}
+                          onClick={() => setMobileCanvasOpen(false)}
+                          className="rounded-lg p-1 hover:bg-white/10"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <div className="min-h-0 flex-1 overflow-y-auto">
+                        <ArtifactCanvas
+                          artifact={activeArtifact}
+                          approvals={approvals}
+                          proposals={proposals}
+                          theme={theme}
+                          dict={dict}
+                          onDecideApproval={async (id, ok) => {
+                            await api.decideApproval(id, ok);
+                            setApprovals((prev) => prev.filter((a) => a.approval_id !== id));
+                          }}
+                          onResolveProposal={async (id, ok) => {
+                            await api.resolveProposal(id, ok);
+                            await loadAll();
+                          }}
+                        />
+                      </div>
+                    </motion.div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          )}
+
+          {tab === 'brain' && (
+            <motion.div
+              key="brain"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+              className="scrollbar-thin h-full w-full min-w-0 overflow-x-hidden overflow-y-auto p-3.5 md:p-6"
+            >
+              <BrainWorkspace
+                graph={graph}
+                atoms={atoms}
+                memStats={memStats}
+                supersessions={supersessions}
+                hotFiles={hotFiles}
+                lastTurnHits={lastTurnHits}
+                theme={theme}
+                locale={locale}
+                showXRay={showXRay}
+                dict={dict}
+                onPulse={() => setPulseCount((c) => c + 1)}
+                onRefreshAll={loadAll}
+              />
+            </motion.div>
+          )}
+
+          {tab === 'reader' && (
+            <motion.div
+              key="reader"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+              className="grid h-full w-full grid-cols-1 md:grid-cols-[300px_1fr]"
+            >
+              <aside className="nova-rail scrollbar-thin border-b p-3 md:overflow-y-auto md:border-r md:border-b-0">
+                <div className="mb-2 px-2 text-xs font-semibold">
+                  {dict.readerTitle} ({articles.length})
+                </div>
+                <div className="space-y-1.5">
+                  {articles.map((art) => (
+                    <button
+                      key={art.id}
+                      type="button"
+                      onClick={() => setActiveArticle(art)}
+                      className="w-full rounded-xl border p-3 text-left transition"
+                      style={{
+                        borderColor:
+                          activeArticle?.id === art.id ? 'var(--accent)' : 'var(--border-hairline)',
+                        backgroundColor:
+                          activeArticle?.id === art.id ? 'var(--accent-soft)' : 'var(--bg-elevated)',
+                      }}
+                    >
+                      <div
+                        className="font-mono text-[10px] uppercase"
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        {art.category}
+                      </div>
+                      <div className="mt-0.5 text-xs font-semibold">{art.title}</div>
+                      <div
+                        className="mt-1 line-clamp-2 text-[11px]"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {art.summary}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </aside>
+
+              <article className="scrollbar-thin overflow-y-auto p-6 md:p-10">
+                {activeArticle ? (
+                  <div className="mx-auto max-w-2xl">
+                    <div
+                      className="font-mono text-xs uppercase"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      {activeArticle.category} · {activeArticle.created_at.slice(0, 10)}
+                    </div>
+                    <h1 className="mt-2 text-2xl font-semibold tracking-tight">
+                      {activeArticle.title}
+                    </h1>
+                    <div className="mt-6">
+                      <MarkdownArticle
+                        markdown={activeArticle.markdown_body}
+                        theme={theme}
+                        onOpenMermaid={handleOpenMermaidInCanvas}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                    {dict.readerEmpty}
+                  </div>
+                )}
+              </article>
+            </motion.div>
+          )}
+
+          {tab === 'system' && (
+            <motion.div
+              key="system"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+              className="scrollbar-thin h-full w-full min-w-0 overflow-x-hidden overflow-y-auto p-3.5 md:p-6"
+            >
+              <SettingsPanel
+                health={health}
+                models={models}
+                templates={templates}
+                activeModelId={activeModelId}
+                onSelectModel={(id) => {
+                  setActiveModelId(id);
+                  setTab('workspace');
+                }}
+                jobs={jobs}
+                skills={skills}
+                mcpConfigs={mcpConfigs}
+                delivery={delivery}
+                traces={traces}
+                onRefreshAll={loadAll}
+                dict={dict}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
+
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        models={models}
+        theme={theme}
+        locale={locale}
+        showXRay={showXRay}
+        dict={dict}
+        onJumpTab={setTab}
+        onSelectModel={(id) => {
+          setActiveModelId(id);
+          setTab('workspace');
+        }}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onToggleLocale={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
+        onToggleXRay={() => setShowXRay((v) => !v)}
+        onNewThread={() => void handleNewThread()}
+      />
+
+      <OnboardingModal
+        open={onboardingOpen}
+        templates={templates}
+        dict={dict}
+        onClose={() => setOnboardingOpen(false)}
+        onComplete={async (pid) => {
+          setActiveModelId(pid);
+          setOnboardingOpen(false);
+          setStreamError('');
+          await loadAll();
+        }}
+      />
     </div>
   );
 };

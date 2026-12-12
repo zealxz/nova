@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS messages (
     tool_calls_json TEXT NOT NULL DEFAULT '[]',
     tool_call_id TEXT,
     channel TEXT,
+    attachments_json TEXT NOT NULL DEFAULT '[]',
+    model_name TEXT,
     created_at TEXT NOT NULL,
     FOREIGN KEY(thread_id) REFERENCES threads(id) ON DELETE CASCADE
 );
@@ -348,8 +350,14 @@ fn configure_connection(conn: &Connection) -> Result<()> {
 pub fn init_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(MEMORY_SCHEMA_SQL)?;
     TraceRecorder::init_schema(conn)?;
+    // Additive migrations for existing SQLite databases created before v0.2.0
+    let _ = conn.execute(
+        "ALTER TABLE messages ADD COLUMN attachments_json TEXT NOT NULL DEFAULT '[]'",
+        [],
+    );
+    let _ = conn.execute("ALTER TABLE messages ADD COLUMN model_name TEXT", []);
     conn.execute(
-        "INSERT INTO schema_meta(key, value) VALUES ('nova_memory_version', '1')
+        "INSERT INTO schema_meta(key, value) VALUES ('nova_memory_version', '2')
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         [],
     )?;
