@@ -21,10 +21,10 @@ jobs:
             asset: nova-macos-arm64.tar.gz
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
       - name: Build embedded Nova Studio PWA
         working-directory: web
         run: |
@@ -41,7 +41,7 @@ jobs:
           cp target/${{ matrix.target }}/release/nova dist/nova
           tar -czf ${{ matrix.asset }} -C dist nova
           sha256sum ${{ matrix.asset }} > ${{ matrix.asset }}.sha256
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: |
             ${{ matrix.asset }}

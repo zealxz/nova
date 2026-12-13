@@ -1,5 +1,5 @@
 # Stage 1: Build embedded Nova Studio PWA
-FROM node:22-slim AS web-builder
+FROM node:24-slim AS web-builder
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -7,7 +7,7 @@ COPY web ./
 RUN npm run build
 
 # Stage 2: Compile single Rust binary with embedded PWA + SQLite + sqlite-vec
-FROM rust:1.88-bookworm AS rust-builder
+FROM rust:1-bookworm AS rust-builder
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates

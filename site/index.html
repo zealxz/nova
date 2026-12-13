@@ -640,7 +640,7 @@
       <section class="hero">
         <span class="eyebrow">
           <span class="eyebrow-dot"></span>
-          <span id="heroBadge">v0.3.0 · Rust 2024 Single Binary · Editorial Craft × Neural Glass</span>
+          <span id="heroBadge">v0.3.1 · Rust 2024 Single Binary · Editorial Craft × Neural Glass</span>
         </span>
         <h1 id="heroTitle" class="editorial">A Personal AI Companion That Remembers in Under 1 ms</h1>
         <p id="heroLead" class="lead">
@@ -668,11 +668,11 @@
           <div class="chrome-controls">
             <select id="modelSelect" class="model-select" aria-label="Switch model">
               <option value="glm-5.4 · Z.AI">glm-5.4 · Z.AI</option>
-              <option value="claude-sonnet-4 · Anthropic">claude-sonnet-4 · Anthropic</option>
-              <option value="gpt-4.1 · OpenAI">gpt-4.1 · OpenAI</option>
-              <option value="gemini-2.5-pro · Gemini">gemini-2.5-pro · Gemini</option>
-              <option value="deepseek-reasoner · DeepSeek">deepseek-reasoner · DeepSeek</option>
-              <option value="qwen3:14b · Ollama Local">qwen3:14b · Ollama Local</option>
+              <option value="claude-sonnet-5-5 · Anthropic">claude-sonnet-5-5 · Anthropic</option>
+              <option value="gpt-6.3-astra · OpenAI">gpt-6.3-astra · OpenAI</option>
+              <option value="gemini-4-hydrogen · Gemini">gemini-4-hydrogen · Gemini</option>
+              <option value="deepseek-flash · DeepSeek">deepseek-flash · DeepSeek</option>
+              <option value="qwen3.8:27b · Ollama Local">qwen3.8:27b · Ollama Local</option>
             </select>
             <button id="xrayToggle" class="chip-btn" type="button">Developer X-Ray: OFF</button>
           </div>
@@ -733,7 +733,7 @@
           <p id="benchDesc" style="margin-bottom:16px;">Measured live via ps on a 2 vCPU / 3.6 GiB host after TLS streaming with embedded Web Studio.</p>
           <div class="bar-row">
             <div class="bar-label">
-              <span><strong>Nova v0.3.0 (Rust + SQLite + Web Studio)</strong></span>
+              <span><strong>Nova v0.3.1 (Rust + SQLite + Web Studio)</strong></span>
               <span style="font-family:monospace;color:var(--accent);font-weight:700;">11.2 MiB RSS</span>
             </div>
             <div class="bar-track"><div class="bar-fill" style="width:2.5%;min-width:16px;background:var(--accent);"></div></div>
@@ -774,7 +774,7 @@
           themeDark: 'Dark',
           copy: 'Copy',
           copied: 'Copied!',
-          heroBadge: 'v0.3.0 · Rust 2024 Single Binary · Editorial Craft × Neural Glass',
+          heroBadge: 'v0.3.1 · Rust 2024 Single Binary · Editorial Craft × Neural Glass',
           heroTitle: 'A Personal AI Companion That Remembers in Under 1 ms',
           heroLead: 'One ~11.8 MiB standalone executable packing a four-tier bi-temporal memory engine (SQLite FTS5 + sqlite-vec), Linux Landlock kernel isolation, 7-provider hot-switching, and embedded Web Studio — live at 11.2 MiB Linux RSS.',
           ctaDemo: 'Try Split-Pane Studio Sandbox ↓',
@@ -850,7 +850,7 @@
           themeDark: '暗夜',
           copy: '复制',
           copied: '已复制',
-          heroBadge: 'v0.3.0 · Rust 2024 单二进制 · Editorial Craft × Neural Glass',
+          heroBadge: 'v0.3.1 · Rust 2024 单二进制 · Editorial Craft × Neural Glass',
           heroTitle: '亚毫秒级活体记忆的个人 AI 伙伴',
           heroLead: '单个约 11.8 MiB 可执行体完整集成四层双时态记忆（SQLite FTS5 + sqlite-vec）、Linux Landlock 内核沙箱、7 大模型供应商热切换与内嵌 Web Studio，Ubuntu 实测常驻仅 11.2 MiB RSS。',
           ctaDemo: '体验双栏交互 Studio 沙盒 ↓',
@@ -923,13 +923,69 @@
       };
 
       const PROVIDERS = [
-        { name: 'Z.AI GLM', model: 'glm-5.4 / glm-5-turbo', protocol: { en: 'OpenAI Chat + Preserved Reasoning', zh: 'OpenAI Chat · 完整保留思考链' }, note: { en: 'Keeps reasoning_content across turns and controls depth via reasoning_effort.', zh: '跨轮保留 reasoning_content 推理链，支持按轮调节思考强度。' } },
-        { name: 'OpenAI', model: 'gpt-5 / gpt-4.1 / o4-mini', protocol: { en: 'OpenAI Chat & Responses + Vision', zh: 'OpenAI Chat / Responses · 支持多模态图像' }, note: { en: 'Full streaming SSE, tool calling, multimodal image_url, and Prompt Cache telemetry.', zh: '完整支持 SSE 流式、工具调用、多模态图片与 Prompt Cache 统计。' } },
-        { name: 'Anthropic', model: 'claude-sonnet-4 / haiku', protocol: { en: 'Native Anthropic Messages + Ephemeral Cache', zh: '原生 Anthropic Messages · 静态前缀缓存' }, note: { en: 'Automatic ephemeral cache_control on static Hot prefix + base64 image blocks.', zh: '静态核心前缀自动挂载 ephemeral cache_control，支持 base64 图像块。' } },
-        { name: 'Gemini', model: 'gemini-2.5-pro / flash', protocol: { en: 'OpenAI-Compatible Endpoint + Vision', zh: 'OpenAI 兼容网关 · 支持视觉输入' }, note: { en: 'Connect directly to Google AI Studio OpenAI compatibility endpoint.', zh: '直连 Google AI Studio OpenAI 兼容网关，零代码适配。' } },
-        { name: 'DeepSeek', model: 'deepseek-reasoner / chat', protocol: { en: 'OpenAI Chat + Reasoning', zh: 'OpenAI Chat · 深度思考流式输出' }, note: { en: 'Streams reasoning deltas cleanly with collapsible calm thinking shimmer.', zh: '流式输出推理过程，默认以柔和折叠态展示，支持透视展开。' } },
-        { name: 'OpenRouter', model: '200+ Cloud Models', protocol: { en: 'Unified OpenRouter API', zh: '统一 OpenRouter 聚合网关' }, note: { en: 'Route across top frontier models with a single API key.', zh: '一把 API Key 按轮路由 200+ 款主流云端模型。' } },
-        { name: 'Ollama Local', model: 'qwen3:14b / llama3.3', protocol: { en: 'Localhost · Zero API Key', zh: '本机直连 · 无需 API Key' }, note: { en: '100% private offline companion running against http://127.0.0.1:11434/v1.', zh: '直连本机 http://127.0.0.1:11434/v1，实现 100% 离线私有运行。' } }
+        {
+          name: 'Z.AI GLM',
+          model: 'glm-5.4 / glm-5.3-flash / glm-5v-turbo',
+          protocol: { en: 'OpenAI Chat + Preserved Reasoning (1M Context)', zh: 'OpenAI Chat · 保留完整思考链（1M 上下文）' },
+          note: {
+            en: 'Supports both China-Mainland (open.bigmodel.cn) and International (api.z.ai) portals with reasoning_content preserved across turns.',
+            zh: '同时兼容国内（open.bigmodel.cn）与国际（api.z.ai）端点，跨轮保留 reasoning_content 与按轮思考深度控制。'
+          }
+        },
+        {
+          name: 'OpenAI',
+          model: 'gpt-6.3-astra / gpt-6.2-sol / gpt-6.1-terra',
+          protocol: { en: 'Native Responses API (/v1/responses) & Chat Completions', zh: '原生 Responses API（/v1/responses）与 Chat Completions' },
+          note: {
+            en: 'Streams response.output_text.delta natively with reasoning.effort, max_completion_tokens, vision inputs, and cached_tokens telemetry.',
+            zh: '原生流式解析 response.output_text.delta，支持 reasoning.effort、max_completion_tokens、多模态图像与缓存命中统计。'
+          }
+        },
+        {
+          name: 'Anthropic',
+          model: 'claude-opus-5-5 / claude-sonnet-5-5 / claude-haiku-5-5',
+          protocol: { en: 'Messages API (2026-10-21) + Adaptive Thinking', zh: 'Messages API（2026-10-21）· 自适应思考与原生流式' },
+          note: {
+            en: 'Uses thinking.type="adaptive" + output_config.effort, ephemeral Hot prefix caching, and native SSE thinking_delta + text_delta streaming.',
+            zh: '适配 thinking.type="adaptive" 与顶层 output_config.effort、静态核心前缀缓存以及原生 SSE 思考/正文双通道流式输出。'
+          }
+        },
+        {
+          name: 'Gemini',
+          model: 'gemini-4-hydrogen / gemini-4-neon / gemini-3.8-flash',
+          protocol: { en: 'OpenAI-Compatible Endpoint + reasoning_effort', zh: 'OpenAI 兼容接口 · 支持 reasoning_effort 与视觉输入' },
+          note: {
+            en: 'Connect directly to generativelanguage.googleapis.com/v1beta/openai with multimodal image_url and reasoning depth mapping.',
+            zh: '直连 generativelanguage.googleapis.com/v1beta/openai，开箱支持多模态图像与思考强度映射。'
+          }
+        },
+        {
+          name: 'DeepSeek',
+          model: 'deepseek-flash (V4.1) / deepseek-v4-pro',
+          protocol: { en: 'Unified V4.1 Route (1M Context · Vision · Thinking Toggle)', zh: 'V4.1 统一路由（1M 上下文 · 原生视觉 · 可开关思考）' },
+          note: {
+            en: 'Replaces sunsetted legacy IDs with deepseek-flash and deepseek-v4-pro, toggling reasoning via thinking.type and reasoning_effort.',
+            zh: '全面升级至 deepseek-flash 与 deepseek-v4-pro，通过 thinking.type 与 reasoning_effort 在同一路由内切换思考模式。'
+          }
+        },
+        {
+          name: 'OpenRouter',
+          model: 'claude-sonnet-5.5 / gpt-6-astra / gemini-4-argon',
+          protocol: { en: 'Unified OpenRouter Gateway (200+ Frontier Models)', zh: '统一 OpenRouter 聚合网关（200+ 前沿模型）' },
+          note: {
+            en: 'Route across top frontier models from OpenAI, Anthropic, Google, and DeepSeek with a single API key.',
+            zh: '一把 API Key 按轮自由路由 OpenAI、Anthropic、Google 与 DeepSeek 前沿旗舰模型。'
+          }
+        },
+        {
+          name: 'Ollama Local',
+          model: 'qwen3.8:27b / qwen3.5:9b / gemma4:12b / deepseek-r1:14b',
+          protocol: { en: 'Localhost (127.0.0.1:11434) · Zero API Key', zh: '本机直连（127.0.0.1:11434）· 无需 API Key' },
+          note: {
+            en: '100% private offline companion supporting local Qwen3.8, Gemma 4 multimodal, and DeepSeek-R1 reasoning models.',
+            zh: '100% 离线私有运行，开箱支持本地 Qwen3.8、Gemma 4 多模态与 DeepSeek-R1 推理模型。'
+          }
+        }
       ];
 
       const EDGES = [['scene_dining', 'atom_peanut'], ['scene_backend', 'atom_rust']];

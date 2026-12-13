@@ -38,18 +38,18 @@
 
 ---
 
-## 实测工程指标（v0.3.0）
+## 实测工程指标（v0.3.1）
 
 以下数据均采集自 `release` 编译产物（`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`）与单机 VPS 真实运行环境（`Ubuntu 24.04`，`2 vCPU / 3.6 GiB RAM`，`Linux 6.8`）：
 
 | 指标 | 实测结果 | 验证方法 |
 | :--- | :--- | :--- |
 | **Linux 运行态常驻内存（RSS）** | **10.3 MiB 空闲 / 11.2–11.8 MiB 活跃** | `systemd --user` 实跑 `nova.service` 后通过 `ps -o rss` 采集 |
-| **单文件可执行体大小**（含内置 Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`） | **10.03 MiB**（Windows x86_64）/ **11.76 MiB**（Linux x86_64） | `cargo build --release -p nova-cli` |
+| **单文件可执行体大小**（含内置 Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`） | **10.03 MiB**（Windows x86_64）/ **11.77 MiB**（Linux x86_64） | `cargo build --release -p nova-cli` |
 | **四路并行记忆召回精度与延迟** | **6 / 6（100.0%）**，**p50 < 1 ms**，**p95 < 1 ms** | `nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict` |
 | **闲置 MCP 常驻开销** | **0 进程 / 0 MiB** | 两阶段懒加载 MCP 进程池（`LazyMcpPool`）+ 空闲自动回收 |
 | **内核文件系统沙箱** | **`kernel_enforced: true`**（`linux_landlock`） | Linux 6.8 下通过 `nova doctor` 验证，启用 `PR_SET_NO_NEW_PRIVS` |
-| **工作区自动化测试与静态检查** | **35 / 35 通过**，Clippy 与 `cargo fmt` 零告警 | `cargo test --workspace`（全真实 SQLite 与回环 HTTP，零 Mock） |
+| **工作区自动化测试与静态检查** | **38 / 38 通过**，Clippy 与 `cargo fmt` 零告警 | `cargo test --workspace`（全真实 SQLite 与回环 HTTP/SSE，零 Mock） |
 
 ---
 
@@ -62,9 +62,9 @@
 - **人类主权 L3 热记忆**：`SOUL.md`、`USER.md`、`MEMORY.md` 构成字节稳定的静态系统前缀，维持上游推理模型的高 Prompt Cache 命中率；睡眠期 `Reflect` 仅生成变更提案，经人工点击批准后写入。
 - **按可见性隔离的只读记忆 MCP**：`nova mcp-memory` 仅向外部 MCP 客户端暴露 `visibility = "shared"` 记录，个人隐私约束在 SQL 查询层直接拦截。
 
-### 2. 多供应商模型热切换与零重启重载（`nova-core`）
-- **内置 7 大供应商模板 + 自定义 OpenAI 兼容端点**：原生预置 **Z.AI / GLM**、**OpenAI**、**Anthropic Claude**、**Google Gemini**、**DeepSeek**、**OpenRouter**、**Ollama 本地模型** 与自定义 OpenAI 兼容网关，统一适配 OpenAI Chat Completions、OpenAI Responses 与 Anthropic Messages 三类协议。
-- **输入框级单轮模型与思考深度切换**：在对话输入框底部随时切换本轮所用模型与推理深度（`auto` / `low` / `medium` / `high` / `off`）；深度思考模型（如 `glm-5.4`）完整保留 `reasoning_content` 思考链。
+### 2. 多供应商前沿模型热切换与三大原生流式协议（`nova-core`）
+- **内置 7 大主流供应商最新预设 + 自定义 OpenAI 兼容端点**：全面同步当前主流旗舰模型——**OpenAI**（`gpt-6.3-astra`、`gpt-6.2-sol`、`gpt-6.1-terra`、`gpt-6-luna`，原生支持 **Responses API `/v1/responses`** 与带 `max_completion_tokens` 的 Chat Completions）、**Anthropic Claude**（`claude-opus-5-5`、`claude-sonnet-5-5`、`claude-haiku-5-5`、`claude-fable-5-2`，适配 **Messages API `2026-10-21`** 自适应思考与 `output_config.effort`）、**Google Gemini**（`gemini-4-hydrogen`、`gemini-4-neon`、`gemini-4-argon`、`gemini-3.8-flash`）、**Z.AI / 智谱 GLM**（`glm-5.4`、`glm-5.3`、`glm-5.3-flash`、`glm-5v-turbo`）、**DeepSeek**（`deepseek-flash`、`deepseek-v4-pro`，1M 上下文与原生视觉）、**OpenRouter** 与 **Ollama 本地模型**（`qwen3.8:27b`、`qwen3.5:9b`、`gemma4:12b`、`deepseek-r1:14b`）。
+- **三协议全原生 SSE 流式输出**：完整支持 OpenAI Chat Completions、OpenAI Responses（`response.output_text.delta`）与 Anthropic Messages（`thinking_delta` + `text_delta`）双通道思考与正文流式解析。
 - **可视化模型管理与连通性实测**：在设置页直接新增、编辑、设为主模型、删除配置或点击 **测试连通性** 获取真实延迟，保存时即时在内存中热重载 `TieredModelRouter` 无需重启服务，所有 API Key 严格持久化于 `~/.nova/.env`（`chmod 600`）。
 
 ### 3. 旗舰级 Nova Studio 交互工作台（`web/` 通过 `rust-embed` 内嵌）

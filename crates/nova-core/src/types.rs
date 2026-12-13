@@ -61,6 +61,22 @@ pub struct ChatMessage {
 }
 
 impl ChatMessage {
+    pub fn system(thread_id: impl Into<String>, content: impl Into<String>) -> Self {
+        Self {
+            id: uuid::Uuid::new_v4().to_string(),
+            thread_id: thread_id.into(),
+            role: Role::System,
+            content: content.into(),
+            reasoning_content: None,
+            tool_calls: Vec::new(),
+            tool_call_id: None,
+            channel: None,
+            attachments: Vec::new(),
+            model: None,
+            created_at: Utc::now(),
+        }
+    }
+
     pub fn user(
         thread_id: impl Into<String>,
         content: impl Into<String>,

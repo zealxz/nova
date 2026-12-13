@@ -38,18 +38,18 @@ Designed to live comfortably alongside your existing services on a modest **2 vC
 
 ---
 
-## Measured Benchmarks (v0.3.0)
+## Measured Benchmarks (v0.3.1)
 
 Every figure below is measured directly on release builds (`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`) and live single-VPS deployment (`Ubuntu 24.04`, `2 vCPU / 3.6 GiB RAM`, `Linux 6.8`):
 
 | Metric | Measured Result | Verification Method |
 | :--- | :--- | :--- |
 | **Linux Runtime Memory (RSS)** | **10.3 MiB idle / 11.2–11.8 MiB active** | `ps -o rss` on live `systemd --user` deployment (`nova.service`) |
-| **Single Executable Size** (incl. embedded Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`) | **10.03 MiB** (Windows x86_64) / **11.76 MiB** (Linux x86_64) | `cargo build --release -p nova-cli` |
+| **Single Executable Size** (incl. embedded Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`) | **10.03 MiB** (Windows x86_64) / **11.77 MiB** (Linux x86_64) | `cargo build --release -p nova-cli` |
 | **Four-Way Memory Recall Accuracy & Latency** | **6 / 6 (100.0%)**, **p50 < 1 ms**, **p95 < 1 ms** | `nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict` |
 | **Idle MCP Daemon Overhead** | **0 processes / 0 MiB** | Two-phase lazy MCP pool (`LazyMcpPool`) with automatic idle reaping |
 | **Kernel Filesystem Sandbox** | **`kernel_enforced: true`** (`linux_landlock`) | Verified via `nova doctor` on Linux 6.8 with `PR_SET_NO_NEW_PRIVS` |
-| **Automated Test Suite** | **35 / 35 passing**, zero Clippy / fmt warnings | `cargo test --workspace` (real SQLite + loopback HTTP, zero mocks) |
+| **Automated Test Suite** | **38 / 38 passing**, zero Clippy / fmt warnings | `cargo test --workspace` (real SQLite + loopback HTTP/SSE, zero mocks) |
 
 ---
 
@@ -63,8 +63,8 @@ Every figure below is measured directly on release builds (`opt-level = "z"`, `l
 - **Visibility-Scoped Read-Only Memory MCP**: `nova mcp-memory` exposes only `visibility = "shared"` records to external MCP clients while blocking private personal constraints at the SQL query boundary.
 
 ### 2. Multi-Provider Model Switching & Zero-Restart Hot Reload (`nova-core`)
-- **7 Built-In Provider Templates + Custom OpenAI-Compatible**: Pre-configured presets for **Z.AI / GLM**, **OpenAI**, **Anthropic Claude**, **Google Gemini**, **DeepSeek**, **OpenRouter**, **Ollama (Local)**, and any custom OpenAI-compatible gateway across OpenAI Chat Completions, OpenAI Responses, and Anthropic Messages protocols.
-- **Per-Turn Model & Reasoning Control**: Switch active models or reasoning depth (`auto` / `low` / `medium` / `high` / `off`) right inside the chat composer. Deep-thinking models (such as Z.AI `glm-5.4`) preserve full `reasoning_content` chains automatically.
+- **7 Built-In Provider Templates + Custom OpenAI-Compatible**: Pre-configured presets aligned with current frontier lineups — **OpenAI** (`gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` via native **Responses API** `/v1/responses` or Chat Completions with `max_completion_tokens`), **Anthropic Claude** (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2` via **Messages API `2026-10-21`** with adaptive thinking & `output_config.effort`), **Google Gemini** (`gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-argon`, `gemini-3.8-flash`), **Z.AI / Zhipu GLM** (`glm-5.4`, `glm-5.3`, `glm-5.3-flash`, `glm-5v-turbo`), **DeepSeek** (`deepseek-flash`, `deepseek-v4-pro` with 1M context & vision), **OpenRouter**, **Ollama Local** (`qwen3.8:27b`, `qwen3.5:9b`, `gemma4:12b`, `deepseek-r1:14b`), and any custom OpenAI-compatible gateway.
+- **Native SSE Streaming Across All Three Wire Protocols**: Real-time token and reasoning-delta streaming for OpenAI Chat Completions, OpenAI Responses (`response.output_text.delta`), and Anthropic Messages (`thinking_delta` + `text_delta`).
 - **Live Settings CRUD & Connection Probe**: Add, edit, test (`Test Connection` with real latency measurement), set default, or remove models directly inside Nova Studio — hot-reloading `TieredModelRouter` in memory with zero restart while keeping API keys strictly isolated inside `~/.nova/.env` (`chmod 600`).
 
 ### 3. Flagship Nova Studio Workbench (`web/` embedded via `rust-embed`)

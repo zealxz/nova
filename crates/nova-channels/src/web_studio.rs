@@ -1655,11 +1655,11 @@ mod tests {
             .header(header::COOKIE, &cookie_hdr)
             .json(&json!({
                 "id": "local_ollama",
-                "label": "Ollama Qwen3",
+                "label": "Ollama Qwen3.8",
                 "provider_preset": "ollama",
                 "kind": "openai_chat",
                 "base_url": "http://127.0.0.1:11434/v1",
-                "model": "qwen3:14b",
+                "model": "qwen3.8:27b",
                 "allow_disable_thinking": true,
                 "supports_vision": true
             }))

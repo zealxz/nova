@@ -160,6 +160,31 @@ pub struct ModelProfileStatus {
     pub requires_api_key: bool,
 }
 
+const ANTHROPIC_API_VERSION: &str = "2026-10-21";
+
+fn build_openai_responses_input_content(msg: &ChatMessage) -> Value {
+    let combined_text = format_text_with_attachments(&msg.content, &msg.attachments);
+    let image_urls: Vec<&str> = msg
+        .attachments
+        .iter()
+        .filter(|a| a.mime_type.starts_with("image/"))
+        .filter_map(|a| a.data_url.as_deref())
+        .collect();
+    if image_urls.is_empty() {
+        json!(combined_text)
+    } else {
+        let mut parts = Vec::with_capacity(image_urls.len() + 1);
+        parts.push(json!({ "type": "input_text", "text": combined_text }));
+        for url in image_urls {
+            parts.push(json!({
+                "type": "input_image",
+                "image_url": url
+            }));
+        }
+        Value::Array(parts)
+    }
+}
+
 impl HttpLlmProvider {
     pub fn new(
         label: impl Into<String>,
@@ -177,6 +202,28 @@ impl HttpLlmProvider {
         })
     }
 
+    fn uses_max_completion_tokens(&self) -> bool {
+        let m = self.cfg.model.to_lowercase();
+        let b = self.cfg.base_url.to_lowercase();
+        b.contains("api.openai.com")
+            || m.starts_with("gpt-5")
+            || m.starts_with("gpt-6")
+            || m.starts_with("o1")
+            || m.starts_with("o3")
+            || m.starts_with("o4")
+    }
+
+    fn uses_vendor_thinking_block(&self) -> bool {
+        let m = self.cfg.model.to_lowercase();
+        let b = self.cfg.base_url.to_lowercase();
+        self.cfg.preserve_reasoning_content
+            || b.contains("bigmodel.cn")
+            || b.contains("api.z.ai")
+            || b.contains("deepseek.com")
+            || m.starts_with("glm-")
+            || m.starts_with("deepseek-")
+    }
+
     pub async fn probe_connection(&self) -> ProviderTestResult {
         let started = Instant::now();
         let req = LlmRequest {
@@ -186,30 +233,29 @@ impl HttpLlmProvider {
                 crate::types::ChannelKind::Cli,
             )],
             tools: Vec::new(),
-            temperature: Some(0.0),
-            max_tokens: Some(12),
+            temperature: None,
+            max_tokens: Some(16),
             reasoning_effort_override: Some("low".to_string()),
             json_mode: false,
         };
         let url = self.endpoint_url();
         let payload = match self.cfg.kind {
             ProviderKind::AnthropicMessages => self.build_anthropic_payload(&req, false),
-            ProviderKind::OpenaiChat | ProviderKind::OpenaiResponses => {
-                self.build_openai_chat_payload(&req, false)
-            }
+            ProviderKind::OpenaiResponses => self.build_openai_responses_payload(&req, false),
+            ProviderKind::OpenaiChat => self.build_openai_chat_payload(&req, false),
         };
         let mut builder = self.client.post(&url).json(&payload);
         if !self.api_key.is_empty() {
             builder = match self.cfg.kind {
                 ProviderKind::AnthropicMessages => builder
                     .header("x-api-key", self.api_key.expose())
-                    .header("anthropic-version", "2023-06-01"),
+                    .header("anthropic-version", ANTHROPIC_API_VERSION),
                 ProviderKind::OpenaiChat | ProviderKind::OpenaiResponses => {
                     builder.bearer_auth(self.api_key.expose())
                 }
             };
         } else if self.cfg.kind == ProviderKind::AnthropicMessages {
-            builder = builder.header("anthropic-version", "2023-06-01");
+            builder = builder.header("anthropic-version", ANTHROPIC_API_VERSION);
         }
 
         match builder.timeout(Duration::from_secs(20)).send().await {
@@ -289,18 +335,25 @@ impl HttpLlmProvider {
             })
             .collect();
 
+        let max_tok = req.max_tokens.unwrap_or(self.cfg.max_tokens);
         let mut payload = json!({
             "model": self.cfg.model,
             "messages": messages,
-            "max_tokens": req.max_tokens.unwrap_or(self.cfg.max_tokens),
             "stream": stream,
         });
+        if self.uses_max_completion_tokens() {
+            payload["max_completion_tokens"] = json!(max_tok);
+        } else {
+            payload["max_tokens"] = json!(max_tok);
+        }
 
         if stream {
             payload["stream_options"] = json!({ "include_usage": true });
         }
 
-        if let Some(temp) = req.temperature {
+        if let Some(temp) = req.temperature
+            && !self.uses_max_completion_tokens()
+        {
             payload["temperature"] = json!(temp);
         }
 
@@ -308,10 +361,17 @@ impl HttpLlmProvider {
             payload["response_format"] = json!({ "type": "json_object" });
         }
 
-        // GLM-5.4 enforces thinking; never send thinking.type="disabled" unless allow_disable_thinking=true.
+        // Vendor-aware reasoning controls:
+        // - Z.AI GLM & DeepSeek V4.1 accept `thinking: { type: "enabled" | "disabled", ... }`
+        // - OpenAI GPT-5/GPT-6 & Gemini OpenAI-compat use `reasoning_effort` and reject unknown `thinking` keys
         let requested_off = req.reasoning_effort_override.as_deref() == Some("off");
+        let vendor_thinking = self.uses_vendor_thinking_block();
         if self.cfg.allow_disable_thinking && (self.cfg.disable_thinking || requested_off) {
-            payload["thinking"] = json!({ "type": "disabled" });
+            if vendor_thinking {
+                payload["thinking"] = json!({ "type": "disabled" });
+            } else if !self.cfg.model.to_lowercase().contains("astra") {
+                payload["reasoning_effort"] = json!("none");
+            }
         } else {
             let effort = req
                 .reasoning_effort_override
@@ -326,6 +386,10 @@ impl HttpLlmProvider {
             }
             if self.cfg.preserve_reasoning_content {
                 payload["thinking"] = json!({ "type": "enabled", "clear_thinking": false });
+            } else if vendor_thinking
+                && effort.is_some_and(|e| !e.trim().is_empty() && e != "default")
+            {
+                payload["thinking"] = json!({ "type": "enabled" });
             }
         }
 
@@ -390,6 +454,24 @@ impl HttpLlmProvider {
             }]);
         }
 
+        // Anthropic Messages API (2026-10-21) adaptive thinking + top-level output_config.effort
+        // Never emit deprecated sampling params (`temperature`/`top_p`/`top_k`) which return HTTP 400 on Claude 4.7+/5.5.
+        let requested_off = req.reasoning_effort_override.as_deref() == Some("off");
+        if !(self.cfg.allow_disable_thinking && (self.cfg.disable_thinking || requested_off)) {
+            let effort = req
+                .reasoning_effort_override
+                .as_deref()
+                .filter(|v| *v != "off")
+                .or(self.cfg.reasoning_effort.as_deref());
+            if let Some(eff) = effort
+                && !eff.trim().is_empty()
+                && eff != "default"
+            {
+                payload["thinking"] = json!({ "type": "adaptive" });
+                payload["output_config"] = json!({ "effort": eff });
+            }
+        }
+
         if !req.tools.is_empty() {
             payload["tools"] = Value::Array(
                 req.tools
@@ -406,6 +488,199 @@ impl HttpLlmProvider {
         }
 
         payload
+    }
+
+    pub fn build_openai_responses_payload(&self, req: &LlmRequest, stream: bool) -> Value {
+        let instructions: String = req
+            .messages
+            .iter()
+            .filter(|m| m.role == Role::System)
+            .map(|m| m.content.as_str())
+            .collect::<Vec<_>>()
+            .join("\n\n");
+
+        let mut input_items: Vec<Value> = Vec::new();
+        for m in req.messages.iter().filter(|m| m.role != Role::System) {
+            match m.role {
+                Role::Tool => {
+                    if let Some(call_id) = &m.tool_call_id {
+                        input_items.push(json!({
+                            "type": "function_call_output",
+                            "call_id": call_id,
+                            "output": m.content,
+                        }));
+                    }
+                }
+                Role::Assistant => {
+                    if !m.content.is_empty() {
+                        input_items.push(json!({
+                            "role": "assistant",
+                            "content": m.content,
+                        }));
+                    }
+                    for tc in &m.tool_calls {
+                        input_items.push(json!({
+                            "type": "function_call",
+                            "call_id": tc.id,
+                            "name": tc.name,
+                            "arguments": tc.arguments.to_string(),
+                        }));
+                    }
+                }
+                _ => {
+                    input_items.push(json!({
+                        "role": "user",
+                        "content": build_openai_responses_input_content(m),
+                    }));
+                }
+            }
+        }
+
+        let mut payload = json!({
+            "model": self.cfg.model,
+            "input": input_items,
+            "max_output_tokens": req.max_tokens.unwrap_or(self.cfg.max_tokens),
+            "stream": stream,
+        });
+
+        if !instructions.is_empty() {
+            payload["instructions"] = json!(instructions);
+        }
+
+        let requested_off = req.reasoning_effort_override.as_deref() == Some("off");
+        if !(self.cfg.allow_disable_thinking && (self.cfg.disable_thinking || requested_off)) {
+            let effort = req
+                .reasoning_effort_override
+                .as_deref()
+                .filter(|v| *v != "off")
+                .or(self.cfg.reasoning_effort.as_deref());
+            if let Some(eff) = effort
+                && !eff.trim().is_empty()
+                && eff != "default"
+            {
+                payload["reasoning"] = json!({ "effort": eff });
+            }
+        }
+
+        if !req.tools.is_empty() {
+            payload["tools"] = Value::Array(
+                req.tools
+                    .iter()
+                    .map(|t| {
+                        json!({
+                            "type": "function",
+                            "name": t.name,
+                            "description": t.description,
+                            "parameters": t.parameters,
+                        })
+                    })
+                    .collect(),
+            );
+        }
+
+        payload
+    }
+
+    fn parse_openai_responses_body(&self, body: Value) -> Result<LlmResponse> {
+        let mut content = String::new();
+        let mut reasoning = String::new();
+        let mut tool_calls = Vec::new();
+
+        if let Some(outputs) = body.get("output").and_then(Value::as_array) {
+            for item in outputs {
+                match item.get("type").and_then(Value::as_str).unwrap_or("") {
+                    "message" => {
+                        if let Some(parts) = item.get("content").and_then(Value::as_array) {
+                            for p in parts {
+                                if let Some(txt) = p.get("text").and_then(Value::as_str) {
+                                    content.push_str(txt);
+                                }
+                            }
+                        }
+                    }
+                    "reasoning" => {
+                        if let Some(summary) = item.get("summary").and_then(Value::as_array) {
+                            for s in summary {
+                                if let Some(txt) = s.get("text").and_then(Value::as_str) {
+                                    reasoning.push_str(txt);
+                                }
+                            }
+                        }
+                    }
+                    "function_call" => {
+                        let id = item
+                            .get("call_id")
+                            .or_else(|| item.get("id"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string();
+                        let name = item
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string();
+                        let raw_args = item
+                            .get("arguments")
+                            .and_then(Value::as_str)
+                            .unwrap_or("{}");
+                        let arguments =
+                            serde_json::from_str(raw_args).unwrap_or_else(|_| json!({}));
+                        if !name.is_empty() {
+                            tool_calls.push(ToolCall {
+                                id,
+                                name,
+                                arguments,
+                            });
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if content.is_empty()
+            && let Some(ot) = body.get("output_text").and_then(Value::as_str)
+        {
+            content.push_str(ot);
+        }
+
+        let usage_v = body.get("usage").unwrap_or(&Value::Null);
+        let usage = TokenUsage {
+            prompt_tokens: usage_v
+                .get("input_tokens")
+                .and_then(Value::as_u64)
+                .unwrap_or(0),
+            completion_tokens: usage_v
+                .get("output_tokens")
+                .and_then(Value::as_u64)
+                .unwrap_or(0),
+            cache_read_tokens: usage_v
+                .get("input_tokens_details")
+                .and_then(|d| d.get("cached_tokens"))
+                .and_then(Value::as_u64)
+                .unwrap_or(0),
+            cache_creation_tokens: 0,
+            estimated_cost_usd: 0.0,
+        };
+
+        Ok(LlmResponse {
+            model: body
+                .get("model")
+                .and_then(Value::as_str)
+                .unwrap_or(&self.cfg.model)
+                .to_string(),
+            content,
+            reasoning_content: if reasoning.is_empty() {
+                None
+            } else {
+                Some(reasoning)
+            },
+            tool_calls,
+            usage,
+            finish_reason: body
+                .get("status")
+                .and_then(Value::as_str)
+                .map(ToString::to_string),
+        })
     }
 
     fn endpoint_url(&self) -> String {
@@ -614,10 +889,18 @@ impl LlmProvider for HttpLlmProvider {
                     .client
                     .post(&url)
                     .header("x-api-key", self.api_key.expose())
-                    .header("anthropic-version", "2023-06-01");
+                    .header("anthropic-version", ANTHROPIC_API_VERSION);
                 (p, b)
             }
-            ProviderKind::OpenaiChat | ProviderKind::OpenaiResponses => {
+            ProviderKind::OpenaiResponses => {
+                let p = self.build_openai_responses_payload(&req, false);
+                let mut b = self.client.post(&url);
+                if !self.api_key.is_empty() {
+                    b = b.bearer_auth(self.api_key.expose());
+                }
+                (p, b)
+            }
+            ProviderKind::OpenaiChat => {
                 let p = self.build_openai_chat_payload(&req, false);
                 let mut b = self.client.post(&url);
                 if !self.api_key.is_empty() {
@@ -640,29 +923,41 @@ impl LlmProvider for HttpLlmProvider {
         let body: Value = serde_json::from_str(&text)?;
         match self.cfg.kind {
             ProviderKind::AnthropicMessages => self.parse_anthropic_response(body),
-            ProviderKind::OpenaiChat | ProviderKind::OpenaiResponses => {
-                self.parse_openai_response(body)
-            }
+            ProviderKind::OpenaiResponses => self.parse_openai_responses_body(body),
+            ProviderKind::OpenaiChat => self.parse_openai_response(body),
         }
     }
 
     async fn stream(&self, req: LlmRequest, tx: mpsc::Sender<StreamChunk>) -> Result<LlmResponse> {
-        if self.cfg.kind != ProviderKind::OpenaiChat {
-            let full = self.complete(req).await?;
-            if let Some(rc) = &full.reasoning_content {
-                let _ = tx.send(StreamChunk::ReasoningDelta(rc.clone())).await;
-            }
-            if !full.content.is_empty() {
-                let _ = tx.send(StreamChunk::TextDelta(full.content.clone())).await;
-            }
-            return Ok(full);
-        }
-
         let url = self.endpoint_url();
-        let payload = self.build_openai_chat_payload(&req, true);
-        let mut builder = self.client.post(&url);
-        if !self.api_key.is_empty() {
-            builder = builder.bearer_auth(self.api_key.expose());
+        let (payload, mut builder) = match self.cfg.kind {
+            ProviderKind::AnthropicMessages => (
+                self.build_anthropic_payload(&req, true),
+                self.client
+                    .post(&url)
+                    .header("x-api-key", self.api_key.expose())
+                    .header("anthropic-version", ANTHROPIC_API_VERSION),
+            ),
+            ProviderKind::OpenaiResponses => {
+                let mut b = self.client.post(&url);
+                if !self.api_key.is_empty() {
+                    b = b.bearer_auth(self.api_key.expose());
+                }
+                (self.build_openai_responses_payload(&req, true), b)
+            }
+            ProviderKind::OpenaiChat => {
+                let mut b = self.client.post(&url);
+                if !self.api_key.is_empty() {
+                    b = b.bearer_auth(self.api_key.expose());
+                }
+                (self.build_openai_chat_payload(&req, true), b)
+            }
+        };
+        if self.cfg.kind == ProviderKind::AnthropicMessages && self.api_key.is_empty() {
+            builder = self
+                .client
+                .post(&url)
+                .header("anthropic-version", ANTHROPIC_API_VERSION);
         }
         let resp = builder.json(&payload).send().await?;
 
@@ -700,47 +995,185 @@ impl LlmProvider for HttpLlmProvider {
                 let Ok(v) = serde_json::from_str::<Value>(data) else {
                     continue;
                 };
-                if let Some(u) = v.get("usage")
-                    && u.is_object()
-                {
-                    usage = Self::parse_openai_usage(u);
-                }
-                if let Some(choice) = v
-                    .get("choices")
-                    .and_then(Value::as_array)
-                    .and_then(|a| a.first())
-                {
-                    if let Some(fr) = choice.get("finish_reason").and_then(Value::as_str) {
-                        finish_reason = Some(fr.to_string());
-                    }
-                    let delta = choice.get("delta").unwrap_or(&Value::Null);
-                    if let Some(rc) = delta.get("reasoning_content").and_then(Value::as_str)
-                        && !rc.is_empty()
-                    {
-                        reasoning.push_str(rc);
-                        let _ = tx.send(StreamChunk::ReasoningDelta(rc.to_string())).await;
-                    }
-                    if let Some(c) = delta.get("content").and_then(Value::as_str)
-                        && !c.is_empty()
-                    {
-                        content.push_str(c);
-                        let _ = tx.send(StreamChunk::TextDelta(c.to_string())).await;
-                    }
-                    if let Some(tcs) = delta.get("tool_calls").and_then(Value::as_array) {
-                        for tc in tcs {
-                            let idx = tc.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
-                            let entry = tool_acc.entry(idx).or_default();
-                            if let Some(id) = tc.get("id").and_then(Value::as_str) {
-                                entry.0.push_str(id);
+
+                match self.cfg.kind {
+                    ProviderKind::OpenaiChat => {
+                        if let Some(u) = v.get("usage")
+                            && u.is_object()
+                        {
+                            usage = Self::parse_openai_usage(u);
+                        }
+                        if let Some(choice) = v
+                            .get("choices")
+                            .and_then(Value::as_array)
+                            .and_then(|a| a.first())
+                        {
+                            if let Some(fr) = choice.get("finish_reason").and_then(Value::as_str) {
+                                finish_reason = Some(fr.to_string());
                             }
-                            if let Some(func) = tc.get("function") {
-                                if let Some(name) = func.get("name").and_then(Value::as_str) {
-                                    entry.1.push_str(name);
-                                }
-                                if let Some(args) = func.get("arguments").and_then(Value::as_str) {
-                                    entry.2.push_str(args);
+                            let delta = choice.get("delta").unwrap_or(&Value::Null);
+                            if let Some(rc) = delta.get("reasoning_content").and_then(Value::as_str)
+                                && !rc.is_empty()
+                            {
+                                reasoning.push_str(rc);
+                                let _ = tx.send(StreamChunk::ReasoningDelta(rc.to_string())).await;
+                            }
+                            if let Some(c) = delta.get("content").and_then(Value::as_str)
+                                && !c.is_empty()
+                            {
+                                content.push_str(c);
+                                let _ = tx.send(StreamChunk::TextDelta(c.to_string())).await;
+                            }
+                            if let Some(tcs) = delta.get("tool_calls").and_then(Value::as_array) {
+                                for tc in tcs {
+                                    let idx = tc.get("index").and_then(Value::as_u64).unwrap_or(0)
+                                        as usize;
+                                    let entry = tool_acc.entry(idx).or_default();
+                                    if let Some(id) = tc.get("id").and_then(Value::as_str) {
+                                        entry.0.push_str(id);
+                                    }
+                                    if let Some(func) = tc.get("function") {
+                                        if let Some(name) = func.get("name").and_then(Value::as_str)
+                                        {
+                                            entry.1.push_str(name);
+                                        }
+                                        if let Some(args) =
+                                            func.get("arguments").and_then(Value::as_str)
+                                        {
+                                            entry.2.push_str(args);
+                                        }
+                                    }
                                 }
                             }
+                        }
+                    }
+                    ProviderKind::OpenaiResponses => {
+                        match v.get("type").and_then(Value::as_str).unwrap_or("") {
+                            "response.output_text.delta" => {
+                                if let Some(d) = v.get("delta").and_then(Value::as_str)
+                                    && !d.is_empty()
+                                {
+                                    content.push_str(d);
+                                    let _ = tx.send(StreamChunk::TextDelta(d.to_string())).await;
+                                }
+                            }
+                            "response.reasoning_summary_text.delta" => {
+                                if let Some(d) = v.get("delta").and_then(Value::as_str)
+                                    && !d.is_empty()
+                                {
+                                    reasoning.push_str(d);
+                                    let _ =
+                                        tx.send(StreamChunk::ReasoningDelta(d.to_string())).await;
+                                }
+                            }
+                            "response.completed" => {
+                                if let Some(resp_obj) = v.get("response")
+                                    && let Ok(parsed) =
+                                        self.parse_openai_responses_body(resp_obj.clone())
+                                {
+                                    usage = parsed.usage;
+                                    finish_reason = parsed.finish_reason;
+                                    if !parsed.tool_calls.is_empty() {
+                                        for (i, tc) in parsed.tool_calls.into_iter().enumerate() {
+                                            tool_acc.insert(
+                                                i,
+                                                (tc.id, tc.name, tc.arguments.to_string()),
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    ProviderKind::AnthropicMessages => {
+                        match v.get("type").and_then(Value::as_str).unwrap_or("") {
+                            "message_start" => {
+                                if let Some(u) = v.get("message").and_then(|m| m.get("usage")) {
+                                    usage.prompt_tokens =
+                                        u.get("input_tokens").and_then(Value::as_u64).unwrap_or(0);
+                                    usage.cache_read_tokens = u
+                                        .get("cache_read_input_tokens")
+                                        .and_then(Value::as_u64)
+                                        .unwrap_or(0);
+                                    usage.cache_creation_tokens = u
+                                        .get("cache_creation_input_tokens")
+                                        .and_then(Value::as_u64)
+                                        .unwrap_or(0);
+                                }
+                            }
+                            "content_block_start" => {
+                                let idx =
+                                    v.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+                                if let Some(cb) = v.get("content_block")
+                                    && cb.get("type").and_then(Value::as_str) == Some("tool_use")
+                                {
+                                    let id = cb
+                                        .get("id")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or("")
+                                        .to_string();
+                                    let name = cb
+                                        .get("name")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or("")
+                                        .to_string();
+                                    tool_acc.insert(idx, (id, name, String::new()));
+                                }
+                            }
+                            "content_block_delta" => {
+                                let idx =
+                                    v.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+                                let delta = v.get("delta").unwrap_or(&Value::Null);
+                                match delta.get("type").and_then(Value::as_str).unwrap_or("") {
+                                    "text_delta" => {
+                                        if let Some(t) = delta.get("text").and_then(Value::as_str)
+                                            && !t.is_empty()
+                                        {
+                                            content.push_str(t);
+                                            let _ = tx
+                                                .send(StreamChunk::TextDelta(t.to_string()))
+                                                .await;
+                                        }
+                                    }
+                                    "thinking_delta" => {
+                                        if let Some(t) =
+                                            delta.get("thinking").and_then(Value::as_str)
+                                            && !t.is_empty()
+                                        {
+                                            reasoning.push_str(t);
+                                            let _ = tx
+                                                .send(StreamChunk::ReasoningDelta(t.to_string()))
+                                                .await;
+                                        }
+                                    }
+                                    "input_json_delta" => {
+                                        if let Some(j) =
+                                            delta.get("partial_json").and_then(Value::as_str)
+                                            && let Some(entry) = tool_acc.get_mut(&idx)
+                                        {
+                                            entry.2.push_str(j);
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            "message_delta" => {
+                                if let Some(sr) = v
+                                    .get("delta")
+                                    .and_then(|d| d.get("stop_reason"))
+                                    .and_then(Value::as_str)
+                                {
+                                    finish_reason = Some(sr.to_string());
+                                }
+                                if let Some(u) = v.get("usage") {
+                                    usage.completion_tokens = u
+                                        .get("output_tokens")
+                                        .and_then(Value::as_u64)
+                                        .unwrap_or(usage.completion_tokens);
+                                }
+                            }
+                            _ => {}
                         }
                     }
                 }
@@ -1119,7 +1552,7 @@ mod tests {
             kind: ProviderKind::OpenaiChat,
             base_url: "https://example.invalid/v4".to_string(),
             api_key_env: "KEY".to_string(),
-            model: "glm-4.5-air".to_string(),
+            model: "glm-5.3-flash".to_string(),
             context_length: 128_000,
             reasoning_effort: None,
             preserve_reasoning_content: false,
@@ -1216,7 +1649,7 @@ mod tests {
             kind: ProviderKind::OpenaiChat,
             base_url: "https://example.invalid/v1".to_string(),
             api_key_env: "KEY".to_string(),
-            model: "gpt-4.1".to_string(),
+            model: "gpt-6.2-sol".to_string(),
             context_length: 128_000,
             reasoning_effort: None,
             preserve_reasoning_content: false,
@@ -1269,5 +1702,185 @@ mod tests {
         assert_eq!(ant_parts[0]["type"], "image");
         assert_eq!(ant_parts[0]["source"]["media_type"], "image/png");
         assert_eq!(ant_parts[0]["source"]["data"], "iVBORw0KGgo=");
+    }
+
+    #[test]
+    fn openai_gpt6_uses_max_completion_tokens_and_omits_vendor_thinking_block() {
+        let cfg = ProviderConfig {
+            kind: ProviderKind::OpenaiChat,
+            base_url: "https://api.openai.com/v1".to_string(),
+            api_key_env: "NOVA_OPENAI_API_KEY".to_string(),
+            model: "gpt-6.3-astra".to_string(),
+            context_length: 400_000,
+            reasoning_effort: Some("high".to_string()),
+            preserve_reasoning_content: false,
+            allow_disable_thinking: true,
+            disable_thinking: false,
+            timeout_secs: 60,
+            max_tokens: 4096,
+        };
+        let p = HttpLlmProvider::new("openai", cfg, SecretString::new("k")).unwrap();
+        let req = LlmRequest {
+            messages: vec![ChatMessage::user("t1", "Plan migration", ChannelKind::Cli)],
+            tools: vec![],
+            temperature: Some(0.2),
+            max_tokens: Some(2048),
+            reasoning_effort_override: Some("high".to_string()),
+            json_mode: false,
+        };
+        let payload = p.build_openai_chat_payload(&req, false);
+        assert_eq!(payload["max_completion_tokens"], 2048);
+        assert!(payload.get("max_tokens").is_none());
+        assert!(payload.get("thinking").is_none());
+        assert!(payload.get("temperature").is_none());
+        assert_eq!(payload["reasoning_effort"], "high");
+    }
+
+    #[test]
+    fn deepseek_flash_and_anthropic_55_emit_official_2026_wire_schemas() {
+        let ds_cfg = ProviderConfig {
+            kind: ProviderKind::OpenaiChat,
+            base_url: "https://api.deepseek.com/v1".to_string(),
+            api_key_env: "NOVA_DEEPSEEK_API_KEY".to_string(),
+            model: "deepseek-flash".to_string(),
+            context_length: 1_000_000,
+            reasoning_effort: Some("high".to_string()),
+            preserve_reasoning_content: false,
+            allow_disable_thinking: true,
+            disable_thinking: false,
+            timeout_secs: 60,
+            max_tokens: 4096,
+        };
+        let ds = HttpLlmProvider::new("deepseek", ds_cfg, SecretString::new("k")).unwrap();
+        let ds_req = LlmRequest {
+            messages: vec![ChatMessage::user("t1", "Solve", ChannelKind::Cli)],
+            tools: vec![],
+            temperature: None,
+            max_tokens: None,
+            reasoning_effort_override: Some("high".to_string()),
+            json_mode: false,
+        };
+        let ds_payload = ds.build_openai_chat_payload(&ds_req, false);
+        assert_eq!(ds_payload["thinking"]["type"], "enabled");
+        assert_eq!(ds_payload["reasoning_effort"], "high");
+
+        let ant_cfg = ProviderConfig {
+            kind: ProviderKind::AnthropicMessages,
+            base_url: "https://api.anthropic.com/v1".to_string(),
+            api_key_env: "NOVA_ANTHROPIC_API_KEY".to_string(),
+            model: "claude-sonnet-5-5".to_string(),
+            context_length: 200_000,
+            reasoning_effort: Some("medium".to_string()),
+            preserve_reasoning_content: false,
+            allow_disable_thinking: true,
+            disable_thinking: false,
+            timeout_secs: 60,
+            max_tokens: 4096,
+        };
+        let ant = HttpLlmProvider::new("anthropic", ant_cfg, SecretString::new("k")).unwrap();
+        let ant_payload = ant.build_anthropic_payload(&ds_req, false);
+        assert_eq!(ant_payload["thinking"]["type"], "adaptive");
+        assert_eq!(ant_payload["output_config"]["effort"], "high");
+        assert!(ant_payload.get("temperature").is_none());
+    }
+
+    #[tokio::test]
+    async fn openai_responses_and_anthropic_native_sse_streaming_work() {
+        use axum::{Router, routing::post};
+
+        let app = Router::new()
+            .route(
+                "/responses",
+                post(|| async {
+                    let sse = concat!(
+                        "event: response.reasoning_summary_text.delta\n",
+                        "data: {\"type\":\"response.reasoning_summary_text.delta\",\"delta\":\"check\"}\n\n",
+                        "event: response.output_text.delta\n",
+                        "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Hello GPT-6\"}\n\n",
+                        "event: response.completed\n",
+                        "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"model\":\"gpt-6.3-astra\",\"output\":[],\"usage\":{\"input_tokens\":500,\"output_tokens\":12,\"input_tokens_details\":{\"cached_tokens\":400}}}}\n\n"
+                    );
+                    ([(axum::http::header::CONTENT_TYPE, "text/event-stream")], sse)
+                }),
+            )
+            .route(
+                "/messages",
+                post(|| async {
+                    let sse = concat!(
+                        "event: message_start\n",
+                        "data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":600,\"cache_read_input_tokens\":480}}}\n\n",
+                        "event: content_block_delta\n",
+                        "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"plan\"}}\n\n",
+                        "event: content_block_delta\n",
+                        "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hello Claude 5.5\"}}\n\n",
+                        "event: message_delta\n",
+                        "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":18}}\n\n"
+                    );
+                    ([(axum::http::header::CONTENT_TYPE, "text/event-stream")], sse)
+                }),
+            );
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let base_req = LlmRequest {
+            messages: vec![
+                ChatMessage::system("t", "Be concise."),
+                ChatMessage::user("t", "hi", ChannelKind::Cli),
+            ],
+            tools: vec![],
+            temperature: None,
+            max_tokens: Some(128),
+            reasoning_effort_override: Some("low".to_string()),
+            json_mode: false,
+        };
+
+        let oa_cfg = ProviderConfig {
+            kind: ProviderKind::OpenaiResponses,
+            base_url: format!("http://{addr}"),
+            api_key_env: "KEY".to_string(),
+            model: "gpt-6.3-astra".to_string(),
+            context_length: 400_000,
+            reasoning_effort: Some("low".to_string()),
+            preserve_reasoning_content: false,
+            allow_disable_thinking: true,
+            disable_thinking: false,
+            timeout_secs: 15,
+            max_tokens: 256,
+        };
+        let oa = HttpLlmProvider::new("oa-resp", oa_cfg, SecretString::new("k")).unwrap();
+        let oa_payload = oa.build_openai_responses_payload(&base_req, true);
+        assert_eq!(oa_payload["instructions"], "Be concise.");
+        assert_eq!(oa_payload["max_output_tokens"], 128);
+        assert_eq!(oa_payload["reasoning"]["effort"], "low");
+
+        let (tx1, _rx1) = mpsc::channel(16);
+        let oa_res = oa.stream(base_req.clone(), tx1).await.unwrap();
+        assert_eq!(oa_res.content, "Hello GPT-6");
+        assert_eq!(oa_res.reasoning_content.as_deref(), Some("check"));
+        assert_eq!(oa_res.usage.cache_read_tokens, 400);
+
+        let ant_cfg = ProviderConfig {
+            kind: ProviderKind::AnthropicMessages,
+            base_url: format!("http://{addr}"),
+            api_key_env: "KEY".to_string(),
+            model: "claude-sonnet-5-5".to_string(),
+            context_length: 200_000,
+            reasoning_effort: Some("low".to_string()),
+            preserve_reasoning_content: false,
+            allow_disable_thinking: true,
+            disable_thinking: false,
+            timeout_secs: 15,
+            max_tokens: 256,
+        };
+        let ant = HttpLlmProvider::new("ant-sse", ant_cfg, SecretString::new("k")).unwrap();
+        let (tx2, _rx2) = mpsc::channel(16);
+        let ant_res = ant.stream(base_req, tx2).await.unwrap();
+        assert_eq!(ant_res.content, "Hello Claude 5.5");
+        assert_eq!(ant_res.reasoning_content.as_deref(), Some("plan"));
+        assert_eq!(ant_res.usage.cache_read_tokens, 480);
     }
 }

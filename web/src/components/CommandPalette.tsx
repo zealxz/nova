@@ -229,9 +229,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   onComplete,
 }) => {
   const [preset, setPreset] = useState('openai');
-  const [kind, setKind] = useState<ProviderKind>('openai_chat');
+  const [kind, setKind] = useState<ProviderKind>('openai_responses');
   const [baseUrl, setBaseUrl] = useState('https://api.openai.com/v1');
-  const [model, setModel] = useState('gpt-4.1');
+  const [model, setModel] = useState('gpt-6.3-astra');
   const [keyEnv, setKeyEnv] = useState('NOVA_OPENAI_API_KEY');
   const [apiKey, setApiKey] = useState('');
   const [allowOff, setAllowOff] = useState(true);

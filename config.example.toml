@@ -8,6 +8,8 @@ language = "zh"
 
 [providers.primary]
 kind = "openai_chat" # openai_chat | openai_responses | anthropic_messages
+# China-Mainland BigModel: https://open.bigmodel.cn/api/coding/paas/v4
+# International Z.ai: https://api.z.ai/api/paas/v4 (or OpenAI https://api.openai.com/v1 with openai_responses)
 base_url = "https://open.bigmodel.cn/api/coding/paas/v4"
 api_key_env = "NOVA_PRIMARY_API_KEY"
 model = "glm-5.4"
@@ -30,7 +32,7 @@ allow_disable_thinking = false
 kind = "openai_chat"
 base_url = "https://open.bigmodel.cn/api/coding/paas/v4"
 api_key_env = "NOVA_PRIMARY_API_KEY"
-model = "glm-4.5-air"
+model = "glm-5.3-flash"
 allow_disable_thinking = true
 disable_thinking = true
 
