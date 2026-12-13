@@ -1,15 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import hljs from 'highlight.js/lib/common';
 import { Check, Copy } from 'lucide-react';
+import type { Dict } from '../i18n';
 import { MermaidDiagram } from './MermaidDiagram';
 
 interface MarkdownArticleProps {
   markdown: string;
   theme?: 'dark' | 'light';
+  dict?: Dict;
   onOpenMermaid?: (code: string) => void;
 }
 
-const CodeFenceBlock: React.FC<{ lang: string; code: string }> = ({ lang, code }) => {
+const CodeFenceBlock: React.FC<{ lang: string; code: string; dict?: Dict }> = ({ lang, code, dict }) => {
   const [copied, setCopied] = useState(false);
 
   const highlighted = useMemo(() => {
@@ -54,12 +56,12 @@ const CodeFenceBlock: React.FC<{ lang: string; code: string }> = ({ lang, code }
           {copied ? (
             <>
               <Check className="h-3 w-3" style={{ color: 'var(--accent)' }} />
-              <span>Copied</span>
+              <span>{dict?.copied ?? 'Copied'}</span>
             </>
           ) : (
             <>
               <Copy className="h-3 w-3" />
-              <span>Copy</span>
+              <span>{dict?.copy ?? 'Copy'}</span>
             </>
           )}
         </button>
@@ -130,6 +132,7 @@ function renderInline(text: string): React.ReactNode[] {
 export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({
   markdown,
   theme = 'dark',
+  dict,
   onOpenMermaid,
 }) => {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
@@ -160,11 +163,12 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({
             key={`mmd-${blockKey++}`}
             code={body}
             theme={theme}
+            dict={dict}
             onOpenArtifact={onOpenMermaid}
           />
         );
       } else {
-        blocks.push(<CodeFenceBlock key={`code-${blockKey++}`} lang={lang} code={body} />);
+        blocks.push(<CodeFenceBlock key={`code-${blockKey++}`} lang={lang} code={body} dict={dict} />);
       }
       continue;
     }

@@ -15,7 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../api';
-import type { Dict } from '../i18n';
+import { localizeJob, type Dict, type Locale } from '../i18n';
 import type {
   DeliveryStatusSnapshot,
   HealthResponse,
@@ -41,6 +41,7 @@ interface SettingsPanelProps {
   delivery: DeliveryStatusSnapshot | null;
   traces: TraceSummary[];
   onRefreshAll: () => Promise<void>;
+  locale: Locale;
   dict: Dict;
 }
 
@@ -56,6 +57,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   delivery,
   traces,
   onRefreshAll,
+  locale,
   dict,
 }) => {
   // Model Editor State
@@ -241,7 +243,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         [name]: {
           ok: res.ok,
           detail: res.ok
-            ? `${res.tools_count ?? res.tools.length} tools (${res.latency_ms ?? 0} ms)`
+            ? `${res.tools_count ?? res.tools.length} ${dict.mcpToolsUnit} (${res.latency_ms ?? 0} ms)`
             : res.error || 'Connection failed',
           tools: res.tools.map((t) => t.name || 'tool'),
         },
@@ -265,10 +267,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   };
 
   const handleRunJob = async (job: ScheduledJob) => {
-    setJobNotice(`${job.name}…`);
+    const loc = localizeJob(job, locale);
+    setJobNotice(`${loc.name}…`);
     try {
       const res = await api.runJobNow(job.id);
-      setJobNotice(`${job.name}: ${res.status}`);
+      const statusText =
+        res.status === 'ok_manual'
+          ? dict.statusOkManual
+          : res.status === 'ok'
+            ? dict.statusOk
+            : res.status;
+      setJobNotice(`${loc.name}: ${statusText}`);
       await onRefreshAll();
     } catch (err) {
       setJobNotice(err instanceof Error ? err.message : 'Run failed');
@@ -344,7 +353,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <label className="space-y-1">
-                <span style={{ color: 'var(--text-secondary)' }}>Profile ID</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{dict.fieldProfileId}</span>
                 <input
                   value={mId}
                   onChange={(e) => setMId(e.target.value)}
@@ -354,7 +363,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 />
               </label>
               <label className="space-y-1">
-                <span style={{ color: 'var(--text-secondary)' }}>Display Name</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{dict.fieldDisplayName}</span>
                 <input
                   value={mLabel}
                   onChange={(e) => setMLabel(e.target.value)}
@@ -363,7 +372,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 />
               </label>
               <label className="space-y-1">
-                <span style={{ color: 'var(--text-secondary)' }}>Model ID</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{dict.fieldModelId}</span>
                 <input
                   value={mModel}
                   onChange={(e) => setMModel(e.target.value)}
@@ -373,7 +382,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 />
               </label>
               <label className="space-y-1 sm:col-span-2">
-                <span style={{ color: 'var(--text-secondary)' }}>API Base URL</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{dict.fieldBaseUrl}</span>
                 <input
                   value={mBaseUrl}
                   onChange={(e) => setMBaseUrl(e.target.value)}
@@ -383,7 +392,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 />
               </label>
               <label className="space-y-1">
-                <span style={{ color: 'var(--text-secondary)' }}>Wire Protocol</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{dict.fieldProtocol}</span>
                 <select
                   value={mKind}
                   onChange={(e) => setMKind(e.target.value as ProviderKind)}
@@ -396,24 +405,24 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 </select>
               </label>
               <label className="space-y-1">
-                <span style={{ color: 'var(--text-secondary)' }}>Env Variable</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{dict.fieldEnvVar}</span>
                 <input
                   value={mKeyEnv}
                   onChange={(e) => setMKeyEnv(e.target.value)}
-                  placeholder="Optional for Ollama"
+                  placeholder={dict.fieldEnvPlaceholder}
                   className="w-full rounded-lg border hairline px-3 py-2 font-mono text-xs outline-none"
                   style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
                 />
               </label>
               <label className="space-y-1 sm:col-span-2">
                 <span style={{ color: 'var(--text-secondary)' }}>
-                  API Key (stored strictly in ~/.nova/.env 0600, leave blank to keep existing)
+                  {dict.fieldApiKeyLabel}
                 </span>
                 <input
                   type="password"
                   value={mApiKey}
                   onChange={(e) => setMApiKey(e.target.value)}
-                  placeholder="sk-… / optional for local Ollama"
+                  placeholder={dict.fieldApiKeyPlaceholder}
                   className="w-full rounded-lg border hairline px-3 py-2 font-mono text-xs outline-none focus:border-teal-400"
                   style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
                 />
@@ -423,7 +432,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             {currentTpl && currentTpl.suggested_models.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  Suggested:
+                  {dict.suggestedLabel}
                 </span>
                 {currentTpl.suggested_models.map((sm) => (
                   <button
@@ -449,7 +458,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   checked={mVision}
                   onChange={(e) => setMVision(e.target.checked)}
                 />
-                Vision / Image Input
+                {dict.optVisionInput}
               </label>
               <label className="inline-flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
                 <input
@@ -457,7 +466,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   checked={mAllowOff}
                   onChange={(e) => setMAllowOff(e.target.checked)}
                 />
-                Allow Disabling Thinking
+                {dict.optAllowDisableThinking}
               </label>
             </div>
 
@@ -645,7 +654,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 <input
                   value={mcpName}
                   onChange={(e) => setMcpName(e.target.value)}
-                  placeholder="Name (e.g. filesystem)"
+                  placeholder={dict.mcpNamePlaceholder}
                   required
                   className="rounded-lg border hairline px-2.5 py-1.5 font-mono text-xs outline-none"
                   style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
@@ -656,14 +665,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   className="rounded-lg border hairline px-2.5 py-1.5 text-xs outline-none"
                   style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
                 >
-                  <option value="read_only">read_only</option>
-                  <option value="local_write">local_write</option>
-                  <option value="external_side_effect">external_side_effect (HITL)</option>
+                  <option value="read_only">{dict.mcpTierReadOnly}</option>
+                  <option value="local_write">{dict.mcpTierLocalWrite}</option>
+                  <option value="external_side_effect">{dict.mcpTierExternalHitl}</option>
                 </select>
                 <input
                   value={mcpCommand}
                   onChange={(e) => setMcpCommand(e.target.value)}
-                  placeholder="Command (e.g. npx or uvx)"
+                  placeholder={dict.mcpCommandPlaceholder}
                   required
                   className="rounded-lg border hairline px-2.5 py-1.5 font-mono text-xs outline-none"
                   style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
@@ -671,7 +680,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 <input
                   value={mcpArgs}
                   onChange={(e) => setMcpArgs(e.target.value)}
-                  placeholder="Args (space separated)"
+                  placeholder={dict.mcpArgsPlaceholder}
                   className="rounded-lg border hairline px-2.5 py-1.5 font-mono text-xs outline-none"
                   style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
                 />
@@ -679,7 +688,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               <input
                 value={mcpDesc}
                 onChange={(e) => setMcpDesc(e.target.value)}
-                placeholder="Short description"
+                placeholder={dict.mcpDescPlaceholder}
                 className="w-full rounded-lg border hairline px-2.5 py-1.5 text-xs outline-none"
                 style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
               />
@@ -706,7 +715,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <div className="mt-3 space-y-2 text-xs">
             {Object.keys(mcpConfigs).length === 0 ? (
               <div className="rounded-xl border border-dashed hairline p-4 text-center" style={{ color: 'var(--text-muted)' }}>
-                0 MCP configured · 0 MiB idle RAM
+                {dict.mcpEmptyState}
               </div>
             ) : (
               Object.entries(mcpConfigs).map(([name, cfg]) => {
@@ -770,7 +779,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <div className="mt-3 max-h-64 space-y-2 overflow-y-auto scrollbar-thin text-xs">
             {skills.length === 0 ? (
               <div className="rounded-xl border border-dashed hairline p-4 text-center" style={{ color: 'var(--text-muted)' }}>
-                Drop pure Markdown SKILL.md folders into ~/.nova/skills/
+                {dict.skillsEmptyState}
               </div>
             ) : (
               skills.map((sk) => (
@@ -805,15 +814,24 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <table className="w-full text-left text-xs">
             <thead className="border-b hairline text-[11px]" style={{ color: 'var(--text-muted)' }}>
               <tr>
-                <th className="py-2 pr-4">Routine</th>
-                <th className="py-2 pr-4">Schedule</th>
-                <th className="py-2 pr-4">Lane</th>
-                <th className="py-2 pr-4">Status</th>
-                <th className="py-2 text-right">Actions</th>
+                <th className="py-2 pr-4">{dict.colRoutine}</th>
+                <th className="py-2 pr-4">{dict.colSchedule}</th>
+                <th className="py-2 pr-4">{dict.colLane}</th>
+                <th className="py-2 pr-4">{dict.colStatus}</th>
+                <th className="py-2 text-right">{dict.colActions}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {jobs.map((j) => (
+              {jobs.map((rawJob) => {
+                const j = localizeJob(rawJob, locale);
+                const statusBadge = !j.enabled
+                  ? dict.paused
+                  : j.last_status === 'ok_manual'
+                    ? dict.statusOkManual
+                    : j.last_status === 'ok'
+                      ? dict.statusOk
+                      : j.last_status || dict.enabled;
+                return (
                 <tr key={j.id}>
                   <td className="py-2.5 pr-4 font-medium" style={{ color: 'var(--text-primary)' }}>
                     {j.name}
@@ -832,7 +850,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         color: j.enabled ? 'var(--accent)' : 'var(--text-muted)',
                       }}
                     >
-                      {j.enabled ? j.last_status || dict.enabled : dict.paused}
+                      {statusBadge}
                     </span>
                   </td>
                   <td className="py-2.5 text-right">
@@ -851,12 +869,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         className="shrink-0 whitespace-nowrap rounded-md border hairline px-2 py-1 text-[11px] hover:bg-white/10"
                         style={{ color: 'var(--text-secondary)' }}
                       >
-                        {j.enabled ? dict.paused : dict.enabled}
+                        {j.enabled ? dict.pauseAction : dict.enableAction}
                       </button>
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -871,15 +890,21 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           </div>
           <div className="mt-3 space-y-1.5" style={{ color: 'var(--text-secondary)' }}>
             <div>
-              Driver:{' '}
+              {dict.sandboxDriver}:{' '}
               <span className="font-mono font-semibold" style={{ color: 'var(--accent)' }}>
                 {health?.sandbox.active_driver}
               </span>{' '}
-              ({health?.sandbox.os} · {health?.sandbox.kernel_enforced ? 'Kernel enforced' : 'Policy guard'})
+              ({health?.sandbox.os} · {health?.sandbox.kernel_enforced ? dict.sandboxKernelEnforced : dict.sandboxPolicyGuard})
             </div>
-            <div>{health?.sandbox.detail}</div>
             <div>
-              Library archive: {delivery?.articles_count ?? 0} · Queued digests:{' '}
+              {locale === 'zh' && health?.sandbox.detail
+                ? health.sandbox.kernel_enforced
+                  ? 'Linux Landlock LSM 与 PR_SET_NO_NEW_PRIVS 内核子进程沙箱已生效'
+                  : '应用层规范路径守卫与 taintgate 污点门控已生效（Linux 5.13+/6.8 主机自动启用内核 Landlock）'
+                : health?.sandbox.detail}
+            </div>
+            <div>
+              {dict.sandboxArchiveLabel}: {delivery?.articles_count ?? 0} · {dict.sandboxQueuedDigests}:{' '}
               {delivery?.pending_weixin_digests.length ?? 0}
             </div>
           </div>
@@ -896,14 +921,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               onClick={() => void onRefreshAll()}
               className="rounded-md p-1 hover:bg-white/10"
               style={{ color: 'var(--text-muted)' }}
-              aria-label="Refresh"
+              aria-label={dict.refresh}
+              title={dict.refresh}
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </button>
           </div>
           <div className="mt-3 max-h-40 overflow-y-auto scrollbar-thin">
             {traces.length === 0 ? (
-              <div style={{ color: 'var(--text-muted)' }}>No turns recorded yet.</div>
+              <div style={{ color: 'var(--text-muted)' }}>{dict.tracesEmpty}</div>
             ) : (
               <table className="w-full text-left font-mono text-[11px]">
                 <tbody>
@@ -916,10 +942,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                         {t.status}
                       </td>
                       <td className="py-1.5 pr-2" style={{ color: 'var(--text-muted)' }}>
-                        {t.prompt_tokens} in
+                        {t.prompt_tokens} {dict.tracesTokensIn}
                       </td>
                       <td className="py-1.5 text-right" style={{ color: 'var(--accent)' }}>
-                        {t.cache_hit_pct}% cache
+                        {t.cache_hit_pct}% {dict.tracesCacheLabel}
                       </td>
                     </tr>
                   ))}

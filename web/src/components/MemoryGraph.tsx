@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw, ShieldCheck, Sparkles, ZoomIn, ZoomOut, Layers } from 'lucide-react';
-import type { Dict } from '../i18n';
+import { localizeHit, localizeKindBadge, type Dict, type Locale } from '../i18n';
 import type { GraphNodeView, GraphSnapshot, RecallSignalBreakdown } from '../types';
 
 interface MemoryGraphProps {
@@ -9,6 +9,7 @@ interface MemoryGraphProps {
   onSelectNode: (node: GraphNodeView) => void;
   selectedNodeId: string | null;
   theme: 'dark' | 'light';
+  locale: Locale;
   showXRay: boolean;
   dict: Dict;
 }
@@ -27,12 +28,25 @@ interface SimNode {
 const VIEW_W = 860;
 const VIEW_H = 440;
 
+function truncateVisual(text: string, maxUnits: number): string {
+  let units = 0;
+  let out = '';
+  for (const ch of text) {
+    const w = ch.charCodeAt(0) > 0x2e80 ? 2 : 1;
+    if (units + w > maxUnits) return `${out.trimEnd()}…`;
+    out += ch;
+    units += w;
+  }
+  return text;
+}
+
 export const MemoryGraph: React.FC<MemoryGraphProps> = ({
   graph,
   activeHits,
   onSelectNode,
   selectedNodeId,
   theme,
+  locale,
   showXRay,
   dict,
 }) => {
@@ -301,7 +315,8 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            aria-label="Zoom out"
+            aria-label={dict.zoomOut}
+            title={dict.zoomOut}
             onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.15).toFixed(2))))}
             className="rounded-lg border hairline p-1.5 transition hover:bg-white/10"
             style={{ color: 'var(--text-secondary)' }}
@@ -310,7 +325,8 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
           </button>
           <button
             type="button"
-            aria-label="Zoom in"
+            aria-label={dict.zoomIn}
+            title={dict.zoomIn}
             onClick={() => setZoom((z) => Math.min(2.1, Number((z + 0.15).toFixed(2))))}
             className="rounded-lg border hairline p-1.5 transition hover:bg-white/10"
             style={{ color: 'var(--text-secondary)' }}
@@ -390,9 +406,9 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
                     </>
                   )}
                   <rect
-                    x={px - 38}
+                    x={px - 44}
                     y={py - 11}
-                    width={76}
+                    width={88}
                     height={22}
                     rx={11}
                     fill={
@@ -421,7 +437,7 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
                     fontWeight={tp.active ? '600' : '400'}
                     fill={tp.active ? accent : isDark ? '#9ca3af' : '#4b5563'}
                   >
-                    #{tp.label.length > 7 ? `${tp.label.slice(0, 6)}…` : tp.label}
+                    #{truncateVisual(tp.label, 11)}
                   </text>
                 </g>
               );
@@ -504,11 +520,12 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
                     ? '#121622'
                     : '#ffffff';
 
+              const kindLabel = localizeKindBadge(node.kind, dict);
               const badgeText = isL2
-                ? 'CONTEXT SCENE'
+                ? dict.graphBadgeScene
                 : node.decay_exempt
-                  ? `SAFEGUARD · ${node.kind.toUpperCase()}`
-                  : node.kind.toUpperCase();
+                  ? `${dict.graphBadgeSafeguard} · ${kindLabel}`
+                  : kindLabel;
 
               return (
                 <g
@@ -567,11 +584,11 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
                   <text
                     x={13}
                     y={41}
-                    fontSize="12.5"
+                    fontSize="12"
                     fontWeight="600"
                     fill={isDark ? '#f4f4f6' : '#151821'}
                   >
-                    {node.label.length > 14 ? `${node.label.slice(0, 13)}…` : node.label}
+                    {truncateVisual(node.label, isL2 ? 27 : 22)}
                   </text>
                   <text
                     x={13}
@@ -583,7 +600,7 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
                       ? `${node.layer} · salience ${node.salience.toFixed(2)}`
                       : node.decay_exempt
                         ? dict.pinnedSafeguard
-                        : node.summary.slice(0, 18) + (node.summary.length > 18 ? '…' : '')}
+                        : truncateVisual(node.summary, isL2 ? 32 : 25)}
                   </text>
                 </g>
               );
@@ -603,7 +620,9 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
             <span>{dict.memoryMatchesTitle}</span>
           </div>
           <div className="grid gap-2 md:grid-cols-2">
-            {activeHits.map((hit) => (
+            {activeHits.map((rawHit) => {
+              const hit = localizeHit(rawHit, locale);
+              return (
               <div
                 key={hit.target_uri}
                 className="nova-elevated rounded-xl px-3 py-2 text-xs"
@@ -616,7 +635,11 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
                     className="shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px]"
                     style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
                   >
-                    {showXRay ? hit.final_score.toFixed(4) : hit.layer === 'L2' ? 'Scene' : 'Memory'}
+                    {showXRay
+                      ? hit.final_score.toFixed(4)
+                      : hit.layer === 'L2'
+                        ? dict.sceneBadge
+                        : dict.memoryBadge}
                   </span>
                 </div>
                 {showXRay && (
@@ -631,7 +654,8 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

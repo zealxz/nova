@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   FileText,
@@ -11,9 +11,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api } from '../api';
-import { DEMO_RECALL_PRESETS, type Dict, type Locale } from '../i18n';
+import {
+  DEMO_RECALL_PRESETS,
+  localizeAtom,
+  localizeGraphSnapshot,
+  localizeSupersession,
+  type Dict,
+  type Locale,
+} from '../i18n';
 import type {
-  GraphNodeView,
   GraphSnapshot,
   HotFileEntry,
   MemoryAtom,
@@ -57,8 +63,29 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
   const [recallInput, setRecallInput] = useState(presets[0]);
   const [recallOutcome, setRecallOutcome] = useState<RecallOutcome | null>(null);
   const [recallLoading, setRecallLoading] = useState(false);
-  const [selectedNode, setSelectedNode] = useState<GraphNodeView | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [reflectNotice, setReflectNotice] = useState('');
+
+  useEffect(() => {
+    const allPresets = [...DEMO_RECALL_PRESETS.en, ...DEMO_RECALL_PRESETS.zh];
+    setRecallInput((prev) => {
+      if (!prev.trim() || allPresets.includes(prev)) {
+        return DEMO_RECALL_PRESETS[locale][0];
+      }
+      return prev;
+    });
+  }, [locale]);
+
+  const localizedGraph = useMemo(() => localizeGraphSnapshot(graph, locale), [graph, locale]);
+  const localizedAtoms = useMemo(() => atoms.map((a) => localizeAtom(a, locale)), [atoms, locale]);
+  const localizedSupersessions = useMemo(
+    () => supersessions.map((s) => localizeSupersession(s, locale)),
+    [supersessions, locale]
+  );
+  const selectedNode = useMemo(
+    () => (selectedNodeId ? localizedGraph.nodes.find((n) => n.id === selectedNodeId) ?? null : null),
+    [localizedGraph.nodes, selectedNodeId]
+  );
 
   // Create Memory Modal
   const [showCreate, setShowCreate] = useState(false);
@@ -129,7 +156,7 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
   };
 
   const selectedAtom = selectedNode
-    ? atoms.find((a) => a.id === selectedNode.id) ?? null
+    ? localizedAtoms.find((a) => a.id === selectedNode.id) ?? null
     : null;
 
   const startEditingNode = () => {
@@ -153,19 +180,13 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
       decay_exempt: editPin,
     });
     setEditing(false);
-    setSelectedNode({
-      ...selectedNode,
-      label: editSubject,
-      summary: editContent,
-      decay_exempt: editPin,
-    });
     await onRefreshAll();
   };
 
   const handleDeleteNode = async () => {
     if (!selectedNode) return;
     await api.deleteAtom(selectedNode.id);
-    setSelectedNode(null);
+    setSelectedNodeId(null);
     setEditing(false);
     await onRefreshAll();
   };
@@ -246,15 +267,15 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
                 className="rounded-lg border hairline px-2.5 py-1.5 text-xs outline-none"
                 style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
               >
-                <option value="constraint">Safeguard / Constraint</option>
-                <option value="preference">Preference</option>
-                <option value="fact">Fact</option>
-                <option value="foresight">Upcoming Reminder</option>
+                <option value="constraint">{dict.memKindConstraint}</option>
+                <option value="preference">{dict.memKindPreference}</option>
+                <option value="fact">{dict.memKindFact}</option>
+                <option value="foresight">{dict.memKindForesight}</option>
               </select>
               <input
                 value={newSubject}
                 onChange={(e) => setNewSubject(e.target.value)}
-                placeholder="Title / Topic"
+                placeholder={dict.memTitlePlaceholder}
                 required
                 className="rounded-lg border hairline px-2.5 py-1.5 text-xs outline-none sm:col-span-2"
                 style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
@@ -264,7 +285,7 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
               rows={2}
               value={newContent}
               onChange={(e) => setNewContent(e.target.value)}
-              placeholder="What should Nova always remember?"
+              placeholder={dict.memContentPlaceholder}
               required
               className="w-full rounded-lg border hairline px-2.5 py-1.5 text-xs outline-none"
               style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
@@ -273,7 +294,7 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
               <input
                 value={newTags}
                 onChange={(e) => setNewTags(e.target.value)}
-                placeholder="Tags (comma separated)"
+                placeholder={dict.memTagsPlaceholder}
                 className="flex-1 rounded-lg border hairline px-2.5 py-1.5 text-xs outline-none"
                 style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
               />
@@ -379,14 +400,15 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
 
       {/* Interactive Force-Directed Physics Living Memory Graph */}
       <MemoryGraph
-        graph={graph}
+        graph={localizedGraph}
         activeHits={recallOutcome?.hits ?? lastTurnHits}
         selectedNodeId={selectedNode?.id ?? null}
         onSelectNode={(n) => {
-          setSelectedNode(n);
+          setSelectedNodeId(n.id);
           setEditing(false);
         }}
         theme={theme}
+        locale={locale}
         showXRay={showXRay}
         dict={dict}
       />
@@ -439,7 +461,7 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
                 <input
                   value={editTags}
                   onChange={(e) => setEditTags(e.target.value)}
-                  placeholder="Tags"
+                  placeholder={dict.memTagsPlaceholder}
                   className="w-full rounded-lg border hairline px-2.5 py-1.5 text-xs outline-none"
                   style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
                 />
@@ -512,12 +534,12 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
             <span>{dict.historyLogTitle}</span>
           </div>
           <div className="mt-3 space-y-2">
-            {supersessions.length === 0 ? (
+            {localizedSupersessions.length === 0 ? (
               <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 {dict.historyLogEmpty}
               </div>
             ) : (
-              supersessions.map((s) => (
+              localizedSupersessions.map((s) => (
                 <div key={s.id} className="nova-elevated rounded-xl p-2.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px]">
                     <span className="break-all font-medium" style={{ color: 'var(--amber)' }}>
@@ -594,7 +616,7 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
               />
             </div>
             <span className="font-mono text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              {currentHotChars} / {currentHotMax} chars
+              {currentHotChars} / {currentHotMax} {dict.charsUnit}
             </span>
             {hotSavedNotice && (
               <span style={{ color: 'var(--accent)' }}>{hotSavedNotice}</span>

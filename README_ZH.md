@@ -32,14 +32,14 @@
 
 ---
 
-## 实测工程指标（v0.2.0）
+## 实测工程指标（v0.2.1）
 
 以下数据均采集自 `release` 编译产物（`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`）与单机 VPS 真实运行环境（`Ubuntu 24.04`，`2 vCPU / 3.6 GiB RAM`，`Linux 6.8`）：
 
 | 指标 | 实测结果 | 验证方法 |
 | :--- | :--- | :--- |
 | **Linux 运行态常驻内存（RSS）** | **10.3 MiB 空闲 / 11.8 MiB 活跃** | `systemd --user` 实跑 `nova.service` 后通过 `ps -o rss` 采集 |
-| **单文件可执行体大小**（含内置 Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`） | **10.02 MiB**（Windows x86_64）/ **~11 MiB**（Linux x86_64） | `cargo build --release -p nova-cli` |
+| **单文件可执行体大小**（含内置 Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`） | **10.02 MiB**（Windows x86_64）/ **11.75 MiB**（Linux x86_64） | `cargo build --release -p nova-cli` |
 | **四路并行记忆召回精度与延迟** | **6 / 6（100.0%）**，**p50 < 1 ms**，**p95 < 1 ms** | `nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict` |
 | **闲置 MCP 常驻开销** | **0 进程 / 0 MiB** | 两阶段懒加载 MCP 进程池（`LazyMcpPool`）+ 空闲自动回收 |
 | **内核文件系统沙箱** | **`kernel_enforced: true`**（`linux_landlock`） | Linux 6.8 下通过 `nova doctor` 验证，启用 `PR_SET_NO_NEW_PRIVS` |

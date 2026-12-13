@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, ChevronRight, Cpu, Sparkles } from 'lucide-react';
-import type { Dict } from '../i18n';
+import { localizeHit, type Dict, type Locale } from '../i18n';
 import type { RecallSignalBreakdown } from '../types';
 
 interface TurnXRayProps {
@@ -10,6 +10,7 @@ interface TurnXRayProps {
   cacheHitPct: number;
   reasoning?: string | null;
   showXRay: boolean;
+  locale: Locale;
   dict: Dict;
 }
 
@@ -19,6 +20,7 @@ export const TurnXRayPanel: React.FC<TurnXRayProps> = ({
   cacheHitPct,
   reasoning,
   showXRay,
+  locale,
   dict,
 }) => {
   const [open, setOpen] = useState(false);
@@ -68,7 +70,9 @@ export const TurnXRayPanel: React.FC<TurnXRayProps> = ({
             <div className="space-y-2.5 p-3">
               {hits.length > 0 && (
                 <div className="space-y-1.5">
-                  {hits.map((h) => (
+                  {hits.map((raw) => {
+                    const h = localizeHit(raw, locale);
+                    return (
                     <div
                       key={h.target_uri}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[11px]"
@@ -83,11 +87,12 @@ export const TurnXRayPanel: React.FC<TurnXRayProps> = ({
                         </span>
                       ) : (
                         <span className="text-[10px]" style={{ color: 'var(--accent)' }}>
-                          {h.layer === 'L2' ? 'Scene' : 'Memory'}
+                          {h.layer === 'L2' ? dict.sceneBadge : dict.memoryBadge}
                         </span>
                       )}
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 

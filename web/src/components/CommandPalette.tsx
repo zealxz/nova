@@ -66,56 +66,56 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'nav-chat',
         label: dict.navWorkspace,
-        group: 'Navigate',
+        group: dict.cmdGroupNavigate,
         icon: <MessageSquare className="h-3.5 w-3.5" />,
         action: () => onJumpTab('workspace'),
       },
       {
         id: 'nav-brain',
         label: dict.navBrain,
-        group: 'Navigate',
+        group: dict.cmdGroupNavigate,
         icon: <Brain className="h-3.5 w-3.5" />,
         action: () => onJumpTab('brain'),
       },
       {
         id: 'nav-reader',
         label: dict.navReader,
-        group: 'Navigate',
+        group: dict.cmdGroupNavigate,
         icon: <BookOpen className="h-3.5 w-3.5" />,
         action: () => onJumpTab('reader'),
       },
       {
         id: 'nav-settings',
         label: dict.navSettings,
-        group: 'Navigate',
+        group: dict.cmdGroupNavigate,
         icon: <Activity className="h-3.5 w-3.5" />,
         action: () => onJumpTab('system'),
       },
       {
         id: 'act-branch',
         label: dict.newBranch,
-        group: 'Actions',
+        group: dict.cmdGroupActions,
         icon: <Plus className="h-3.5 w-3.5" />,
         action: onNewThread,
       },
       {
         id: 'act-theme',
-        label: theme === 'dark' ? 'Switch to Warm Paper Light' : 'Switch to Obsidian Dark',
-        group: 'Preferences',
+        label: theme === 'dark' ? dict.cmdSwitchToLight : dict.cmdSwitchToDark,
+        group: dict.cmdGroupPrefs,
         icon: theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />,
         action: onToggleTheme,
       },
       {
         id: 'act-locale',
         label: locale === 'zh' ? 'Switch UI to English' : '切换界面为简体中文',
-        group: 'Preferences',
+        group: dict.cmdGroupPrefs,
         icon: <Globe className="h-3.5 w-3.5" />,
         action: onToggleLocale,
       },
       {
         id: 'act-xray',
-        label: `${dict.devXrayMode}: ${showXRay ? 'ON → OFF' : 'OFF → ON'}`,
-        group: 'Preferences',
+        label: `${dict.devXrayMode}: ${showXRay ? dict.cmdOnToOff : dict.cmdOffToOn}`,
+        group: dict.cmdGroupPrefs,
         icon: <Sparkles className="h-3.5 w-3.5" />,
         action: onToggleXRay,
       },
@@ -123,8 +123,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     for (const m of models) {
       base.push({
         id: `model-${m.id}`,
-        label: `Switch Model → ${m.label}`,
-        group: 'Models',
+        label: `${dict.cmdSwitchModelPrefix} ${m.label}`,
+        group: dict.cmdGroupModels,
         icon: <Cpu className="h-3.5 w-3.5" />,
         action: () => onSelectModel(m.id),
       });
@@ -351,7 +351,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               <input
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
-                placeholder="Model ID (e.g. gpt-4.1, glm-5.4, claude-sonnet-4-20250514, qwen3:14b)"
+                placeholder={dict.onboardModelPlaceholder}
                 required
                 className="w-full rounded-xl border hairline px-3 py-2 font-mono text-xs outline-none focus:border-teal-400"
                 style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
@@ -359,7 +359,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               <input
                 value={baseUrl}
                 onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder="Base URL"
+                placeholder={dict.onboardBaseUrlPlaceholder}
                 required
                 className="w-full rounded-xl border hairline px-3 py-2 font-mono text-xs outline-none focus:border-teal-400"
                 style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
@@ -369,7 +369,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   type="password"
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="API Key (stored strictly in ~/.nova/.env 0600)"
+                  placeholder={dict.onboardApiKeyPlaceholder}
                   className="w-full rounded-xl border hairline px-3 py-2 font-mono text-xs outline-none focus:border-teal-400"
                   style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
                 />

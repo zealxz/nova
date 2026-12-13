@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   XCircle,
 } from 'lucide-react';
-import type { Dict } from '../i18n';
+import { localizeProposal, type Dict, type Locale } from '../i18n';
 import type { Artifact, L3Proposal, PendingApproval } from '../types';
 import { MarkdownArticle } from './MarkdownArticle';
 import { MermaidDiagram } from './MermaidDiagram';
@@ -20,6 +20,7 @@ interface ArtifactCanvasProps {
   approvals: PendingApproval[];
   proposals: L3Proposal[];
   theme: 'dark' | 'light';
+  locale: Locale;
   dict: Dict;
   onDecideApproval: (id: string, approved: boolean) => void;
   onResolveProposal: (id: string, approved: boolean) => void;
@@ -30,6 +31,7 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
   approvals,
   proposals,
   theme,
+  locale,
   dict,
   onDecideApproval,
   onResolveProposal,
@@ -37,7 +39,9 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
   const [viewMode, setViewMode] = useState<'preview' | 'source'>('preview');
   const [copied, setCopied] = useState(false);
 
-  const pendingProposals = proposals.filter((p) => p.status === 'pending');
+  const pendingProposals = proposals
+    .filter((p) => p.status === 'pending')
+    .map((p) => localizeProposal(p, locale));
 
   const handleCopy = async () => {
     if (!artifact) return;
@@ -219,7 +223,7 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
                   {artifact.content}
                 </pre>
               ) : artifact.kind === 'mermaid' ? (
-                <MermaidDiagram code={artifact.content} theme={theme} />
+                <MermaidDiagram code={artifact.content} theme={theme} dict={dict} />
               ) : artifact.kind === 'html' ? (
                 <iframe
                   title={artifact.title}
@@ -228,7 +232,7 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
                   className="h-96 w-full rounded-lg border hairline bg-white"
                 />
               ) : (
-                <MarkdownArticle markdown={artifact.content} theme={theme} />
+                <MarkdownArticle markdown={artifact.content} theme={theme} dict={dict} />
               )}
             </div>
           </motion.div>

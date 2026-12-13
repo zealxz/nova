@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
@@ -39,6 +39,8 @@ import {
   DEMO_RECALL_PRESETS,
   detectInitialLocale,
   getDict,
+  localizeArticle,
+  localizeArticleCategory,
   type Locale,
 } from './i18n';
 import type {
@@ -131,6 +133,14 @@ export const App: React.FC = () => {
 
   const dict = getDict(locale);
   const activeModel = models.find((m) => m.id === activeModelId) ?? models[0] ?? null;
+  const localizedArticles = useMemo(
+    () => articles.map((a) => localizeArticle(a, locale)),
+    [articles, locale]
+  );
+  const localizedActiveArticle = useMemo(
+    () => (activeArticle ? localizeArticle(activeArticle, locale) : null),
+    [activeArticle, locale]
+  );
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -645,8 +655,8 @@ export const App: React.FC = () => {
           <div className="flex items-center gap-1 md:grid md:grid-cols-3">
             <button
               type="button"
-              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+              aria-label={theme === 'dark' ? dict.switchToLight : dict.switchToDark}
+              title={theme === 'dark' ? dict.switchToLight : dict.switchToDark}
               onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
               className="flex items-center justify-center rounded-xl border hairline p-2 transition hover:bg-white/10"
               style={{ color: 'var(--text-secondary)' }}
@@ -655,7 +665,7 @@ export const App: React.FC = () => {
             </button>
             <button
               type="button"
-              aria-label="Toggle language"
+              aria-label={dict.toggleLanguage}
               title="EN / 中文"
               onClick={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
               className="flex items-center justify-center gap-1 rounded-xl border hairline px-2 py-2 text-[11px] font-semibold transition hover:bg-white/10"
@@ -687,7 +697,7 @@ export const App: React.FC = () => {
             className="nova-elevated hidden rounded-xl p-3 text-left text-[11px] transition hover:border-teal-400 md:block"
           >
             <div className="flex items-center justify-between">
-              <span style={{ color: 'var(--text-muted)' }}>Model</span>
+              <span style={{ color: 'var(--text-muted)' }}>{dict.modelLabel}</span>
               <span
                 className="inline-block h-1.5 w-1.5 rounded-full"
                 style={{
@@ -925,12 +935,14 @@ export const App: React.FC = () => {
                                 cacheHitPct={lastCachePct}
                                 reasoning={m.reasoning_content}
                                 showXRay={showXRay}
+                                locale={locale}
                                 dict={dict}
                               />
                             )}
                           <MarkdownArticle
                             markdown={m.content}
                             theme={theme}
+                            dict={dict}
                             onOpenMermaid={handleOpenMermaidInCanvas}
                           />
                           <div
@@ -993,7 +1005,7 @@ export const App: React.FC = () => {
                       )}
                       {streamText && (
                         <div>
-                          <MarkdownArticle markdown={streamText} theme={theme} />
+                          <MarkdownArticle markdown={streamText} theme={theme} dict={dict} />
                           <span className="streaming-caret" />
                         </div>
                       )}
@@ -1029,6 +1041,7 @@ export const App: React.FC = () => {
                             hits={lastTurnHits}
                             cacheHitPct={0}
                             showXRay={showXRay}
+                            locale={locale}
                             dict={dict}
                           />
                         </div>
@@ -1107,7 +1120,7 @@ export const App: React.FC = () => {
                         </button>
 
                         <select
-                          aria-label="Model Selector"
+                          aria-label={dict.modelLabel}
                           value={activeModelId}
                           onChange={(e) => setActiveModelId(e.target.value)}
                           className="max-w-[180px] truncate rounded-lg border hairline px-2 py-1 font-mono text-[11px] outline-none"
@@ -1172,6 +1185,7 @@ export const App: React.FC = () => {
                   approvals={approvals}
                   proposals={proposals}
                   theme={theme}
+                  locale={locale}
                   dict={dict}
                   onDecideApproval={async (id, ok) => {
                     await api.decideApproval(id, ok);
@@ -1219,6 +1233,7 @@ export const App: React.FC = () => {
                           approvals={approvals}
                           proposals={proposals}
                           theme={theme}
+                          locale={locale}
                           dict={dict}
                           onDecideApproval={async (id, ok) => {
                             await api.decideApproval(id, ok);
@@ -1274,10 +1289,10 @@ export const App: React.FC = () => {
             >
               <aside className="nova-rail scrollbar-thin border-b p-3 md:overflow-y-auto md:border-r md:border-b-0">
                 <div className="mb-2 px-2 text-xs font-semibold">
-                  {dict.readerTitle} ({articles.length})
+                  {dict.readerTitle} ({localizedArticles.length})
                 </div>
                 <div className="space-y-1.5">
-                  {articles.map((art) => (
+                  {localizedArticles.map((art) => (
                     <button
                       key={art.id}
                       type="button"
@@ -1285,16 +1300,16 @@ export const App: React.FC = () => {
                       className="w-full rounded-xl border p-3 text-left transition"
                       style={{
                         borderColor:
-                          activeArticle?.id === art.id ? 'var(--accent)' : 'var(--border-hairline)',
+                          localizedActiveArticle?.id === art.id ? 'var(--accent)' : 'var(--border-hairline)',
                         backgroundColor:
-                          activeArticle?.id === art.id ? 'var(--accent-soft)' : 'var(--bg-elevated)',
+                          localizedActiveArticle?.id === art.id ? 'var(--accent-soft)' : 'var(--bg-elevated)',
                       }}
                     >
                       <div
                         className="font-mono text-[10px] uppercase"
                         style={{ color: 'var(--accent)' }}
                       >
-                        {art.category}
+                        {localizeArticleCategory(art.category, locale)}
                       </div>
                       <div className="mt-0.5 text-xs font-semibold">{art.title}</div>
                       <div
@@ -1309,21 +1324,22 @@ export const App: React.FC = () => {
               </aside>
 
               <article className="scrollbar-thin overflow-y-auto p-6 md:p-10">
-                {activeArticle ? (
+                {localizedActiveArticle ? (
                   <div className="mx-auto max-w-2xl">
                     <div
                       className="font-mono text-xs uppercase"
                       style={{ color: 'var(--accent)' }}
                     >
-                      {activeArticle.category} · {activeArticle.created_at.slice(0, 10)}
+                      {localizeArticleCategory(localizedActiveArticle.category, locale)} · {localizedActiveArticle.created_at.slice(0, 10)}
                     </div>
                     <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-                      {activeArticle.title}
+                      {localizedActiveArticle.title}
                     </h1>
                     <div className="mt-6">
                       <MarkdownArticle
-                        markdown={activeArticle.markdown_body}
+                        markdown={localizedActiveArticle.markdown_body}
                         theme={theme}
+                        dict={dict}
                         onOpenMermaid={handleOpenMermaidInCanvas}
                       />
                     </div>
@@ -1361,6 +1377,7 @@ export const App: React.FC = () => {
                 delivery={delivery}
                 traces={traces}
                 onRefreshAll={loadAll}
+                locale={locale}
                 dict={dict}
               />
             </motion.div>

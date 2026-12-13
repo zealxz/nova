@@ -525,7 +525,7 @@
       const I18N = {
         en: {
           langSwitch: '中文',
-          heroBadge: 'v0.2.0 · Rust 2024 Single Binary · Zero Runtime Bloat',
+          heroBadge: 'v0.2.1 · Rust 2024 Single Binary · Zero Runtime Bloat',
           heroTitle: 'A 12 MiB Personal AI Companion with Living Memory',
           heroLead:
             'One binary bundles a 4-tier bi-temporal memory engine (SQLite FTS5 + sqlite-vec), Linux Landlock sandbox, 7-provider model hot-switcher, and embedded Web Studio PWA — zero Python or Node required at runtime.',
@@ -602,7 +602,7 @@
         },
         zh: {
           langSwitch: 'EN',
-          heroBadge: 'v0.2.0 · Rust 2024 单二进制 · 运行期零膨胀',
+          heroBadge: 'v0.2.1 · Rust 2024 单二进制 · 运行期零膨胀',
           heroTitle: '12 MiB 常驻的个人 AI 伙伴与活体记忆引擎',
           heroLead:
             '一个单文件可执行体完整集成四层双时态记忆（SQLite FTS5 + sqlite-vec）、Linux Landlock 内核沙箱、7 大模型供应商热切换与内嵌 Nova Studio PWA，运行期零 Python / Node 依赖。',
@@ -680,13 +680,76 @@
       };
 
       const PROVIDERS = [
-        { id: 'zai', name: 'Z.AI GLM', model: 'glm-5.4 / glm-5-turbo', protocol: 'OpenAI Chat + Preserved Reasoning', note: 'Keeps reasoning_content across turns and controls depth via reasoning_effort.' },
-        { id: 'openai', name: 'OpenAI', model: 'gpt-5 / gpt-4.1 / o4-mini', protocol: 'OpenAI Chat & Responses + Vision', note: 'Full streaming SSE, tool calling, multimodal image_url, and Prompt Cache telemetry.' },
-        { id: 'anthropic', name: 'Anthropic', model: 'claude-sonnet-4 / haiku', protocol: 'Native Anthropic Messages + Ephemeral Cache', note: 'Automatic ephemeral cache_control on static Hot system prefix + base64 image blocks.' },
-        { id: 'gemini', name: 'Gemini', model: 'gemini-2.5-pro / flash', protocol: 'OpenAI-Compatible Endpoint + Vision', note: 'Plug directly into Google AI Studio OpenAI compatibility endpoint.' },
-        { id: 'deepseek', name: 'DeepSeek', model: 'deepseek-reasoner / chat', protocol: 'OpenAI Chat + Reasoning', note: 'Supports streaming reasoning deltas with collapsible calm Thinking Shimmer.' },
-        { id: 'openrouter', name: 'OpenRouter', model: 'Any 200+ Models', protocol: 'Unified OpenRouter API', note: 'Route across top cloud models with a single API key.' },
-        { id: 'ollama', name: 'Ollama Local', model: 'qwen3:14b / llama3.3', protocol: 'Localhost · Zero API Key', note: '100% private offline companion running against http://127.0.0.1:11434/v1.' }
+        {
+          id: 'zai',
+          name: 'Z.AI GLM',
+          model: 'glm-5.4 / glm-5-turbo',
+          protocol: { en: 'OpenAI Chat + Preserved Reasoning', zh: 'OpenAI Chat 协议 · 保留完整思考链' },
+          note: {
+            en: 'Keeps reasoning_content across turns and controls depth via reasoning_effort.',
+            zh: '跨轮保留 reasoning_content 推理链，支持通过 reasoning_effort 调节思考强度。'
+          }
+        },
+        {
+          id: 'openai',
+          name: 'OpenAI',
+          model: 'gpt-5 / gpt-4.1 / o4-mini',
+          protocol: { en: 'OpenAI Chat & Responses + Vision', zh: 'OpenAI Chat / Responses · 支持多模态图像' },
+          note: {
+            en: 'Full streaming SSE, tool calling, multimodal image_url, and Prompt Cache telemetry.',
+            zh: '完整支持 SSE 流式输出、工具调用、多模态图片输入与 Prompt Cache 命中统计。'
+          }
+        },
+        {
+          id: 'anthropic',
+          name: 'Anthropic',
+          model: 'claude-sonnet-4 / haiku',
+          protocol: { en: 'Native Anthropic Messages + Ephemeral Cache', zh: '原生 Anthropic Messages · 临时缓存前缀' },
+          note: {
+            en: 'Automatic ephemeral cache_control on static Hot system prefix + base64 image blocks.',
+            zh: '静态核心提示词自动挂载 ephemeral cache_control，支持 base64 图像块输入。'
+          }
+        },
+        {
+          id: 'gemini',
+          name: 'Gemini',
+          model: 'gemini-2.5-pro / flash',
+          protocol: { en: 'OpenAI-Compatible Endpoint + Vision', zh: 'OpenAI 兼容接口 · 支持视觉输入' },
+          note: {
+            en: 'Plug directly into Google AI Studio OpenAI compatibility endpoint.',
+            zh: '直连 Google AI Studio OpenAI 兼容网关，零代码适配即可启用。'
+          }
+        },
+        {
+          id: 'deepseek',
+          name: 'DeepSeek',
+          model: 'deepseek-reasoner / chat',
+          protocol: { en: 'OpenAI Chat + Reasoning', zh: 'OpenAI Chat · 深度思考流式输出' },
+          note: {
+            en: 'Supports streaming reasoning deltas with collapsible calm Thinking Shimmer.',
+            zh: '流式输出推理过程，默认以柔和折叠态展示，开启开发者透视可查看完整思考链。'
+          }
+        },
+        {
+          id: 'openrouter',
+          name: 'OpenRouter',
+          model: 'Any 200+ Models',
+          protocol: { en: 'Unified OpenRouter API', zh: '统一 OpenRouter 聚合网关' },
+          note: {
+            en: 'Route across top cloud models with a single API key.',
+            zh: '一把 API Key 即可按轮自由路由 200+ 款主流云端模型。'
+          }
+        },
+        {
+          id: 'ollama',
+          name: 'Ollama Local',
+          model: 'qwen3:14b / llama3.3',
+          protocol: { en: 'Localhost · Zero API Key', zh: '本机直连 · 无需 API Key' },
+          note: {
+            en: '100% private offline companion running against http://127.0.0.1:11434/v1.',
+            zh: '直连本机 http://127.0.0.1:11434/v1，实现 100% 离线私有运行。'
+          }
+        }
       ];
 
       const EDGES = [
@@ -694,8 +757,8 @@
         ['scene_backend', 'atom_rust']
       ];
 
-      let lang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
-      let theme = 'dark';
+      let lang = localStorage.getItem('nova_site_locale') === 'zh' ? 'zh' : 'en';
+      let theme = localStorage.getItem('nova_site_theme') === 'light' ? 'light' : 'dark';
       let scenarioIdx = 0;
       let providerIdx = 0;
       let xray = false;
@@ -715,7 +778,11 @@
         document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
         document.documentElement.dataset.theme = theme;
         document.getElementById('langBtn').textContent = t.langSwitch;
-        document.getElementById('themeBtn').textContent = theme === 'dark' ? 'Light' : 'Dark';
+        document.getElementById('themeBtn').textContent =
+          lang === 'zh'
+            ? (theme === 'dark' ? '日间' : '暗夜')
+            : (theme === 'dark' ? 'Light' : 'Dark');
+        document.getElementById('copyInstall').textContent = lang === 'zh' ? '复制' : 'Copy';
         document.getElementById('heroBadge').textContent = t.heroBadge;
         document.getElementById('heroTitle').textContent = t.heroTitle;
         document.getElementById('heroLead').textContent = t.heroLead;
@@ -779,8 +846,8 @@
             <strong>${p.name}</strong>
             <span style="font-family:monospace;color:var(--accent);">${p.model}</span>
           </div>
-          <div style="font-family:monospace;font-size:11px;color:var(--faint);margin-bottom:6px;">${p.protocol}</div>
-          <div style="color:var(--muted);">${p.note}</div>
+          <div style="font-family:monospace;font-size:11px;color:var(--faint);margin-bottom:6px;">${p.protocol[lang]}</div>
+          <div style="color:var(--muted);">${p.note[lang]}</div>
         `;
       }
 
@@ -865,8 +932,16 @@
       });
       svgEl.addEventListener('pointerup', () => { dragging = null; });
 
-      document.getElementById('langBtn').onclick = () => { lang = lang === 'en' ? 'zh' : 'en'; renderAll(); };
-      document.getElementById('themeBtn').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; renderAll(); };
+      document.getElementById('langBtn').onclick = () => {
+        lang = lang === 'en' ? 'zh' : 'en';
+        localStorage.setItem('nova_site_locale', lang);
+        renderAll();
+      };
+      document.getElementById('themeBtn').onclick = () => {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('nova_site_theme', theme);
+        renderAll();
+      };
       document.getElementById('xrayToggle').onclick = () => { xray = !xray; renderAll(); };
       document.getElementById('copyInstall').onclick = async () => {
         const cmd = document.getElementById('installCmd').textContent;

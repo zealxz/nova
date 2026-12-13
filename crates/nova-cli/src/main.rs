@@ -446,17 +446,27 @@ fn build_embedding_provider(
 }
 
 /// Seeds universal anonymized developer + everyday showcase data for `--seed-demo` evaluation & live UI preview.
+/// Uses English as the canonical open-source default while indexing bilingual trigger keywords so both EN and ZH queries hit in < 1 ms.
 fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
     store.retain_atom(NewAtomInput {
         id: Some("atom_allergy_peanut".to_string()),
         kind: AtomKind::Constraint,
-        subject: "严重花生与坚果过敏".to_string(),
-        content: "存在严重花生与树坚果过敏（Peanut & tree-nut allergy）；点餐与食谱推荐必须第一时间提醒避开花生酱、沙爹酱、腰果与碎花生，并向餐厅确认无交叉污染。".to_string(),
-        tags: vec!["饮食".to_string(), "过敏".to_string(), "花生".to_string(), "安全".to_string(), "allergy".to_string(), "peanut".to_string()],
+        subject: "Severe Peanut & Tree-Nut Allergy".to_string(),
+        content: "Severe peanut and tree-nut allergy: always warn against peanut oil, satay sauce, crushed peanuts, and cashews when recommending restaurants or recipes, and remind to verify cross-contamination with the kitchen.".to_string(),
+        tags: vec![
+            "dining".to_string(),
+            "allergy".to_string(),
+            "peanut".to_string(),
+            "safety".to_string(),
+            "饮食".to_string(),
+            "过敏".to_string(),
+            "花生".to_string(),
+            "安全".to_string(),
+        ],
         confidence: 1.0,
         decay_exempt: true,
         visibility: Visibility::Private,
-        valid_from: Some("2025-09-01T00:00:00+08:00".to_string()),
+        valid_from: Some("2025-09-01T00:00:00+00:00".to_string()),
         valid_to: None,
         supersedes_id: None,
         supersede_reason: None,
@@ -465,18 +475,22 @@ fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
     store.retain_atom(NewAtomInput {
         id: Some("atom_backend_v1".to_string()),
         kind: AtomKind::Preference,
-        subject: "默认后端服务架构".to_string(),
-        content: "2025Q4 默认方案：新服务采用 Python FastAPI + Redis 微服务部署。".to_string(),
+        subject: "Default Backend Architecture".to_string(),
+        content: "2025Q4 baseline: build new services as Python FastAPI + Redis microservices."
+            .to_string(),
         tags: vec![
+            "backend".to_string(),
+            "architecture".to_string(),
+            "framework".to_string(),
+            "Python".to_string(),
             "后端".to_string(),
             "架构".to_string(),
             "框架".to_string(),
-            "Python".to_string(),
         ],
         confidence: 0.9,
         decay_exempt: false,
         visibility: Visibility::Shared,
-        valid_from: Some("2025-10-01T00:00:00+08:00".to_string()),
+        valid_from: Some("2025-10-01T00:00:00+00:00".to_string()),
         valid_to: None,
         supersedes_id: None,
         supersede_reason: None,
@@ -485,28 +499,49 @@ fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
     store.retain_atom(NewAtomInput {
         id: Some("atom_backend_v2".to_string()),
         kind: AtomKind::Preference,
-        subject: "默认后端服务架构".to_string(),
-        content: "2026Q2 当前方案：新服务优先采用 Rust Axum + SQLite 单二进制部署，常驻内存控制在 15 MiB 以内，全面淘汰常驻解释型微服务。".to_string(),
-        tags: vec!["后端".to_string(), "架构".to_string(), "框架".to_string(), "Rust".to_string(), "Axum".to_string(), "SQLite".to_string()],
+        subject: "Default Backend Architecture".to_string(),
+        content: "2026Q2 current standard: build new services as a single Rust Axum + SQLite binary targeting < 15 MiB resident RSS, retiring resident interpreted microservices.".to_string(),
+        tags: vec![
+            "backend".to_string(),
+            "architecture".to_string(),
+            "framework".to_string(),
+            "Rust".to_string(),
+            "Axum".to_string(),
+            "SQLite".to_string(),
+            "后端".to_string(),
+            "架构".to_string(),
+            "框架".to_string(),
+        ],
         confidence: 1.0,
         decay_exempt: false,
         visibility: Visibility::Shared,
-        valid_from: Some("2026-04-15T00:00:00+08:00".to_string()),
+        valid_from: Some("2026-04-15T00:00:00+00:00".to_string()),
         valid_to: None,
         supersedes_id: Some("atom_backend_v1".to_string()),
-        supersede_reason: Some("单机内存占用与运维复杂度显著下降，统一切换至 Rust Axum 单二进制".to_string()),
+        supersede_reason: Some(
+            "Single-VPS memory footprint and operational overhead dropped sharply after moving to a single Rust Axum + SQLite binary."
+                .to_string(),
+        ),
         provenance: json!({"source": "demo_seed"}),
     })?;
     store.retain_atom(NewAtomInput {
         id: Some("atom_db_migration_rule".to_string()),
         kind: AtomKind::Constraint,
-        subject: "生产库零锁表索引规则".to_string(),
-        content: "PostgreSQL 生产库大表新增索引必须使用 CREATE INDEX CONCURRENTLY，严禁业务高峰期锁表迁移。".to_string(),
-        tags: vec!["数据库".to_string(), "PostgreSQL".to_string(), "索引".to_string(), "SQL".to_string(), "CONCURRENTLY".to_string()],
+        subject: "Zero-Downtime Postgres Indexing".to_string(),
+        content: "Always use CREATE INDEX CONCURRENTLY when adding indexes to large PostgreSQL production tables; never lock writes during peak traffic.".to_string(),
+        tags: vec![
+            "database".to_string(),
+            "PostgreSQL".to_string(),
+            "index".to_string(),
+            "SQL".to_string(),
+            "CONCURRENTLY".to_string(),
+            "数据库".to_string(),
+            "索引".to_string(),
+        ],
         confidence: 1.0,
         decay_exempt: true,
         visibility: Visibility::Shared,
-        valid_from: Some("2026-01-10T00:00:00+08:00".to_string()),
+        valid_from: Some("2026-01-10T00:00:00+00:00".to_string()),
         valid_to: None,
         supersedes_id: None,
         supersede_reason: None,
@@ -517,16 +552,16 @@ fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
     store.retain_atom(NewAtomInput {
         id: Some("atom_talk_foresight".to_string()),
         kind: AtomKind::Foresight,
-        subject: "下周技术分享前瞻清单".to_string(),
-        content:
-            "下周五技术分享演讲前需提前导出离线版幻灯片，并验证本地回环演示环境以防现场网络抖动。"
-                .to_string(),
+        subject: "Next Week Tech Talk Checklist".to_string(),
+        content: "Export offline PDF slides before next Friday's tech talk and verify the local loopback demo in case venue Wi-Fi drops.".to_string(),
         tags: vec![
+            "talk".to_string(),
+            "slides".to_string(),
+            "presentation".to_string(),
+            "demo".to_string(),
             "技术分享".to_string(),
             "演讲".to_string(),
             "幻灯片".to_string(),
-            "talk".to_string(),
-            "slides".to_string(),
         ],
         confidence: 0.95,
         decay_exempt: false,
@@ -540,47 +575,53 @@ fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
 
     store.upsert_scene(
         "nova://scenes/dining-safety",
-        "饮食与过敏安全场景",
-        "聚餐、菜系推荐或食谱咨询时自动关联严重花生与坚果过敏防护约束。",
-        "1) 永久安全约束：存在严重花生与树坚果过敏；\n2) 点餐提醒：推荐泰国菜、东南亚菜或甜品时必须提醒避开花生酱、沙爹酱、碎花生与腰果，并向餐厅确认无交叉污染。",
+        "Dining & Allergy Safety",
+        "Automatically surfaces severe peanut and tree-nut allergy safeguards during restaurant, cuisine, or recipe discussions.",
+        "1) Pinned Safeguard: severe peanut and tree-nut allergy;\n2) Dining Rule: when suggesting Thai, Southeast Asian dishes, or desserts, proactively warn against peanut oil, satay sauce, crushed peanuts, and cashews, and ask the kitchen about cross-contamination.",
         &["atom_allergy_peanut".to_string()],
         &[
+            "Thai".to_string(),
+            "dinner".to_string(),
+            "restaurant".to_string(),
+            "menu".to_string(),
             "泰国菜".to_string(),
             "餐厅".to_string(),
             "点餐".to_string(),
             "聚餐".to_string(),
             "招牌菜".to_string(),
-            "Thai".to_string(),
-            "dinner".to_string(),
         ],
         Visibility::Private,
     )?;
     store.upsert_scene(
         "nova://scenes/backend-architecture",
-        "后端架构与数据库规范",
-        "聚合当前有效的 Rust Axum 单二进制架构决策与生产库零锁表硬规则。",
-        "1) 当前架构决策（2026Q2）：新服务优先 Rust Axum + SQLite 单二进制部署；\n2) 生产硬规则：PostgreSQL 大表新增索引必须使用 CREATE INDEX CONCURRENTLY。",
+        "Backend Architecture & Database Rules",
+        "Groups the active Rust Axum + SQLite architecture decision with zero-downtime PostgreSQL indexing rules.",
+        "1) Active Decision (2026Q2): default new services to a single Rust Axum + SQLite binary;\n2) Production Safeguard: always add large PostgreSQL table indexes with CREATE INDEX CONCURRENTLY.",
         &[
             "atom_backend_v2".to_string(),
             "atom_db_migration_rule".to_string(),
         ],
         &[
+            "backend".to_string(),
+            "service".to_string(),
+            "framework".to_string(),
+            "SQL".to_string(),
+            "index".to_string(),
+            "migration".to_string(),
             "后端".to_string(),
             "新服务".to_string(),
             "框架".to_string(),
             "起手".to_string(),
             "索引".to_string(),
             "迁移".to_string(),
-            "backend".to_string(),
-            "SQL".to_string(),
         ],
         Visibility::Shared,
     )?;
     store.create_l3_proposal(
         "USER.md",
-        "在核心画像补充饮食安全与工程偏好索引",
-        "- 外出餐饮建议优先核查花生与坚果过敏约束；新建服务端项目默认采用 Rust Axum + SQLite 单二进制。",
-        "两条记忆近期高频触发，写入极简指针可在每轮对话保持极低上下文成本的同时杜绝遗漏。",
+        "Add compact dining safety & engineering pointers to core profile",
+        "- Always enforce peanut & tree-nut allergy checks on dining recommendations; default new backend services to single-binary Rust Axum + SQLite.",
+        "Both constraints triggered frequently in recent sessions; adding a compact index line keeps every turn safe while preserving minimal prompt overhead.",
     )?;
 
     let delivery = DeliveryRouter::new(
@@ -595,13 +636,13 @@ fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
     )?;
     delivery.archive_article(
         "architecture",
-        "Nova 四层双时态记忆与内核沙箱架构图谱",
-        "# Nova 四层记忆与安全边界\n\nNova 将所有长期记忆、向量索引与对话状态收口到单个 SQLite 文件中，在对话前以亚毫秒级延迟完成四路混合召回，同时通过 Linux Landlock 内核沙箱与污点门控保护宿主机资产。\n\n```mermaid\nflowchart LR\n    User[\"用户消息\"] --> Gate{\"0ms 闲聊门控\"}\n    Gate -->|\"闲聊\"| LLM[\"多供应商路由\"]\n    Gate -->|\"语义检索\"| RRF[\"四路并行召回\\nFTS5 · sqlite-vec · 图谱 · 时间窗\"]\n    RRF --> Pack[\"Token 预算打包\\n硬约束逐字保留\"]\n    Pack --> LLM\n    LLM --> Sandbox[\"Landlock + TaintGate\"]\n    Sandbox --> Studio[\"Nova Studio & 多端投递\"]\n```\n\n## 核心设计原则\n\n- **单文件低常驻**：Rust + 静态编译 SQLite + 内嵌 Web Studio，Linux 实测常驻仅 ~10–12 MiB RSS。\n- **非破坏性演化**：旧决策自动进入 `supersession_log`，避免过时结论污染当前上下文。\n",
+        "Nova Four-Tier Bi-Temporal Memory & Kernel Sandbox",
+        "# Nova Four-Tier Memory & Security Boundary\n\nNova consolidates long-term memory, vector search, and conversation state into a single SQLite file. Before every substantive turn, it fuses four parallel retrieval signals in sub-millisecond latency while enforcing Linux Landlock kernel isolation and taint-gated approvals.\n\n```mermaid\nflowchart LR\n    User[\"User Prompt\"] --> Gate{\"0 ms Chitchat Gate\"}\n    Gate -->|\"Greeting\"| LLM[\"Multi-Provider Router\"]\n    Gate -->|\"Recall\"| RRF[\"4-Signal Parallel Fusion\\nFTS5 · sqlite-vec · Graph · Time\"]\n    RRF --> Pack[\"Token Budget Packer\\nPinned Safeguards Verbatim\"]\n    Pack --> LLM\n    LLM --> Sandbox[\"Landlock + TaintGate\"]\n    Sandbox --> Studio[\"Nova Studio & Channels\"]\n```\n\n## Core Engineering Principles\n\n- **Single-Binary Low Footprint**: Rust 2024 + bundled SQLite + embedded Web Studio, measured at ~10–12 MiB live Linux RSS.\n- **Non-Destructive Evolution**: Superseded decisions retire automatically into `supersession_log` so outdated conclusions never pollute active turns.\n",
     )?;
     delivery.archive_article(
         "fable",
-        "每日寓言 · 玻璃钟摆（古德哈特定律）",
-        "# 玻璃钟摆\n\n镇上的钟表匠为了奖励最准时的学徒，宣布每天只看钟摆摆动的次数发薪水。一个月后，所有学徒都拆掉了齿轮，只留下空转得飞快的玻璃摆锤。\n\n> 当衡量指标本身成为考核目标时，它就不再是好指标。\n\n```mermaid\nflowchart LR\n    Metric[\"代理指标\"] --> Target[\"唯一考核目标\"]\n    Target --> Gaming[\"拆掉齿轮局部刷分\"]\n    Gaming --> Drift[\"真实系统目标失真\"]\n```\n",
+        "Daily Fable · The Glass Pendulum (Goodhart's Law)",
+        "# The Glass Pendulum\n\nTo reward his most punctual apprentice, the town clockmaker announced he would pay daily wages strictly by counting how many times each pendulum swung. Within a month, every apprentice had stripped out the gears, leaving only hollow glass pendulums whipping back and forth at dazzling speed.\n\n> When a measure becomes a target, it ceases to be a good measure.\n\n```mermaid\nflowchart LR\n    Metric[\"Proxy Metric\"] --> Target[\"Sole Incentive\"]\n    Target --> Gaming[\"Strip Gears to Farm Score\"]\n    Gaming --> Drift[\"True System Goal Lost\"]\n```\n",
     )?;
     Ok(())
 }

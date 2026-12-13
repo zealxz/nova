@@ -1,16 +1,19 @@
 import React, { useEffect, useId, useState } from 'react';
 import mermaid from 'mermaid';
 import { Check, Copy, Maximize2 } from 'lucide-react';
+import type { Dict } from '../i18n';
 
 interface MermaidDiagramProps {
   code: string;
   theme: 'dark' | 'light';
+  dict?: Dict;
   onOpenArtifact?: (code: string) => void;
 }
 
 export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
   code,
   theme,
+  dict,
   onOpenArtifact,
 }) => {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -59,7 +62,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
       } catch (err) {
         if (active) {
           setSvg('');
-          setError(err instanceof Error ? err.message : 'Diagram render failed');
+          setError(err instanceof Error ? err.message : dict?.diagramRenderFailed ?? 'Diagram render failed');
         }
       }
     })();
@@ -86,12 +89,14 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
     >
       <div className="flex items-center justify-between border-b hairline px-3 py-1.5 text-[11px]">
         <span className="font-mono font-medium uppercase" style={{ color: 'var(--accent)' }}>
-          Mermaid Diagram
+          {dict?.mermaidTitle ?? 'Mermaid Diagram'}
         </span>
         <div className="flex items-center gap-1.5">
           {onOpenArtifact && (
             <button
               type="button"
+              aria-label={dict?.expandToCanvas ?? 'Open in Canvas'}
+              title={dict?.expandToCanvas ?? 'Open in Canvas'}
               onClick={() => onOpenArtifact(code)}
               className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition hover:bg-white/10"
               style={{ color: 'var(--text-secondary)' }}
@@ -101,6 +106,8 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
           )}
           <button
             type="button"
+            aria-label={dict?.copy ?? 'Copy'}
+            title={dict?.copy ?? 'Copy'}
             onClick={handleCopy}
             className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition hover:bg-white/10"
             style={{ color: 'var(--text-secondary)' }}

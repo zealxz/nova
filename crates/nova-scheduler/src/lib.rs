@@ -148,39 +148,13 @@ impl NovaScheduler {
     pub fn seed_default_nova_jobs(&self) -> Result<()> {
         let defaults = vec![
             ScheduledJob {
-                id: "nova_daily_fable".to_string(),
-                name: "每日寓言（防重复）".to_string(),
-                cron_expr: "0 55 8 * * Mon,Wed,Fri".to_string(),
-                lane: "cron".to_string(),
-                mode: "agent".to_string(),
-                payload: "创作一篇跨领域、有画面感的原创短寓言；先调用 memory_fables_check 查重近期概念，完成后写入 fables 表并归档至 Nova Studio。".to_string(),
-                urgency: "normal".to_string(),
-                enabled: true,
-                last_run_at: None,
-                last_status: None,
-                next_run_at: None,
-            },
-            ScheduledJob {
-                id: "nova_macro_weekly".to_string(),
-                name: "大周期宏观指标周报".to_string(),
-                cron_expr: "0 10 8 * * Mon".to_string(),
-                lane: "cron".to_string(),
-                mode: "agent".to_string(),
-                payload: "结合一手数据生成大周期宏观指标周报，完整版归档 Nova Studio，推送高信噪比摘要与直链。".to_string(),
-                urgency: "normal".to_string(),
-                enabled: true,
-                last_run_at: None,
-                last_status: None,
-                next_run_at: None,
-            },
-            ScheduledJob {
-                id: "nova_dalio_tracker".to_string(),
-                name: "Dalio 新内容追踪".to_string(),
-                cron_expr: "0 15 10 * * Mon,Thu".to_string(),
-                lane: "cron".to_string(),
-                mode: "agent".to_string(),
-                payload: "检索 Ray Dalio 最新访谈、文章与长视频，有实质更新则生成中文高信噪比摘要；若无新内容仅返回 SILENT_OK。".to_string(),
-                urgency: "normal".to_string(),
+                id: "nova_sleep_reflect".to_string(),
+                name: "Sleep-Time Memory Consolidation (Reflect)".to_string(),
+                cron_expr: "0 30 3 * * *".to_string(),
+                lane: "sleep".to_string(),
+                mode: "reflect".to_string(),
+                payload: "sleep_time_reflect_cycle".to_string(),
+                urgency: "low".to_string(),
                 enabled: true,
                 last_run_at: None,
                 last_status: None,
@@ -188,7 +162,7 @@ impl NovaScheduler {
             },
             ScheduledJob {
                 id: "nova_weekly_health".to_string(),
-                name: "Nova 每周健康与记忆巡检（只读）".to_string(),
+                name: "Weekly Read-Only Health & Memory Audit".to_string(),
                 cron_expr: "0 0 20 * * Sun".to_string(),
                 lane: "cron".to_string(),
                 mode: "health".to_string(),
@@ -200,13 +174,13 @@ impl NovaScheduler {
                 next_run_at: None,
             },
             ScheduledJob {
-                id: "nova_sleep_reflect".to_string(),
-                name: "睡眠期记忆巩固与衰减（Reflect）".to_string(),
-                cron_expr: "0 30 3 * * *".to_string(),
-                lane: "sleep".to_string(),
-                mode: "reflect".to_string(),
-                payload: "sleep_time_reflect_cycle".to_string(),
-                urgency: "low".to_string(),
+                id: "nova_daily_fable".to_string(),
+                name: "Daily Mental-Model Fable (Deduplicated)".to_string(),
+                cron_expr: "0 55 8 * * Mon,Wed,Fri".to_string(),
+                lane: "cron".to_string(),
+                mode: "agent".to_string(),
+                payload: "Write a concise, vivid original fable illustrating a cross-disciplinary mental model; check memory_fables_check first to avoid recent repeats, record it in fables, and archive to Nova Studio.".to_string(),
+                urgency: "normal".to_string(),
                 enabled: true,
                 last_run_at: None,
                 last_status: None,
@@ -470,7 +444,7 @@ impl NovaScheduler {
                 .map_err(Into::into)
         })?;
         Ok(format!(
-            "Nova 每周只读健康与记忆巡检\n- SQLite integrity_check: {integrity}\n- 活跃 L1 原子: {}（历史取代 {} 条，审计日志 {} 条）\n- L2 场景卡: {} | 图谱边: {} | 待审 L3 提案: {}\n- L0 情节消息: {} | FTS5 索引行: {}",
+            "Nova Weekly Read-Only Health & Memory Audit\n- SQLite integrity_check: {integrity}\n- Active L1 atoms: {} (superseded: {}, audit log: {})\n- L2 scenes: {} | Graph edges: {} | Pending L3 proposals: {}\n- L0 messages: {} | FTS5 indexed rows: {}",
             stats.atoms_active,
             stats.atoms_superseded,
             stats.supersessions,
@@ -537,7 +511,7 @@ mod tests {
         let store = MemoryStore::open_in_memory().unwrap();
         let sched = NovaScheduler::new(store, SchedulerConfig::default()).unwrap();
         sched.seed_default_nova_jobs().unwrap();
-        assert_eq!(sched.list_jobs().unwrap().len(), 5);
+        assert_eq!(sched.list_jobs().unwrap().len(), 3);
 
         let daytime = NaiveTime::from_hms_opt(10, 0, 0).unwrap();
         let late_night = NaiveTime::from_hms_opt(23, 30, 0).unwrap();
@@ -545,13 +519,7 @@ mod tests {
         // SILENT_OK drops cleanly
         assert_eq!(
             sched
-                .evaluate_dispatch(
-                    "nova_dalio_tracker",
-                    "slot_1",
-                    "normal",
-                    "SILENT_OK",
-                    daytime
-                )
+                .evaluate_dispatch("nova_daily_fable", "slot_1", "normal", "SILENT_OK", daytime)
                 .unwrap(),
             DispatchVerdict::SilentDropped
         );
@@ -559,7 +527,7 @@ mod tests {
         assert_eq!(
             sched
                 .evaluate_dispatch(
-                    "nova_dalio_tracker",
+                    "nova_daily_fable",
                     "slot_1",
                     "normal",
                     "new content",

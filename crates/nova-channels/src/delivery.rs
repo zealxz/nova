@@ -275,7 +275,7 @@ impl DeliveryRouter {
 
         let weixin_text = if let Some(art) = &article {
             format!(
-                "[{}] {}\n\n{}\n\n全文阅读：{}/#article/{}",
+                "[{}] {}\n\n{}\n\nRead full article: {}/#article/{}",
                 art.category, art.title, art.summary, self.public_pwa_url, art.id
             )
         } else {
@@ -340,7 +340,7 @@ impl DeliveryRouter {
         if let (Some(tg), Some(chat_id)) = (&self.telegram, &self.telegram_chat_id) {
             let tg_text = if let Some(art) = &article {
                 format!(
-                    "[{}] {}\n\n{}\n\nPWA 全文：{}/#article/{}",
+                    "[{}] {}\n\n{}\n\nFull article: {}/#article/{}",
                     art.category, art.title, payload.body, self.public_pwa_url, art.id
                 )
             } else {
@@ -391,12 +391,12 @@ impl DeliveryRouter {
         if let (Some(tg), Some(chat_id)) = (&self.telegram, &self.telegram_chat_id) {
             let tg_body = if let Some(art) = article {
                 format!(
-                    "[微信会话离线兜底 · {}] {}\n\n{}\n\nPWA 全文：{}/#article/{}",
+                    "[WeChat Offline Fallback · {}] {}\n\n{}\n\nFull article: {}/#article/{}",
                     art.category, art.title, payload.body, self.public_pwa_url, art.id
                 )
             } else {
                 format!(
-                    "[微信会话离线兜底 · {}] {}\n\n{}",
+                    "[WeChat Offline Fallback · {}] {}\n\n{}",
                     payload.category, payload.title, payload.body
                 )
             };
@@ -456,7 +456,8 @@ impl DeliveryRouter {
             return Ok(0);
         }
 
-        let mut lines = vec!["你离线期间有以下推送已先转 Telegram，摘要如下：".to_string()];
+        let mut lines =
+            vec!["While you were offline, these updates were routed to Telegram:".to_string()];
         for item in pending.iter().take(3) {
             let link = item
                 .article_id
@@ -464,11 +465,11 @@ impl DeliveryRouter {
                 .map(|id| format!(" ({}/#article/{id})", self.public_pwa_url))
                 .unwrap_or_default();
             let short: String = item.summary.chars().take(64).collect();
-            lines.push(format!("• {}：{short}{link}", item.title));
+            lines.push(format!("• {}: {short}{link}", item.title));
         }
         if pending.len() > 3 {
             lines.push(format!(
-                "…其余 {} 条已归档至 Nova Studio",
+                "...{} more archived in Nova Studio",
                 pending.len() - 3
             ));
         }

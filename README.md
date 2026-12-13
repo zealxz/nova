@@ -32,14 +32,14 @@ Designed to live comfortably alongside your existing services on a modest **2 vC
 
 ---
 
-## Measured Benchmarks (v0.2.0)
+## Measured Benchmarks (v0.2.1)
 
 Every figure below is measured directly on release builds (`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`) and live single-VPS deployment (`Ubuntu 24.04`, `2 vCPU / 3.6 GiB RAM`, `Linux 6.8`):
 
 | Metric | Measured Result | Verification Method |
 | :--- | :--- | :--- |
 | **Linux Runtime Memory (RSS)** | **10.3 MiB idle / 11.8 MiB active** | `ps -o rss` on live `systemd --user` deployment (`nova.service`) |
-| **Single Executable Size** (incl. embedded Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`) | **10.02 MiB** (Windows x86_64) / **~11 MiB** (Linux x86_64) | `cargo build --release -p nova-cli` |
+| **Single Executable Size** (incl. embedded Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`) | **10.02 MiB** (Windows x86_64) / **11.75 MiB** (Linux x86_64) | `cargo build --release -p nova-cli` |
 | **Four-Way Memory Recall Accuracy & Latency** | **6 / 6 (100.0%)**, **p50 < 1 ms**, **p95 < 1 ms** | `nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict` |
 | **Idle MCP Daemon Overhead** | **0 processes / 0 MiB** | Two-phase lazy MCP pool (`LazyMcpPool`) with automatic idle reaping |
 | **Kernel Filesystem Sandbox** | **`kernel_enforced: true`** (`linux_landlock`) | Verified via `nova doctor` on Linux 6.8 with `PR_SET_NO_NEW_PRIVS` |
