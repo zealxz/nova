@@ -259,9 +259,9 @@ const EN: Dict = {
   regenerate: 'Regenerate',
   thinkingProgress: 'Reasoning carefully…',
   streamingReply: 'Nova is writing…',
-  welcomeTitle: 'Take your AI memory home.',
+  welcomeTitle: 'Start with Nova. One AI That Outlives Models—and Dares to Stop You.',
   welcomeBody:
-    'Bring years of ChatGPT or Claude history into one private companion. Switch models freely without starting over — Nova updates its memory the moment you change your mind, and pushes back before you repeat a past mistake.',
+    'Drop years of ChatGPT or Claude chats into one 11 MiB private app. Your memory rewrites itself the second you change your mind, stops repeat mistakes with your own receipts, and carries across 7+ models.',
   setupModelCta: 'Connect a model',
   tryBrainCta: 'Open Living Memory',
   canvasTitle: 'Artifacts & Approvals',
@@ -431,7 +431,7 @@ const EN: Dict = {
   importModalSub:
     'Parsed 100% locally in your SQLite vault — nothing leaves your device. Outdated habits and old decisions auto-supersede into your Living Memory Graph.',
   importDropHint: 'Drop conversations.json, Claude export, or Markdown notes here — or click to browse',
-  importTrySample: 'Try 2-Year ChatGPT Sample',
+  importTrySample: 'Run 2-Year Milestone Sample (6 Chats)',
   importRunning: 'Extracting memories & resolving timeline changes…',
   importSuccess: 'Memories imported into your local vault',
   importDoneCta: 'Explore Living Graph',
@@ -474,9 +474,9 @@ const ZH: Dict = {
   regenerate: '重新生成',
   thinkingProgress: '正在思考推演…',
   streamingReply: 'Nova 正在回复…',
-  welcomeTitle: '把你的 AI 记忆带回家。',
+  welcomeTitle: '从 Nova 开始：换模型不失忆，敢拦你的 AI 从此新生。',
   welcomeBody:
-    '把 ChatGPT 或 Claude 里聊了几年的记录一键带进你自己的私有空间。底层模型随便换，懂你的那个人始终在线——你改口时它当场纠偏，你快踩坑时它翻出你自己的旧账直接拦住你。',
+    '拖入 ChatGPT 或 Claude 几年旧记录，装进 11 MiB 双击即开的私有应用：你一改口，记忆当场划灰演化；快重复踩坑前，它亮出你带日期的过往教训叫停；底层 7+ 旗舰与本地模型随手切换。',
   setupModelCta: '连接模型开始对话',
   tryBrainCta: '打开活记忆图谱',
   canvasTitle: '画布与确认',
@@ -645,7 +645,7 @@ const ZH: Dict = {
   importModalSub:
     '全程在你的本地 SQLite 保险库解析，不上传任何云端。时间线上的旧习惯与旧决定会自动识别覆写，并直接长进右侧活记忆图谱。',
   importDropHint: '拖入 conversations.json、Claude 导出文件或 Markdown 笔记，或点击选择',
-  importTrySample: '用 2 年 ChatGPT 样本一键试玩',
+  importTrySample: '运行 2 年里程碑样本（6 段核心对话）',
   importRunning: '正在提炼长期记忆并自动消解时间线冲突…',
   importSuccess: '历史记忆已写入你的本地记忆库',
   importDoneCta: '查看活记忆图谱',

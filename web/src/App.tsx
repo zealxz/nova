@@ -22,7 +22,6 @@ import {
   RotateCw,
   Send,
   ShieldAlert,
-  Sparkles,
   Square,
   Sun,
   Trash2,
@@ -75,6 +74,38 @@ import type {
 } from './types';
 
 type TabKey = 'workspace' | 'brain' | 'reader' | 'system';
+
+const NovaSheddingRing: React.FC<{ className?: string }> = ({ className = 'h-5 w-5' }) => (
+  <svg
+    viewBox="0 0 28 28"
+    fill="none"
+    aria-hidden="true"
+    className={className}
+  >
+    <circle
+      cx="14"
+      cy="14"
+      r="10.5"
+      stroke="var(--amber, #f59e0b)"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeDasharray="14 5 7 5 11 24"
+      transform="rotate(-35 14 14)"
+    />
+    <circle
+      cx="14"
+      cy="14"
+      r="6.2"
+      stroke="var(--accent, #2dd4bf)"
+      strokeOpacity="0.35"
+      strokeWidth="1.1"
+    />
+    <path
+      d="M14 7.2L15.65 12.35L20.8 14L15.65 15.65L14 20.8L12.35 15.65L7.2 14L12.35 12.35L14 7.2Z"
+      fill="var(--accent, #2dd4bf)"
+    />
+  </svg>
+);
 
 export const App: React.FC = () => {
   const [tab, setTab] = useState<TabKey>('workspace');
@@ -740,10 +771,9 @@ export const App: React.FC = () => {
                 style={{
                   borderColor: 'var(--accent)',
                   backgroundColor: 'var(--accent-soft)',
-                  color: 'var(--accent)',
                 }}
               >
-                <Sparkles className="h-4 w-4" />
+                <NovaSheddingRing className="h-5 w-5" />
               </div>
               <div>
                 <div className="text-sm font-semibold tracking-tight">Nova</div>
@@ -751,7 +781,7 @@ export const App: React.FC = () => {
                   className="hidden text-[10px] md:block"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  {dict.brandSub} · v{health?.version ?? '0.2.0'}
+                  {dict.brandSub} · v{health?.version ?? '0.4.0'}
                 </div>
               </div>
             </div>
@@ -1066,7 +1096,7 @@ export const App: React.FC = () => {
                           className="mb-2.5 flex items-center gap-1.5 text-[11px] font-medium"
                           style={{ color: 'var(--text-muted)' }}
                         >
-                          <Sparkles className="h-3 w-3" style={{ color: 'var(--accent)' }} />
+                          <NovaSheddingRing className="h-3.5 w-3.5 shrink-0" />
                           <span>{dict.tryDemoPrompt}</span>
                         </div>
                         <div className="grid gap-2 sm:grid-cols-2">

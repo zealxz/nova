@@ -2,11 +2,11 @@
 
 # Nova
 
-**把你在 ChatGPT 和 Claude 里养了几年的记忆带回家。**
+**从 Nova 开始：换模型不失忆，敢拦你的 AI 从此新生。**
 
-一键导入旧 AI 聊天记录 · 7+ 家前沿模型随切不失忆 · 当场自我纠偏与翻旧账拦截 · 11 MiB 私有单文件应用
+旧记忆本地新生（ChatGPT / Claude）· 旧认知毫秒褪壳（SUPERSEDED）· 换芯不断魂（7+ 模型热切）· 11 MiB 双击即开私有应用
 
-[**在线体验 3 秒记忆唤醒**](https://zealxz.github.io/nova/) · [**快速开始**](#-快速开始) · [**架构说明**](docs/ARCHITECTURE.md) · [**English**](README.md)
+[**免 Key 体验 Nova 新生沙盒**](https://zealxz.github.io/nova/) · [**快速开始**](#-快速开始) · [**架构说明**](docs/ARCHITECTURE.md) · [**English**](README.md)
 
 [![CI](https://github.com/zealxz/nova/actions/workflows/ci.yml/badge.svg)](https://github.com/zealxz/nova/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zealxz/nova?color=14b8a6)](https://github.com/zealxz/nova/releases)
@@ -16,13 +16,10 @@
 
 ---
 
-大模型每季度洗一次牌，但你攒了几年的偏好、教训和生活上下文却一直被锁在各家云端 App 里——每换一家模型，都要从头自我介绍一遍。
-
-**Nova** 给你的长期个人记忆建一座只属于你自己的本地保险库：
-- **一键带走旧 AI 记忆（ChatGPT / Claude / Markdown）**：把官方导出的 `conversations.json` 或个人笔记直接拖进 Nova Studio（或执行 `nova import conversations.json`），全程本地解析不上传云端，自动提炼长期习惯与底线，并把过时旧结论自动标记为 `SUPERSEDED` 归档。
-- **大模型只是可更换芯片，懂你的灵魂始终不变**：每轮对话随时零重启切换 **GPT-6.3**、**Claude 5.5**、**Gemini 4**、**Z.AI GLM-5.4**、**DeepSeek V4.1**、**OpenRouter** 或 **本地 Ollama**，同一份活记忆星图 100% 延续。
-- **当场改口纠偏 + 敢翻旧账拦住你**：对话里改口推翻旧习惯时，右侧图谱肉眼可见标灰旧节点并连出琥珀色演化弧线；当你快要重复踩坑时，Nova 直接亮出你带日期的过往教训反驳你，拒绝盲目迎合。
-- **双击即用，保险库级安全**：单个约 10–12 MiB 可执行文件（Linux 实测 **11.1 MiB 常驻内存**），零 Python、零 Node、零 Docker；下载后直接双击即可自动打开浏览器工作台，Linux 服务器默认启用内核级 **Landlock** 只读隔离。
+旧时代 AI 寄居在大厂云端：模型每季换代，你攒了几年的偏好与教训便困在孤岛，日常对话还只会顺着附和。**Nova（新生）** 把你的长期私人大脑装进你自己的硬盘：
+- **旧记忆新生（一键本地导入）**：把 ChatGPT / Claude 官方导出的 `conversations.json` 或 Markdown 笔记拖进 Nova Studio（或运行 `nova import conversations.json`），纯本地确定性解析零上传，唤醒长期偏好、免衰减底线与自动覆写历史。
+- **旧认知褪壳（实时 `SUPERSEDED` + 亮证据叫停）**：对话里随口改口，旧节点在 `< 1 ms` 内划灰标为 `SUPERSEDED` 并留档可溯；当你快撞上过敏红线、睡眠守则或带日期的翻车教训时，Nova 直接亮出记录拦停，拒绝盲目迎合。
+- **换芯不断魂（7+ 模型随切 + 保险库隔离）**：每轮对话零重启热切 **GPT-6.3**、**Claude 5.5**、**Gemini 4**、**Z.AI GLM-5.4**、**DeepSeek V4.1**、**OpenRouter** 或 **本地 Ollama**，微信、Telegram 与桌面端共享同一时间线；单文件约 10–12 MiB（Win ~10.1 MiB / Linux ~11.8 MiB，实测 **11.1 MiB 活跃常驻内存**），双击直开，Linux 服务器默认启用内核级 **Landlock** 防护。
 
 <p align="center">
   <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio v0.3.0 — 对话实时记忆脉冲、主角神经玻璃图谱与暖纸编辑级阅读器" width="100%" />

@@ -2,11 +2,11 @@
 
 # Nova
 
-**Take your AI memory home.**
+**Start with Nova. One AI that outlives models—and dares to stop you.**
 
-Import years of ChatGPT or Claude history · Switch 7+ flagship models without starting over · Live self-correcting memory & candid pushback · One 11 MiB private app
+Ignite years of ChatGPT or Claude history locally · Shed outdated habits live as SUPERSEDED · Survive every model swap across 7+ providers · One ~11 MiB double-click private app
 
-[**Try Live Memory Awakening**](https://zealxz.github.io/nova/) · [**Quick Start**](#-quick-start) · [**Architecture**](docs/ARCHITECTURE.md) · [**简体中文**](README_ZH.md)
+[**Experience Nova Awakening (Zero-Key Sandbox)**](https://zealxz.github.io/nova/) · [**Quick Start**](#-quick-start) · [**Architecture**](docs/ARCHITECTURE.md) · [**简体中文**](README_ZH.md)
 
 [![CI](https://github.com/zealxz/nova/actions/workflows/ci.yml/badge.svg)](https://github.com/zealxz/nova/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zealxz/nova?color=14b8a6)](https://github.com/zealxz/nova/releases)
@@ -16,13 +16,10 @@ Import years of ChatGPT or Claude history · Switch 7+ flagship models without s
 
 ---
 
-Frontier AI models shuffle every quarter—yet your memories, lessons, and personal rules stay locked inside whoever's cloud app you used last month.
-
-**Nova** gives your personal memory its own local home:
-- **1-Click History Import (`ChatGPT` / `Claude` / `Markdown`)**: Drop your official `conversations.json` or notes right into Nova Studio (or run `nova import conversations.json`). Parsed 100% locally—extracting durable habits, guardrails, and automatically retiring outdated beliefs as `SUPERSEDED`.
-- **Switch Any Model, Keep Your Soul**: Swap between **GPT-6.3**, **Claude 5.5**, **Gemini 4**, **Z.AI GLM-5.4**, **DeepSeek V4.1**, **OpenRouter**, or **local Ollama** per turn—your Living Memory Graph carries across seamlessly.
-- **Updates Live & Pushes Back Candidly**: Change your mind mid-chat and watch old nodes dim with `SUPERSEDED` arcs in real time. Propose something that clashes with a past lesson you saved, and Nova cites your dated rule and pushes back instead of blindly cheering you on.
-- **Double-Click Ready, Built Like a Vault**: One standalone executable (~10–12 MiB, **11.1 MiB live Linux RSS**), zero Python/Node/Docker required—double-click to open Nova Studio in your browser, with OS-kernel **Linux Landlock** protection on Linux servers.
+Old-gen AI lives in rented cloud chatboxes that flatter every impulse and wipe your context whenever a better model drops. **Nova** gives your personal AI a permanent local rebirth:
+- **Ritual I · Ignition (1-Click Local Import)**: Drop ChatGPT/Claude `conversations.json` or Markdown into Nova Studio (or run `nova import conversations.json`). Fast deterministic local extraction (0 bytes uploaded) wakes dormant logs into durable habits, pinned guardrails, and auto-superseded history.
+- **Ritual II · Shedding (Live `SUPERSEDED` + Candid Pushback)**: Change your mind mid-chat and watch stale nodes dim into dashed amber `SUPERSEDED` history in `< 1 ms`. Propose something that clashes with a saved allergy, health boundary, or dated postmortem—Nova pulls your receipt and pushes back.
+- **Ritual III · Survival (Swap Any Model, Keep Your Soul)**: Hot-switch **GPT-6.3**, **Claude 5.5**, **Gemini 4**, **Z.AI GLM-5.4**, **DeepSeek V4.1**, **OpenRouter**, or **local Ollama** per turn over one unified **Web / WeChat / Telegram** timeline inside a standalone double-click executable (`~10.1 MiB` Win / `~11.8 MiB` Linux, **11.1 MiB active Linux RSS**, OS-kernel **Linux Landlock**).
 
 <p align="center">
   <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio v0.3.0 — Live Chat x Memory Pulse, Hero Neural Glass Graph, and Warm Paper Light Editorial Reader" width="100%" />

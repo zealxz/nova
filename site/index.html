@@ -3,26 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Nova — Take Your AI Memory Home</title>
+    <title>Nova — Start with Nova. One AI That Outlives Models—and Dares to Stop You.</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none'%3E%3Crect width='28' height='28' rx='7' fill='%2306080d'/%3E%3Ccircle cx='14' cy='14' r='10.5' stroke='%23f59e0b' stroke-width='2.1' stroke-linecap='round' stroke-dasharray='14 5 7 5 11 24' transform='rotate(-35 14 14)'/%3E%3Cpath d='M14 7.2L15.65 12.35L20.8 14L15.65 15.65L14 20.8L12.35 15.65L7.2 14L12.35 12.35L14 7.2Z' fill='%232dd4bf'/%3E%3C/svg%3E"
+    />
     <meta
       name="description"
-      content="Import years of ChatGPT or Claude history into one private AI companion. Switch models freely without starting over — Nova updates its memory live when you change your mind, and pushes back before you repeat a mistake."
+      content="Drop years of ChatGPT or Claude chats into one 11 MiB private app. Your memory rewrites itself the second you change your mind, stops repeat mistakes with your own receipts, and carries across 7+ models."
     />
     <style>
       :root,
       [data-theme="dark"] {
         color-scheme: dark;
         --bg: #06080d;
-        --surface: rgba(14, 18, 28, 0.82);
-        --glass: rgba(12, 16, 25, 0.80);
-        --elevated: rgba(21, 27, 40, 0.92);
+        --bg-glow: radial-gradient(900px 440px at 50% -80px, rgba(45, 212, 191, 0.085), transparent 70%);
+        --surface: rgba(14, 18, 28, 0.84);
+        --glass: rgba(12, 16, 25, 0.82);
+        --elevated: rgba(21, 27, 40, 0.94);
         --input: rgba(8, 11, 18, 0.94);
-        --border: rgba(255, 255, 255, 0.088);
-        --border-strong: rgba(255, 255, 255, 0.18);
+        --border: rgba(255, 255, 255, 0.09);
+        --border-strong: rgba(255, 255, 255, 0.19);
         --specular: rgba(255, 255, 255, 0.075);
         --text: #f3f5f8;
         --muted: #9ea7b8;
-        --faint: #697387;
+        --faint: #6f7a90;
         --accent: #2dd4bf;
         --accent-soft: rgba(45, 212, 191, 0.13);
         --accent-glow: rgba(45, 212, 191, 0.36);
@@ -35,42 +41,46 @@
       [data-theme="light"] {
         color-scheme: light;
         --bg: #f8f5ef;
-        --surface: rgba(255, 253, 249, 0.90);
-        --glass: rgba(255, 253, 249, 0.86);
+        --bg-glow: radial-gradient(900px 440px at 50% -80px, rgba(15, 118, 110, 0.07), transparent 70%);
+        --surface: rgba(255, 253, 249, 0.92);
+        --glass: rgba(255, 253, 249, 0.88);
         --elevated: #fffdf9;
         --input: #f2ede3;
-        --border: rgba(28, 25, 23, 0.095);
-        --border-strong: rgba(28, 25, 23, 0.18);
+        --border: rgba(28, 25, 23, 0.098);
+        --border-strong: rgba(28, 25, 23, 0.19);
         --specular: rgba(255, 255, 255, 0.92);
         --text: #18191f;
         --muted: #4c5360;
-        --faint: #78808f;
+        --faint: #707887;
         --accent: #0f766e;
         --accent-soft: rgba(15, 118, 110, 0.10);
         --accent-glow: rgba(15, 118, 110, 0.24);
         --accent-fg: #ffffff;
         --amber: #b45309;
         --amber-soft: rgba(180, 83, 9, 0.10);
-        --shadow: 0 20px 54px -26px rgba(24, 25, 31, 0.20), inset 0 1px 0 var(--specular);
+        --shadow: 0 20px 54px -26px rgba(24, 25, 31, 0.18), inset 0 1px 0 var(--specular);
       }
 
       * { box-sizing: border-box; }
       html, body {
         margin: 0;
         background: var(--bg);
+        background-image: var(--bg-glow);
+        background-attachment: fixed;
         color: var(--text);
         font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
         -webkit-font-smoothing: antialiased;
         overflow-x: hidden;
       }
 
+      /* Calm static atmospheric editorial grain (no drifting particles) */
       body::before {
         content: "";
         position: fixed;
         inset: 0;
         pointer-events: none;
         z-index: 1;
-        opacity: 0.028;
+        opacity: 0.026;
         background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
       }
 
@@ -79,34 +89,27 @@
         letter-spacing: -0.022em;
       }
 
-      #ambient {
-        position: fixed;
-        inset: 0;
-        z-index: 0;
-        pointer-events: none;
-      }
-
       .wrap {
         position: relative;
         z-index: 2;
         max-width: 1180px;
         margin: 0 auto;
-        padding: 0 22px 96px;
+        padding: 0 22px 84px;
       }
 
       /* Floating Frosted Header Island */
       header {
         position: sticky;
-        top: 14px;
+        top: 8px;
         z-index: 30;
-        margin: 14px auto 0;
+        margin: 8px auto 0;
         max-width: 1140px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        padding: 10px 16px;
-        border-radius: 18px;
+        padding: 6px 14px;
+        border-radius: 15px;
         background: var(--glass);
         border: 1px solid var(--border);
         box-shadow: var(--shadow);
@@ -129,10 +132,8 @@
         border-radius: 10px;
         display: grid;
         place-items: center;
-        border: 1px solid var(--accent);
+        border: 1px solid rgba(45, 212, 191, 0.45);
         background: var(--accent-soft);
-        color: var(--accent);
-        font-size: 15px;
       }
 
       .nav-actions {
@@ -143,11 +144,14 @@
       }
 
       .chip-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         border: 1px solid var(--border);
         background: transparent;
         color: var(--muted);
-        border-radius: 11px;
-        padding: 7px 12px;
+        border-radius: 10px;
+        padding: 6px 11px;
         font-size: 12px;
         font-weight: 500;
         cursor: pointer;
@@ -166,11 +170,11 @@
         font-weight: 600;
       }
 
-      /* Editorial Hero */
+      /* Tightened Zero-Scroll Editorial Hero (Viewport #1 Split Stage) */
       .hero {
-        padding: 58px 0 34px;
+        padding: 16px 0 12px;
         text-align: center;
-        max-width: 840px;
+        max-width: 960px;
         margin: 0 auto;
       }
 
@@ -178,11 +182,11 @@
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        padding: 6px 14px;
+        padding: 4px 12px;
         border-radius: 999px;
         border: 1px solid var(--border);
         background: var(--surface);
-        font-size: 12px;
+        font-size: 11.5px;
         color: var(--accent);
         font-weight: 500;
       }
@@ -191,39 +195,39 @@
         height: 7px;
         border-radius: 50%;
         background: var(--accent);
-        box-shadow: 0 0 10px var(--accent);
+        box-shadow: 0 0 9px var(--accent);
       }
 
       h1 {
-        margin: 22px 0 16px;
-        font-size: clamp(36px, 5.6vw, 62px);
-        line-height: 1.07;
+        margin: 9px 0 7px;
+        font-size: clamp(26px, 3.2vw, 39px);
+        line-height: 1.08;
         font-weight: 650;
       }
 
       .lead {
         margin: 0 auto;
-        max-width: 700px;
-        font-size: clamp(15.5px, 1.9vw, 18.5px);
-        line-height: 1.66;
+        max-width: 840px;
+        font-size: clamp(13.5px, 1.32vw, 15px);
+        line-height: 1.5;
         color: var(--muted);
       }
 
       .cta-row {
-        margin-top: 28px;
+        margin-top: 12px;
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
-        gap: 12px;
+        gap: 10px;
       }
 
       .btn-primary {
         background: var(--accent);
         color: var(--accent-fg);
         border: none;
-        border-radius: 13px;
-        padding: 12px 22px;
-        font-size: 14px;
+        border-radius: 11px;
+        padding: 8px 17px;
+        font-size: 13px;
         font-weight: 600;
         text-decoration: none;
         cursor: pointer;
@@ -235,9 +239,9 @@
         background: var(--surface);
         color: var(--text);
         border: 1px solid var(--border);
-        border-radius: 13px;
-        padding: 12px 20px;
-        font-size: 14px;
+        border-radius: 11px;
+        padding: 8px 16px;
+        font-size: 13px;
         font-weight: 500;
         text-decoration: none;
         cursor: pointer;
@@ -245,13 +249,496 @@
       }
       .btn-ghost:hover { border-color: var(--accent); background: var(--accent-soft); }
 
+      /* Split-Pane Interactive Nova Studio Sandbox Window */
+      .studio-window {
+        margin-top: 10px;
+        border-radius: 20px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(22px) saturate(140%);
+        overflow: hidden;
+        transition: border-color 0.35s ease, box-shadow 0.35s ease;
+      }
+      .studio-window.model-flash {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent), 0 24px 68px -24px var(--accent-glow);
+      }
+
+      .studio-chrome {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 14px;
+        border-bottom: 1px solid var(--border);
+        background: var(--glass);
+      }
+
+      .traffic-dots {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .traffic-dots span {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--border-strong);
+      }
+      .studio-title {
+        margin-left: 10px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--text);
+      }
+      .chrome-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .chrome-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .model-select {
+        border: 1px solid var(--border);
+        background: var(--input);
+        color: var(--text);
+        border-radius: 10px;
+        padding: 5px 10px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11.5px;
+        outline: none;
+        cursor: pointer;
+        transition: border-color 0.18s ease;
+      }
+      .model-select:focus,
+      .model-select:hover {
+        border-color: var(--accent);
+      }
+
+      /* Ritual I: One-Click Local History Drop Banner inside Studio */
+      .import-ribbon {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 10px;
+        padding: 7px 14px;
+        border-bottom: 1px solid var(--border);
+        background: linear-gradient(90deg, var(--accent-soft), transparent 65%);
+        font-size: 11.5px;
+        transition: background 0.2s ease;
+      }
+      .import-ribbon .chip-btn {
+        padding: 5px 10px;
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+      .import-ribbon.drag-over {
+        background: var(--accent-soft);
+        outline: 2px dashed var(--accent);
+        outline-offset: -4px;
+      }
+
+      .studio-grid {
+        display: grid;
+        grid-template-columns: 0.98fr 1.22fr;
+        min-height: 446px;
+      }
+      @media (max-width: 940px) {
+        .studio-grid { grid-template-columns: 1fr; }
+      }
+
+      /* Left Chat Pane */
+      .chat-pane {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border-right: 1px solid var(--border);
+        padding: 12px 14px;
+        gap: 9px;
+      }
+      @media (max-width: 940px) {
+        .chat-pane { border-right: none; border-bottom: 1px solid var(--border); }
+      }
+
+      .preset-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .preset-btn {
+        border: 1px solid var(--border);
+        background: var(--input);
+        color: var(--muted);
+        border-radius: 999px;
+        padding: 5px 11px;
+        font-size: 11.5px;
+        cursor: pointer;
+        text-align: left;
+        transition: all 0.16s ease;
+      }
+      .preset-btn:hover,
+      .preset-btn.active {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--text);
+      }
+
+      .chat-stream {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 196px;
+      }
+
+      .bubble-user {
+        align-self: flex-end;
+        max-width: 92%;
+        border-radius: 16px;
+        border: 1px solid var(--accent);
+        background: var(--accent-soft);
+        padding: 9px 13px;
+        font-size: 13px;
+        line-height: 1.48;
+        color: var(--text);
+      }
+
+      .bubble-ai {
+        border-radius: 16px;
+        border: 1px solid var(--border);
+        background: var(--elevated);
+        padding: 13px 15px;
+        font-size: 13px;
+        line-height: 1.6;
+        color: var(--text);
+      }
+
+      .event-banner {
+        display: none;
+        margin-bottom: 9px;
+        padding: 8px 11px;
+        border-radius: 10px;
+        font-size: 12px;
+        line-height: 1.44;
+      }
+      .event-banner.show { display: block; }
+      .event-banner.amber {
+        border: 1px solid var(--amber);
+        background: var(--amber-soft);
+        color: var(--text);
+      }
+      .event-banner.teal {
+        border: 1px solid var(--accent);
+        background: var(--accent-soft);
+        color: var(--text);
+      }
+      .strike {
+        text-decoration: line-through;
+        opacity: 0.72;
+      }
+
+      .ai-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 8px;
+        padding-bottom: 7px;
+        border-bottom: 1px solid var(--border);
+        font-size: 11px;
+      }
+
+      .ai-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .ai-badge.amber {
+        color: var(--amber);
+      }
+
+      .ai-model-tag {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: var(--faint);
+      }
+
+      .receipt-toggle {
+        display: none;
+        margin-top: 9px;
+        border: 1px solid var(--border);
+        background: var(--input);
+        color: var(--amber);
+        border-radius: 8px;
+        padding: 4px 10px;
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: border-color 0.16s ease, background 0.16s ease;
+      }
+      .receipt-toggle.show { display: inline-flex; align-items: center; gap: 5px; }
+      .receipt-toggle:hover { border-color: var(--amber); background: var(--amber-soft); }
+
+      .receipt-panel {
+        display: none;
+        margin-top: 8px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        background: var(--input);
+        font-size: 12px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+      .receipt-panel.open { display: block; }
+
+      .caret {
+        display: inline-block;
+        width: 6px;
+        height: 13px;
+        margin-left: 3px;
+        vertical-align: -2px;
+        border-radius: 2px;
+        background: var(--accent);
+        animation: blink 0.85s infinite;
+      }
+      @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.15; } }
+
+      .xray-box {
+        margin-top: 9px;
+        border-radius: 10px;
+        background: var(--input);
+        border: 1px solid var(--border);
+        padding: 8px 10px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        line-height: 1.5;
+        color: var(--muted);
+        white-space: pre-wrap;
+      }
+
+      /* Live Free-Type Composer inside Landing Page Sandbox */
+      .sandbox-composer {
+        display: flex;
+        gap: 8px;
+        padding: 7px 9px;
+        border-radius: 13px;
+        border: 1px solid var(--border);
+        background: var(--input);
+      }
+      .sandbox-composer input {
+        flex: 1;
+        min-width: 0;
+        border: none;
+        background: transparent;
+        color: var(--text);
+        font-size: 12.5px;
+        outline: none;
+      }
+      .sandbox-composer button {
+        border: none;
+        border-radius: 8px;
+        padding: 6px 13px;
+        background: var(--accent);
+        color: var(--accent-fg);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      /* Right Live Neural Glass Memory Canvas */
+      .graph-pane {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        background-image: radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+        background-size: 22px 22px;
+      }
+
+      .graph-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 14px;
+        border-bottom: 1px solid var(--border);
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+
+      .graph-stage-wrap {
+        position: relative;
+        flex: 1;
+        min-height: 396px;
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+      }
+
+      .graph-stage {
+        position: relative;
+        width: 660px;
+        height: 420px;
+        transform-origin: top left;
+      }
+
+      .g-card {
+        position: absolute;
+        border-radius: 14px;
+        padding: 9px 11px;
+        background: var(--glass);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(16px);
+        cursor: grab;
+        transition: border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .g-card.crystallize {
+        animation: cardCrystallize 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      @keyframes cardCrystallize {
+        from { opacity: 0; transform: translateY(8px) scale(0.96); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+      .g-card:active { cursor: grabbing; }
+      .g-card.hard { border-color: rgba(245, 158, 11, 0.55); }
+      .g-card.lit {
+        border-color: var(--accent);
+        background: var(--elevated);
+        box-shadow: 0 0 0 1px var(--accent), 0 14px 36px -10px var(--accent-glow);
+      }
+      .g-card.pushback-lit {
+        border-color: var(--amber);
+        background: var(--elevated);
+        box-shadow: 0 0 0 1px var(--amber), 0 14px 36px -10px rgba(245, 158, 11, 0.36);
+      }
+      .g-card.superseded {
+        border-style: dashed;
+        border-color: rgba(245, 158, 11, 0.68);
+        opacity: 0.72;
+      }
+      .g-card.superseded .g-title {
+        text-decoration: line-through;
+        opacity: 0.82;
+      }
+      .g-card.dim { opacity: 0.44; }
+
+      .g-card.archive-tile {
+        cursor: default;
+        border-style: dashed;
+        border-color: var(--border-strong);
+        background: var(--input);
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        animation: archiveSettle 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      @keyframes archiveSettle {
+        from { opacity: 0; transform: translateY(10px) scale(0.95); }
+        to { opacity: 0.88; transform: translateY(0) scale(1); }
+      }
+
+      .superseded-arc-draw {
+        stroke-dashoffset: 180;
+        animation: arcDrawIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      @keyframes arcDrawIn {
+        to { stroke-dashoffset: 0; }
+      }
+
+      .g-badge {
+        font-size: 8.5px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--faint);
+      }
+      .g-card.hard .g-badge,
+      .g-card.superseded .g-badge,
+      .g-card.pushback-lit .g-badge { color: var(--amber); }
+      .g-card.lit .g-badge { color: var(--accent); }
+
+      .g-title {
+        margin-top: 3px;
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 1.28;
+        color: var(--text);
+        word-break: break-word;
+      }
+
+      .g-sub {
+        margin-top: 3px;
+        font-size: 10px;
+        color: var(--muted);
+        line-height: 1.3;
+        word-break: break-word;
+      }
+
+      .g-pill {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--glass);
+        color: var(--faint);
+        padding: 2px 8px;
+        font-size: 10px;
+        font-weight: 500;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      .g-pill.lit {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .graph-empty-note {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: 440px;
+        max-width: 90%;
+        padding: 18px 20px;
+        border-radius: 16px;
+        border: 1px dashed var(--border-strong);
+        background: var(--glass);
+        text-align: center;
+        font-size: 12.5px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+
+      /* Relocated Launch Strip + Engineering Trust Micro-Bar below #sandbox */
+      .trust-band {
+        margin-top: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
       .launch-strip {
-        margin: 22px auto 0;
-        max-width: 720px;
         border-radius: 15px;
         border: 1px solid var(--border);
         background: var(--input);
-        padding: 9px 12px;
+        padding: 9px 13px;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -283,7 +770,7 @@
       }
       .launch-code {
         flex: 1;
-        min-width: 200px;
+        min-width: 220px;
         text-align: left;
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-size: 12px;
@@ -303,381 +790,33 @@
         cursor: pointer;
       }
 
-      /* Split-Pane Interactive Nova Studio Sandbox Window */
-      .studio-window {
-        margin-top: 38px;
-        border-radius: 24px;
+      .proof-microbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px 14px;
+        padding: 10px 16px;
+        border-radius: 14px;
         border: 1px solid var(--border);
         background: var(--surface);
-        box-shadow: var(--shadow);
-        backdrop-filter: blur(22px) saturate(140%);
-        overflow: hidden;
-      }
-
-      .studio-chrome {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 12px 18px;
-        border-bottom: 1px solid var(--border);
-        background: var(--glass);
-      }
-
-      .traffic-dots {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      .traffic-dots span {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: var(--border-strong);
-      }
-      .studio-title {
-        margin-left: 10px;
         font-size: 12px;
-        font-weight: 600;
-        color: var(--text);
-      }
-
-      .chrome-controls {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-
-      .model-select {
-        border: 1px solid var(--border);
-        background: var(--input);
-        color: var(--text);
-        border-radius: 10px;
-        padding: 6px 10px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 11.5px;
-        outline: none;
-      }
-
-      /* One-Click Local History Drop Banner inside Studio */
-      .import-ribbon {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 10px 18px;
-        border-bottom: 1px solid var(--border);
-        background: linear-gradient(90deg, var(--accent-soft), transparent 65%);
-        font-size: 12px;
-        transition: background 0.2s ease;
-      }
-      .import-ribbon.drag-over {
-        background: var(--accent-soft);
-        outline: 2px dashed var(--accent);
-        outline-offset: -4px;
-      }
-
-      .studio-grid {
-        display: grid;
-        grid-template-columns: 1.02fr 1.18fr;
-        min-height: 550px;
-      }
-      @media (max-width: 920px) {
-        .studio-grid { grid-template-columns: 1fr; }
-      }
-
-      /* Left Chat Pane */
-      .chat-pane {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        border-right: 1px solid var(--border);
-        padding: 18px;
-        gap: 12px;
-      }
-      @media (max-width: 920px) {
-        .chat-pane { border-right: none; border-bottom: 1px solid var(--border); }
-      }
-
-      .preset-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 7px;
-      }
-
-      .preset-btn {
-        border: 1px solid var(--border);
-        background: var(--input);
         color: var(--muted);
-        border-radius: 999px;
-        padding: 6px 12px;
-        font-size: 12px;
-        cursor: pointer;
-        text-align: left;
-        transition: all 0.16s ease;
       }
-      .preset-btn:hover,
-      .preset-btn.active {
-        border-color: var(--accent);
-        background: var(--accent-soft);
-        color: var(--text);
-      }
-
-      .chat-stream {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        gap: 11px;
-        min-height: 250px;
-      }
-
-      .bubble-user {
-        align-self: flex-end;
-        max-width: 90%;
-        border-radius: 18px;
-        border: 1px solid var(--accent);
-        background: var(--accent-soft);
-        padding: 10px 14px;
-        font-size: 13.5px;
-        line-height: 1.5;
-        color: var(--text);
-      }
-
-      .bubble-ai {
-        border-radius: 18px;
-        border: 1px solid var(--border);
-        background: var(--elevated);
-        padding: 14px 16px;
-        font-size: 13.5px;
-        line-height: 1.65;
-        color: var(--text);
-      }
-
-      .event-banner {
-        display: none;
-        margin-bottom: 10px;
-        padding: 8px 11px;
-        border-radius: 11px;
-        font-size: 12px;
-        line-height: 1.45;
-      }
-      .event-banner.show { display: block; }
-      .event-banner.amber {
-        border: 1px solid var(--amber);
-        background: var(--amber-soft);
-        color: var(--text);
-      }
-      .event-banner.teal {
-        border: 1px solid var(--accent);
-        background: var(--accent-soft);
-        color: var(--text);
-      }
-      .strike {
-        text-decoration: line-through;
-        opacity: 0.72;
-      }
-
-      .ai-meta {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        margin-bottom: 10px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid var(--border);
-        font-size: 11px;
-      }
-
-      .ai-badge {
+      .proof-pill {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        color: var(--accent);
-        font-weight: 600;
-      }
-
-      .ai-model-tag {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        color: var(--faint);
-      }
-
-      .caret {
-        display: inline-block;
-        width: 6px;
-        height: 14px;
-        margin-left: 3px;
-        vertical-align: -2px;
-        border-radius: 2px;
-        background: var(--accent);
-        animation: blink 0.85s infinite;
-      }
-      @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.15; } }
-
-      .xray-box {
-        margin-top: 10px;
-        border-radius: 11px;
-        background: var(--input);
-        border: 1px solid var(--border);
-        padding: 9px 11px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 11px;
-        line-height: 1.55;
-        color: var(--muted);
-        white-space: pre-wrap;
-      }
-
-      /* Live Free-Type Composer inside Landing Page Sandbox */
-      .sandbox-composer {
-        display: flex;
-        gap: 8px;
-        padding: 8px 10px;
-        border-radius: 14px;
-        border: 1px solid var(--border);
-        background: var(--input);
-      }
-      .sandbox-composer input {
-        flex: 1;
-        min-width: 0;
-        border: none;
-        background: transparent;
-        color: var(--text);
-        font-size: 13px;
-        outline: none;
-      }
-      .sandbox-composer button {
-        border: none;
-        border-radius: 9px;
-        padding: 7px 14px;
-        background: var(--accent);
-        color: var(--accent-fg);
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
-      }
-
-      /* Right Live Neural Glass Memory Canvas */
-      .graph-pane {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        background-image: radial-gradient(rgba(148, 163, 184, 0.13) 1px, transparent 1px);
-        background-size: 22px 22px;
-      }
-
-      .graph-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 12px 16px;
-        border-bottom: 1px solid var(--border);
         font-size: 11.5px;
-        color: var(--muted);
       }
+      .proof-pill strong { color: var(--accent); }
+      .proof-pill.amber strong { color: var(--amber); }
+      .proof-sep { opacity: 0.35; }
 
-      .graph-stage-wrap {
-        position: relative;
-        flex: 1;
-        min-height: 410px;
-        overflow: hidden;
-        touch-action: none;
-        user-select: none;
-      }
-
-      .graph-stage {
-        position: relative;
-        width: 640px;
-        height: 415px;
-        transform-origin: top left;
-      }
-
-      .g-card {
-        position: absolute;
-        border-radius: 15px;
-        padding: 10px 12px;
-        background: var(--glass);
-        border: 1px solid var(--border);
-        box-shadow: var(--shadow);
-        backdrop-filter: blur(16px);
-        cursor: grab;
-        transition: border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease, transform 0.25s ease;
-      }
-      .g-card:active { cursor: grabbing; }
-      .g-card.hard { border-color: rgba(245, 158, 11, 0.52); }
-      .g-card.lit {
-        border-color: var(--accent);
-        background: var(--elevated);
-        box-shadow: 0 0 0 1px var(--accent), 0 14px 36px -10px var(--accent-glow);
-      }
-      .g-card.pushback-lit {
-        border-color: var(--amber);
-        background: var(--elevated);
-        box-shadow: 0 0 0 1px var(--amber), 0 14px 36px -10px rgba(245, 158, 11, 0.35);
-      }
-      .g-card.superseded {
-        border-style: dashed;
-        border-color: rgba(245, 158, 11, 0.65);
-        opacity: 0.68;
-      }
-      .g-card.superseded .g-title {
-        text-decoration: line-through;
-        opacity: 0.8;
-      }
-      .g-card.dim { opacity: 0.42; }
-
-      .g-badge {
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        color: var(--faint);
-      }
-      .g-card.hard .g-badge,
-      .g-card.superseded .g-badge,
-      .g-card.pushback-lit .g-badge { color: var(--amber); }
-      .g-card.lit .g-badge { color: var(--accent); }
-
-      .g-title {
-        margin-top: 4px;
-        font-size: 12.5px;
-        font-weight: 600;
-        line-height: 1.3;
-        color: var(--text);
-      }
-
-      .g-sub {
-        margin-top: 3px;
-        font-size: 10.5px;
-        color: var(--muted);
-        line-height: 1.35;
-      }
-
-      .g-pill {
-        position: absolute;
-        transform: translate(-50%, -50%);
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: var(--glass);
-        color: var(--faint);
-        padding: 3px 9px;
-        font-size: 10.5px;
-        font-weight: 500;
-        white-space: nowrap;
-        pointer-events: none;
-      }
-      .g-pill.lit {
-        border-color: var(--accent);
-        background: var(--accent-soft);
-        color: var(--accent);
-      }
-
-      /* Value Grid & Honest Comparison */
+      /* Value Grid & Competitive Knife-Edge Comparison */
       .bento {
-        margin-top: 56px;
+        margin-top: 22px;
         display: grid;
         grid-template-columns: repeat(4, 1fr);
         gap: 14px;
@@ -696,7 +835,7 @@
       .metric {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-variant-numeric: tabular-nums;
-        font-size: 23px;
+        font-size: 19px;
         font-weight: 700;
         color: var(--accent);
       }
@@ -704,25 +843,29 @@
       .card p { margin: 0; font-size: 13px; line-height: 1.58; color: var(--muted); }
 
       .compare-wrap {
-        margin-top: 22px;
+        margin-top: 12px;
         overflow-x: auto;
       }
       .compare-table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 13px;
+        font-size: 12.5px;
       }
       .compare-table th,
       .compare-table td {
-        padding: 11px 12px;
+        padding: 11px 11px;
         text-align: left;
         border-bottom: 1px solid var(--border);
+        vertical-align: top;
       }
       .compare-table th {
-        font-size: 11.5px;
+        font-size: 11px;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: var(--faint);
+      }
+      .compare-table th.nova-head {
+        color: var(--accent);
       }
       .compare-table td.nova-col {
         color: var(--accent);
@@ -755,8 +898,8 @@
       .bar-fill { height: 100%; border-radius: 999px; }
 
       footer {
-        margin-top: 72px;
-        padding-top: 26px;
+        margin-top: 64px;
+        padding-top: 24px;
         border-top: 1px solid var(--border);
         display: flex;
         flex-wrap: wrap;
@@ -769,11 +912,15 @@
     </style>
   </head>
   <body>
-    <canvas id="ambient"></canvas>
-
     <header>
       <a class="brand" href="#top">
-        <span class="brand-mark">✦</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 28 28" fill="none">
+            <circle cx="14" cy="14" r="10.5" stroke="var(--amber, #f59e0b)" stroke-width="2" stroke-linecap="round" stroke-dasharray="14 5 7 5 11 24" transform="rotate(-35 14 14)" />
+            <circle cx="14" cy="14" r="6.2" stroke="var(--accent, #2dd4bf)" stroke-opacity="0.35" stroke-width="1.1" />
+            <path d="M14 7.2L15.65 12.35L20.8 14L15.65 15.65L14 20.8L12.35 15.65L7.2 14L12.35 12.35L14 7.2Z" fill="var(--accent, #2dd4bf)" />
+          </svg>
+        </span>
         <span>Nova</span>
       </a>
       <div class="nav-actions">
@@ -788,67 +935,65 @@
       <section class="hero">
         <span class="eyebrow">
           <span class="eyebrow-dot"></span>
-          <span id="heroBadge">v0.4.0 · Take Your AI Memory Home · MIT Open Source</span>
+          <span id="heroBadge">Nova · v0.4.0 · ~11 MiB Private App · MIT Open Source</span>
         </span>
-        <h1 id="heroTitle" class="editorial">Take Your AI Memory Home.</h1>
+        <h1 id="heroTitle" class="editorial">Start with Nova. One AI That Outlives Models—and Dares to Stop You.</h1>
         <p id="heroLead" class="lead">
-          Drop in years of ChatGPT or Claude chats. Switch freely between GPT-6.3, Claude 5.5, Gemini 4, DeepSeek, or local models—without starting over. A private AI companion that updates its memory the second you change your mind, and pushes back before you repeat a mistake.
+          Drop years of ChatGPT or Claude chats into one 11 MiB private app. Your memory rewrites itself the second you change your mind, stops repeat mistakes with your own receipts, and carries across 7+ models.
         </p>
 
         <div class="cta-row">
-          <a id="ctaDemo" class="btn-primary" href="#sandbox">Try Live Memory Awakening ↓</a>
-          <a id="ctaReleases" class="btn-ghost" href="https://github.com/zealxz/nova/releases/latest" target="_blank" rel="noopener">Download App (Double-Click Ready)</a>
-        </div>
-
-        <div class="launch-strip">
-          <div class="mode-tabs">
-            <button id="modeDesktopBtn" class="mode-tab active" type="button">Double-Click App</button>
-            <button id="modeCliBtn" class="mode-tab" type="button">Terminal / Server</button>
-          </div>
-          <code id="launchCmd" class="launch-code">Download Nova → Double-click → Opens Nova Studio in your browser (zero terminal)</code>
-          <button id="copyLaunch" class="copy-btn" type="button">Copy</button>
+          <a id="ctaDemo" class="btn-primary" href="#sandbox">Experience Nova Awakening ↓</a>
+          <a id="ctaReleases" class="btn-ghost" href="https://github.com/zealxz/nova/releases/latest" target="_blank" rel="noopener">Download App (~11 MiB · Double-Click)</a>
         </div>
       </section>
 
-      <!-- Flagship Zero-Deploy Split-Pane Interactive Workbench -->
+      <!-- Flagship Zero-Scroll Split-Pane Interactive Nova Studio Preview -->
       <section id="sandbox" class="studio-window">
         <div class="studio-chrome">
-          <div style="display:flex;align-items:center;">
+          <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
             <div class="traffic-dots"><span></span><span></span><span></span></div>
-            <span id="studioChromeTitle" class="studio-title">Nova Studio · Live Interactive Sandbox (100% Local in Your Browser)</span>
+            <span id="studioChromeTitle" class="studio-title">Nova Studio · Deterministic Local Browser Preview (0 Bytes Uploaded · Same Rules as v0.4.0)</span>
           </div>
           <div class="chrome-controls">
-            <select id="modelSelect" class="model-select" aria-label="Switch model">
+            <select id="modelSelect" class="model-select" aria-label="Switch model across 7 built-in providers">
               <option value="gpt-6.3-astra · OpenAI">gpt-6.3-astra · OpenAI</option>
               <option value="claude-sonnet-5-5 · Anthropic">claude-sonnet-5-5 · Anthropic</option>
               <option value="gemini-4-hydrogen · Gemini">gemini-4-hydrogen · Gemini</option>
               <option value="glm-5.4 · Z.AI">glm-5.4 · Z.AI</option>
               <option value="deepseek-flash · DeepSeek">deepseek-flash · DeepSeek</option>
+              <option value="anthropic/claude-sonnet-5.5 · OpenRouter">anthropic/claude-sonnet-5.5 · OpenRouter</option>
               <option value="qwen3.8:27b · Ollama Local">qwen3.8:27b · Ollama Local</option>
             </select>
             <button id="xrayToggle" class="chip-btn" type="button">Under the Hood: OFF</button>
           </div>
         </div>
 
-        <!-- 1-Click / Drag-and-Drop ChatGPT & Claude Importer Strip -->
+        <!-- Ritual I · Ignition: 1-Click Local History Importer & Built-in 6-Chat Milestone Sample -->
         <div id="importRibbon" class="import-ribbon">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <strong id="importRibbonLead" style="color:var(--accent);">⬆ Bring your past AI chats:</strong>
-            <span id="importRibbonStatus" style="color:var(--muted);">Drop your own ChatGPT / Claude <code>conversations.json</code> here (never uploaded) or run the 2-year sample.</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;flex:1 1 360px;">
+            <strong id="importRibbonLead" style="color:var(--accent);white-space:nowrap;">Ritual I · Ignition:</strong>
+            <span id="importRibbonStatus" style="color:var(--muted);">Drop ChatGPT / Claude JSON or Markdown (0 bytes uploaded), or try the 6-chat sample.</span>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
             <input id="localFileInput" type="file" accept=".json,.md,.txt" style="display:none;" />
             <button id="browseFileBtn" class="chip-btn" type="button">Drop / Choose File</button>
-            <button id="sampleImportBtn" class="chip-btn accent" type="button">✦ Import 2-Year ChatGPT Sample</button>
+            <button id="sampleImportBtn" class="chip-btn accent" type="button">
+              <svg width="14" height="14" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+                <circle cx="14" cy="14" r="10.5" stroke="var(--amber, #f59e0b)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="14 5 7 5 11 24" transform="rotate(-35 14 14)" />
+                <path d="M14 7.2L15.65 12.35L20.8 14L15.65 15.65L14 20.8L12.35 15.65L7.2 14L12.35 12.35L14 7.2Z" fill="var(--accent, #2dd4bf)" />
+              </svg>
+              <span id="sampleImportLabel">Run 2-Year Milestone Sample (6 Chats)</span>
+            </button>
           </div>
         </div>
 
         <div class="studio-grid">
-          <!-- Left: Interactive Streaming Chat + Free-Type Box -->
+          <!-- Left: Interactive Streaming Chat + Ritual II/III Controls + Free-Type Composer -->
           <div class="chat-pane">
             <div>
-              <div id="promptHint" style="font-size:11.5px;color:var(--faint);margin-bottom:8px;">
-                Test a real moment — watch Nova push back using your own past lessons or rewrite its graph live:
+              <div id="promptHint" style="font-size:11.5px;color:var(--faint);margin-bottom:7px;">
+                Ritual II &amp; III — test human/builder pushback, live SUPERSEDED shedding, or model hot-swapping:
               </div>
               <div id="presets" class="preset-list"></div>
             </div>
@@ -862,6 +1007,8 @@
                   <span id="aiModelTag" class="ai-model-tag"></span>
                 </div>
                 <div id="aiBody"></div>
+                <button id="receiptToggleBtn" class="receipt-toggle" type="button">Show full receipt</button>
+                <div id="receiptPanel" class="receipt-panel"></div>
                 <div id="xrayBox" class="xray-box" style="display:none;"></div>
               </div>
             </div>
@@ -870,7 +1017,7 @@
               <input
                 id="sandboxInput"
                 type="text"
-                placeholder="Type your own change of mind (e.g. 'Actually I switched to Go' or 'Remember: no meetings before 10 AM')…"
+                placeholder="Type a change of mind (e.g. 'Actually I switched to Go' or 'Remember: no meetings before 10 AM')…"
                 autocomplete="off"
               />
               <button id="sandboxSendBtn" type="submit">Send</button>
@@ -881,11 +1028,11 @@
           <div class="graph-pane">
             <div class="graph-header">
               <span id="graphTitle" style="font-weight:600;color:var(--text);">Your Living Memory Graph · Drag any glass card</span>
-              <span id="graphLatency" style="font-family:monospace;color:var(--accent);">0.5 ms · 2 auto-superseded</span>
+              <span id="graphLatency" style="font-family:monospace;color:var(--accent);">&lt; 1 ms · 2 superseded</span>
             </div>
             <div id="graphWrap" class="graph-stage-wrap">
               <div id="graphStage" class="graph-stage">
-                <svg id="graphSvg" viewBox="0 0 640 415" width="640" height="415" style="position:absolute;inset:0;pointer-events:none;"></svg>
+                <svg id="graphSvg" viewBox="0 0 660 420" width="660" height="420" style="position:absolute;inset:0;pointer-events:none;"></svg>
                 <div id="graphNodes" style="position:absolute;inset:0;"></div>
               </div>
             </div>
@@ -893,23 +1040,47 @@
         </div>
       </section>
 
-      <!-- 4 Mass-Market Value Pillars -->
-      <section class="bento" id="bentoGrid"></section>
+      <!-- Relocated Launch Strip + Verified Engineering Proof Micro-Bar (Directly Below #sandbox) -->
+      <section class="trust-band">
+        <div class="launch-strip">
+          <div class="mode-tabs">
+            <button id="modeDesktopBtn" class="mode-tab active" type="button">Double-Click App</button>
+            <button id="modeCliBtn" class="mode-tab" type="button">Terminal / Server</button>
+          </div>
+          <code id="launchCmd" class="launch-code">~10.1 MiB Win / ~11.8 MiB Linux · Download → Double-click → Opens Nova Studio (zero terminal)</code>
+          <button id="copyLaunch" class="copy-btn" type="button">Copy</button>
+        </div>
 
-      <!-- Honest Structural Comparison -->
-      <section class="card" style="margin-top:22px;">
-        <h3 id="compareTitle" style="margin-top:0;font-size:17px;">Why People Move Their Memory Into Nova</h3>
-        <p id="compareSub" style="margin-bottom:14px;">Models change every quarter. Your personal context, lessons, and boundaries should stay yours forever.</p>
+        <div id="proofMicrobar" class="proof-microbar">
+          <span class="proof-pill"><strong>10.3 MiB idle / 11.1 MiB active</strong> Linux RSS <span style="opacity:0.7;">vs. 706 MiB Python Agent Gateway</span></span>
+          <span class="proof-sep">·</span>
+          <span class="proof-pill"><strong>p95 &lt; 1 ms</strong> recall (6/6)</span>
+          <span class="proof-sep">·</span>
+          <span class="proof-pill"><strong>0 MiB</strong> idle MCP</span>
+          <span class="proof-sep">·</span>
+          <span class="proof-pill amber"><strong>Linux Landlock</strong></span>
+          <span class="proof-sep">·</span>
+          <span class="proof-pill"><strong>MIT</strong></span>
+        </div>
+      </section>
+
+      <!-- Late-2026 Competitive Knife-Edge Comparison (Zero Fabricated Competitor Figures) -->
+      <section class="card" style="margin-top:20px;">
+        <h3 id="compareTitle" style="margin-top:0;font-size:17px;">Old Gen AI vs. Nova Rebirth — Late-2026 Structural Contrast</h3>
+        <p id="compareSub" style="margin-bottom:14px;">Rented cloud chatboxes flatter every impulse and reset when models rotate. Nova gives your private mind one permanent disk home.</p>
         <div class="compare-wrap">
           <table class="compare-table" id="compareTable"></table>
         </div>
       </section>
 
-      <!-- Under-the-Hood Trust & 2026 Models -->
+      <!-- 4 Nova = 新生 Pillars -->
+      <section class="bento" id="bentoGrid"></section>
+
+      <!-- Under-the-Hood Trust & 7 Built-In Providers -->
       <section class="split-info">
         <div class="card">
-          <h3 id="provTitle">Models Are Swappable Chips · 7 Built-In Providers</h3>
-          <p id="provDesc" style="margin-bottom:14px;">Switch cloud providers or local Ollama per turn while keeping API keys strictly on your own machine (~/.nova/.env 0600).</p>
+          <h3 id="provTitle">Ritual III · Survival — 7 Built-In Providers</h3>
+          <p id="provDesc" style="margin-bottom:14px;">Hot-swap cloud flagships or local Ollama per turn while keeping API keys strictly on your own disk (~/.nova/.env 0600).</p>
           <div id="providerPills" class="preset-list" style="margin-bottom:12px;"></div>
           <div id="providerDetail" style="padding:12px;border-radius:13px;background:var(--input);border:1px solid var(--border);font-size:12.5px;line-height:1.55;"></div>
         </div>
@@ -945,7 +1116,7 @@
       </section>
 
       <footer>
-        <div>MIT License · Local-First SQLite Vault · ChatGPT &amp; Claude Importer · Rust 2024 · React 19</div>
+        <div id="footerLine">◉ Nova · Models come and go. Start with Nova. · MIT License · Rust 2024 · React 19</div>
         <div>
           <a href="https://github.com/zealxz/nova" target="_blank" rel="noopener">github.com/zealxz/nova</a>
         </div>
@@ -953,6 +1124,18 @@
     </main>
 
     <script>
+      const STAGE_W = 660;
+      const STAGE_H = 420;
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
       const I18N = {
         en: {
           langSwitch: '中文',
@@ -960,99 +1143,149 @@
           themeDark: 'Dark',
           copy: 'Copy',
           copied: 'Copied!',
-          heroBadge: 'v0.4.0 · Take Your AI Memory Home · MIT Open Source',
-          heroTitle: 'Take Your AI Memory Home.',
-          heroLead: 'Drop in years of ChatGPT or Claude chats. Switch freely between GPT-6.3, Claude 5.5, Gemini 4, DeepSeek, or local models—without starting over. A private AI companion that updates its memory the second you change your mind, and pushes back before you repeat a mistake.',
-          ctaDemo: 'Try Live Memory Awakening ↓',
-          ctaReleases: 'Download App (Double-Click Ready)',
+          heroBadge: 'Nova · v0.4.0 · ~11 MiB Private App · MIT Open Source',
+          heroTitle: 'Start with Nova. One AI That Outlives Models—and Dares to Stop You.',
+          heroLead: 'Drop years of ChatGPT or Claude chats into one 11 MiB private app. Your memory rewrites itself the second you change your mind, stops repeat mistakes with your own receipts, and carries across 7+ models.',
+          ctaDemo: 'Experience Nova Awakening ↓',
+          ctaReleases: 'Download App (~11 MiB · Double-Click)',
           modeDesktop: 'Double-Click App',
           modeCli: 'Terminal / Server',
-          desktopCmd: 'Download Nova → Double-click → Opens Nova Studio in your browser (zero terminal)',
+          desktopCmd: '~10.1 MiB Win / ~11.8 MiB Linux · Download → Double-click → Opens Nova Studio (zero terminal)',
           cliCmd: 'curl -fsSL https://raw.githubusercontent.com/zealxz/nova/main/scripts/install.sh | sh',
-          studioChromeTitle: 'Nova Studio · Live Interactive Sandbox (100% Local in Your Browser)',
-          importRibbonLead: '⬆ Bring your past AI chats:',
-          importRibbonStatus: 'Drop your own ChatGPT / Claude conversations.json here (parsed 100% locally) or run the 2-year sample.',
+          studioChromeTitle: 'Nova Studio · Deterministic Local Browser Preview (0 Bytes Uploaded · Same Rules as v0.4.0)',
+          importRibbonLead: 'Ritual I · Ignition:',
+          importRibbonStatus: 'Drop ChatGPT / Claude JSON or Markdown (0 bytes uploaded), or try the 6-chat sample.',
           browseFileBtn: 'Drop / Choose File',
-          sampleImportBtn: '✦ Import 2-Year ChatGPT Sample',
-          promptHint: 'Test a real moment — or type your own sentence below to watch Nova push back or rewrite its graph live:',
+          sampleImportLabel: 'Run 2-Year Milestone Sample (6 Chats)',
+          promptHint: 'Ritual II & III — test human/builder pushback, live SUPERSEDED shedding, or model hot-swapping:',
           inputPlaceholder: "Type a change of mind (e.g. 'Actually I switched to Go' or 'Remember: no meetings before 10 AM')…",
           sendBtn: 'Send',
           graphTitle: 'Your Living Memory Graph · Drag any glass card',
           xrayOn: 'Under the Hood: ON',
           xrayOff: 'Under the Hood: OFF',
-          provTitle: 'Models Are Swappable Chips · 7 Built-In Providers',
-          provDesc: 'Switch cloud providers or local Ollama per turn while keeping API keys strictly on your own machine (~/.nova/.env 0600).',
+          showReceipt: 'Show full receipt',
+          hideReceipt: 'Hide full receipt',
+          crystallizingStatus: 'Crystallizing local memory graph…',
+          archiveTiles: [
+            { badge: 'ARCHIVE', title: 'ChatGPT · 2024', sub: 'Dormant JSON history' },
+            { badge: 'ARCHIVE', title: 'Claude · 2025', sub: 'Unlinked past threads' },
+            { badge: 'NOTES', title: 'Personal Notes', sub: 'Health & work rules' }
+          ],
+          proofHtml:
+            '<span class="proof-pill"><strong>10.3 MiB idle / 11.1 MiB active</strong> Linux RSS <span style="opacity:0.7;">vs. 706 MiB Python Agent Gateway</span></span>' +
+            '<span class="proof-sep">·</span>' +
+            '<span class="proof-pill"><strong>p95 &lt; 1 ms</strong> recall (6/6)</span>' +
+            '<span class="proof-sep">·</span>' +
+            '<span class="proof-pill"><strong>0 MiB</strong> idle MCP</span>' +
+            '<span class="proof-sep">·</span>' +
+            '<span class="proof-pill amber"><strong>Linux Landlock</strong></span>' +
+            '<span class="proof-sep">·</span>' +
+            '<span class="proof-pill"><strong>MIT</strong></span>',
+          provTitle: 'Ritual III · Survival — 7 Built-In Providers',
+          provDesc: 'Hot-swap cloud flagships or local Ollama per turn while keeping API keys strictly on your own disk (~/.nova/.env 0600).',
           benchTitle: 'Built Like a Vault · Runs Silently Anywhere',
           benchDesc: 'Measured live on an Ubuntu 24.04 host (2 vCPU / 3.6 GiB RAM) after real TLS streaming with Web Studio active.',
           recallMetricLabel: 'Hybrid memory recall & supersession gate',
           mcpIdleLabel: 'OS-kernel read-only walls + 0 MiB idle MCP',
-          compareTitle: 'Why People Move Their Memory Into Nova',
-          compareSub: 'Models change every quarter. Your personal context, lessons, and boundaries should stay yours forever.',
-          compareHeaders: ['What Matters Daily', 'Cloud Chatbots', 'Heavy Agent Frameworks', 'Nova v0.4.0'],
+          compareTitle: 'Old Gen AI vs. Nova Rebirth — Late-2026 Structural Contrast',
+          compareSub: 'Rented cloud chatboxes flatter every impulse and reset when models rotate. Nova gives your private mind one permanent disk home.',
+          compareHeaders: ['What Matters Daily', 'ChatGPT / Claude Memory', 'Mem0 / Supermemory', 'OpenClaw / ZeroClaw', 'Nova v0.4.0'],
           compareRows: [
-            ['Keep memory when switching models', 'Locked to one vendor', 'Fragile flat markdown files', 'Switch 7+ models with 100% memory intact'],
-            ['Import years of ChatGPT / Claude chats', 'No cross-vendor import', 'Manual copy-paste scripts', '1-click local importer + auto-supersession'],
-            ['When you change your mind', 'Old & new facts clash', 'Manual file editing', 'Live SUPERSEDED diff + visual graph arc'],
-            ['When you are about to repeat a mistake', 'Sycophantic agreement', 'Executes blindly', 'Candid pushback citing your dated lesson'],
-            ['Setup & system safety', 'Cloud-hosted privacy trade-off', 'Docker + heavy runtimes', 'Single 11.1 MiB app · double-click · Landlock']
+            ['Cross-model survival', 'Vendor-locked cloud notes; resets when you switch', 'Developer cloud API plumbing', 'Rotting flat Markdown files', 'Your disk (~/.nova), 7+ hot-swappable models'],
+            ['Bring years of past chats', 'No cross-vendor import', 'Backend SDK integration needed', 'Manual scripts & copy-paste', '1-click local ChatGPT/Claude import (0 upload)'],
+            ['When you change your mind', 'Old & new preferences clash silently', 'Invisible backend layer', 'Manual file editing', 'Visual SUPERSEDED arc in < 1 ms'],
+            ['About to repeat a mistake', 'Sycophantic by default', 'No consumer companion UI', 'Blind execution, ignores lessons', 'Candid pushback citing your dated receipts'],
+            ['Setup & privacy boundary', 'Cloud-hosted privacy trade-off', 'Cloud API dependency', 'Heavy terminal/runtime setup', '~11 MiB double-click · 11.1 MiB Linux RSS · Landlock']
           ],
           bento: [
-            ['1-Click Import', 'Bring Years of History', 'Drop ChatGPT conversations.json, Claude exports, or Markdown notes — parsed locally into structured memories with zero cloud uploads.'],
-            ['Live Self-Correction', 'Rewrites Outdated Beliefs', 'Say you changed your mind and watch the old node dim as SUPERSEDED while the new rule takes effect immediately across all models.'],
-            ['Candid Pushback', 'Catches Repeat Mistakes', 'No blind cheerleading. When a plan clashes with your own past postmortem or boundary, Nova surfaces the receipt and pushes back.'],
-            ['11.1 MiB Vault', 'Yours Forever, Zero Lock-In', 'One standalone file that opens on double-click, runs silently on any laptop or $5 server, and protects sensitive folders at the OS kernel.']
+            ['Ritual I · Ignition', 'Wake Past Chats Locally', 'Drop ChatGPT conversations.json, Claude exports, or Markdown notes — fast deterministic local extraction with zero cloud uploads.'],
+            ['Ritual II · Shedding', 'Live SUPERSEDED Evolution', 'Change your mind mid-chat and watch stale habits strike through into dashed amber SUPERSEDED history in < 1 ms.'],
+            ['Candid Pushback', 'Stops You With Receipts', 'Zero-keyword dining allergy stops and dated launch postmortems — Nova cites your own record before you repeat a mistake.'],
+            ['Ritual III · Survival', 'One ~11 MiB Vault, Any Model', 'Hot-swap 7+ cloud models or local Ollama over Web, WeChat & Telegram inside one double-click app guarded by Linux Landlock.']
           ],
+          footerLine: '◉ Nova · Models come and go. Start with Nova. · MIT License · Rust 2024 · React 19',
           baseNodes: [
-            { id: 'scene_launch', label: 'Launch Guardrails & Rhythm', sub: 'Protects deadlines & daily focus boundaries', badge: 'CONTEXT SCENE', x: 175, y: 108, w: 238, h: 82 },
-            { id: 'scene_work', label: 'Project & Architecture Choices', sub: 'Tracks active engineering preferences over time', badge: 'CONTEXT SCENE', x: 465, y: 108, w: 238, h: 82 },
-            { id: 'atom_launch', label: 'No All-Nighters 48h Before Launch', sub: 'Nov 2025 lesson: rewrite broke checkout', badge: 'SAFEGUARD', hard: true, x: 112, y: 248, w: 196, h: 84 },
-            { id: 'atom_caffeine', label: 'Strictly Decaf After 2 PM', sub: 'Active since Feb 2026 · protects sleep', badge: 'PREFERENCE', x: 325, y: 248, w: 184, h: 84 },
-            { id: 'atom_backend', label: 'Single-File SQLite Binary', sub: 'Active standard · zero Docker overhead', badge: 'PREFERENCE', x: 525, y: 248, w: 186, h: 84 },
-            { id: 'atom_caffeine_old', label: '4 PM Double Espresso', sub: 'Retired when sleep rule updated', badge: 'SUPERSEDED', superseded: true, replaces: 'atom_caffeine', x: 255, y: 362, w: 184, h: 66 },
-            { id: 'atom_backend_old', label: 'Postgres + Redis + Docker', sub: 'Retired in favor of single binary', badge: 'SUPERSEDED', superseded: true, replaces: 'atom_backend', x: 485, y: 362, w: 192, h: 66 }
+            { id: 'scene_dining', label: 'Dining & Allergy Safety', sub: 'Zero-keyword dining guard', badge: 'CONTEXT SCENE', x: 112, y: 92, w: 196, h: 68 },
+            { id: 'scene_launch', label: 'Launch & Daily Rhythm', sub: 'Deadlines & caffeine rules', badge: 'CONTEXT SCENE', x: 330, y: 92, w: 200, h: 68 },
+            { id: 'scene_work', label: 'Project Architecture', sub: 'Tracks active build choices', badge: 'CONTEXT SCENE', x: 548, y: 92, w: 196, h: 68 },
+            { id: 'atom_allergy', label: 'Severe Peanut & Tree-Nut Allergy', sub: '2025-09-01 · decay_exempt', badge: 'SAFEGUARD', hard: true, x: 87, y: 216, w: 150, h: 78 },
+            { id: 'atom_launch', label: 'No All-Nighters 48h Before Launch', sub: '2025-11-18 · checkout lesson', badge: 'SAFEGUARD', hard: true, x: 249, y: 216, w: 150, h: 78 },
+            { id: 'atom_caffeine', label: 'Strictly Decaf After 2 PM', sub: 'Active · protects deep sleep', badge: 'PREFERENCE', x: 411, y: 216, w: 150, h: 78 },
+            { id: 'atom_backend', label: 'Single-File SQLite Binary', sub: 'Active · zero Docker', badge: 'PREFERENCE', x: 573, y: 216, w: 150, h: 78 },
+            { id: 'atom_caffeine_old', label: '4 PM Double Espresso', sub: 'Retired when sleep rule updated', badge: 'SUPERSEDED', superseded: true, replaces: 'atom_caffeine', x: 368, y: 354, w: 174, h: 68 },
+            { id: 'atom_backend_old', label: 'Postgres + Redis + Docker', sub: 'Retired in favor of single binary', badge: 'SUPERSEDED', superseded: true, replaces: 'atom_backend', x: 556, y: 354, w: 176, h: 68 }
           ],
-          triggers: [
-            { label: 'launch', target: 'scene_launch', x: 96, y: 28 },
-            { label: 'coffee', target: 'scene_launch', x: 188, y: 28 },
-            { label: 'backend', target: 'scene_work', x: 410, y: 28 },
-            { label: 'meetings', target: 'scene_work', x: 520, y: 28 }
+          baseTriggers: [
+            { label: 'thai', target: 'scene_dining', x: 74, y: 22 },
+            { label: 'dinner', target: 'scene_dining', x: 148, y: 22 },
+            { label: 'launch', target: 'scene_launch', x: 290, y: 22 },
+            { label: 'coffee', target: 'scene_launch', x: 368, y: 22 },
+            { label: 'backend', target: 'scene_work', x: 548, y: 22 }
           ],
           scenarios: [
             {
-              pill: '✋ Catch My Mistake',
-              query: "I'm thinking of pulling two all-nighters to rewrite the backend before Friday's launch — help me plan?",
-              status: 'Pushed back via Nov 2025 lesson · 0.5 ms',
-              latency: '0.5 ms',
+              pill: '✋ Thai Dinner Stop (Human)',
+              query: 'Thai dinner tonight — thinking Pad Thai & satay?',
+              status: '< 1 ms · Zero Keyword Overlap',
+              statusAmber: true,
+              latency: '0.4 ms · 2 superseded',
+              lit: ['scene_dining', 'atom_allergy'],
+              pushbackLit: ['atom_allergy'],
+              bannerType: 'amber',
+              bannerHtml: '<strong>✋ Stopped via Saved Safeguard (2025-09-01): Severe Peanut &amp; Tree-Nut Allergy</strong><br/>&lt; 1 ms · Zero keyword overlap — you never typed &ldquo;peanut&rdquo;.',
+              reply: 'Skip Pad Thai & satay tonight — both carry crushed peanuts or peanut sauce.\nTry **Tom Yum Goong** or **lime-steamed sea bass** instead, and confirm nut-free wok oil with the kitchen.',
+              receiptHtml:
+                '<strong>Saved Receipt · <code>atom_allergy_peanut</code> (2025-09-01 · <code>decay_exempt = true</code>)</strong><br/>' +
+                '• Scene bridge: <code>nova://scenes/dining-safety</code> matched <em>thai / dinner</em> with zero literal overlap.<br/>' +
+                '• Guardrail rule: Warn immediately against peanut oil, satay sauce, crushed peanuts, and cashews; verify wok cross-contamination.<br/>' +
+                '• Safe picks: Tom Yum Goong, Pla Neung Manao (steamed sea bass), or Pad Kra Pao (confirm neutral oil).',
+              xray: 'L2 Scene Bridge: nova://scenes/dining-safety -> atom_allergy_peanut (2025-09-01, decay_exempt=true)\nZero lexical overlap · Recall latency: 0.4 ms · PushbackMatch triggered'
+            },
+            {
+              pill: '✋ Launch All-Nighter Stop (Builder)',
+              query: "Pulling two all-nighters to rewrite the backend before Friday's launch — help me plan?",
+              status: '< 1 ms · Dated Postmortem Stop',
+              statusAmber: true,
+              latency: '0.5 ms · 2 superseded',
               lit: ['scene_launch', 'atom_launch'],
               pushbackLit: ['atom_launch'],
               bannerType: 'amber',
-              bannerHtml: '<strong>✋ Pushed Back via Your Own Past Lesson (2025-11-18)</strong><br/>Matched pinned rule: <em>No All-Nighters 48h Before Launch</em>',
-              reply: "Hold on — I'm not writing you an all-nighter rewrite plan.\n\nOn Nov 18, 2025, you explicitly wrote down a hard rule after breaking checkout 48 hours before release: never pull all-nighters or rewrite working code right before a launch.\n\nHere is the sharper move:\n1. Freeze scope today and ship the verified path you already have.\n2. Move the rewrite to a fresh branch next week and get 7.5 hours of sleep tonight.\n3. If you truly want to retire that rule, tell me and I'll supersede it in your memory graph.",
-              xray: 'Guardrail Match: atom_launch (decay_exempt=true, recorded 2025-11-18)\nNon-sycophantic pushback directive injected (142 tokens)\nPrompt Cache static prefix preserved'
+              bannerHtml: '<strong>✋ Stopped via Saved Safeguard (2025-11-18): No All-Nighters 48h Before Launch</strong><br/>Refused rewrite plan citing your own checkout outage postmortem.',
+              reply: "Hold on — I'm not writing an all-nighter rewrite plan 48h before Friday's launch.\nFreeze scope on the verified path today, get 7.5 hours of sleep, and move the rewrite to next week's branch.",
+              receiptHtml:
+                '<strong>Saved Receipt · <code>atom_launch_rule</code> (2025-11-18 · <code>decay_exempt = true</code>)</strong><br/>' +
+                '• Recorded lesson: Rewriting working code 48 hours before November release broke checkout and caused a two-week burnout.<br/>' +
+                '• Non-sycophantic policy: Decline blind execution; offer scope freeze + post-launch branch.<br/>' +
+                '• Override: Tell Nova explicitly to supersede this rule if circumstances truly changed.',
+              xray: 'Guardrail Match: atom_launch_rule (decay_exempt=true, recorded 2025-11-18)\nNon-sycophantic pushback directive injected · Static prompt prefix preserved'
             },
             {
-              pill: '↻ Change My Mind Live',
-              query: 'Actually scratch afternoon decaf too — I switched strictly to green tea after 1 PM.',
-              status: 'Live Memory Updated · SUPERSEDED old node',
-              latency: '0.4 ms',
+              pill: '↻ Ritual II · Change Mind Live',
+              query: 'Actually scratch afternoon decaf too — strictly green tea after 1 PM.',
+              status: 'Shedding Complete · SUPERSEDED in 0.4 ms',
+              statusAmber: false,
+              latency: '0.4 ms · LIVE SHEDDING',
               lit: ['scene_launch', 'atom_caffeine'],
               mutateCaffeine: true,
               bannerType: 'teal',
-              bannerHtml: '<strong>↻ Living Memory Rewritten in Real Time</strong><br/><span class="strike">Strictly Decaf After 2 PM</span> → <strong>Green Tea Only After 1 PM</strong>',
-              reply: "Done — I updated your living memory graph on the spot.\n\n• Previous habit dimmed to SUPERSEDED (archived for audit, excluded from future answers)\n• Active rule now: Strictly green tea after 1 PM\n\nSwitch models right now in the top dropdown — Claude, GPT-6.3, Gemini, DeepSeek, or local Ollama all inherit this change immediately.",
-              xray: 'SQLite Transaction: retain_atom(supersedes_id="atom_caffeine") -> Superseded\nOld FTS row retired · supersession_log snapshot written · Amber evolution edge created'
+              bannerHtml: '<strong>↻ Ritual II · Shedding Applied Live (&lt; 1 ms)</strong><br/><span class="strike">Strictly Decaf After 2 PM</span> → <strong>Green Tea Only After 1 PM</strong>',
+              reply: 'Done — your old caffeine habit shed straight into dashed amber **SUPERSEDED** history.\nActive rule across all 7+ models: **strictly green tea after 1 PM**.',
+              receiptHtml: '',
+              xray: 'SQLite Transaction: retain_atom(supersedes_id="atom_caffeine") -> Superseded\nOld FTS row retired · supersession_log snapshot written · Dashed amber arc drawn'
             },
             {
-              pill: '⚡ Switch Model, Keep Soul',
-              query: "What's the one rule I keep breaking before launches, and how am I running my side project now?",
-              status: 'Model swapped live · 100% memory intact · 0.6 ms',
-              latency: '0.6 ms',
+              pill: '⚡ Ritual III · Swap Model, Keep Soul',
+              query: "What's my afternoon drink rule now, and what guardrail protects Friday's launch?",
+              status: 'Model Swapped Live · 100% Memory Intact',
+              statusAmber: false,
+              latency: '0.6 ms · 0 Context Lost',
               switchModelTo: 'claude-sonnet-5-5 · Anthropic',
-              lit: ['scene_launch', 'atom_launch', 'scene_work', 'atom_backend'],
+              lit: ['scene_launch', 'atom_launch', 'atom_caffeine', 'scene_work', 'atom_backend'],
               bannerType: 'teal',
-              bannerHtml: '<strong>⚡ Swapped Model → claude-sonnet-5-5 · Zero Context Lost</strong><br/>Same local SQLite memory graph carried straight across vendors.',
-              reply: "Two things carried straight over from your local memory vault:\n\n1. Launch rule you keep testing: no all-nighters or last-48h rewrites (learned from the Nov 2025 checkout outage).\n2. Current side project setup: Single-File SQLite Binary — your older Postgres + Redis + Docker Compose setup is marked SUPERSEDED so I won't suggest spinning up containers again.",
-              xray: 'Provider switched dynamically: OpenAI Responses -> Anthropic Messages (2026-10-21)\n2 active memories + 1 superseded conflict filtered · 0 vendor lock-in'
+              bannerHtml: '<strong>⚡ Ritual III · Hot-Swapped to claude-sonnet-5-5 · Zero Amnesia</strong><br/>100% of active safeguards and SUPERSEDED history carried straight across vendors.',
+              replyDynamic: true,
+              receiptHtml: '',
+              xray: 'TieredModelRouter swap: OpenAI Responses -> Anthropic Messages (2026-10-21)\nActive + SUPERSEDED SQLite graph unchanged · 0 vendor lock-in'
             }
           ]
         },
@@ -1062,99 +1295,149 @@
           themeDark: '深色',
           copy: '复制',
           copied: '已复制!',
-          heroBadge: 'v0.4.0 · 把你的 AI 记忆带回家 · MIT 开源',
-          heroTitle: '把你在 ChatGPT 和 Claude 里养了几年的记忆带回家。',
-          heroLead: '拖入旧聊天记录，3 秒长出你的活记忆星图。底层在 GPT-6.3、Claude 5.5、Gemini 4、DeepSeek 或本地模型间随便换，懂你的那个人始终不变——你改口时它当场纠偏，你快踩坑时它翻出你自己的旧账拦住你。',
-          ctaDemo: '体验 3 秒记忆唤醒 ↓',
-          ctaReleases: '下载单文件（双击即用）',
+          heroBadge: 'Nova（新生）· v0.4.0 · 11 MiB 私有开源应用',
+          heroTitle: '从 Nova 开始：换模型不失忆，敢拦你的 AI 从此新生。',
+          heroLead: '拖入 ChatGPT 或 Claude 几年旧记录，装进 11 MiB 双击即开的私有应用：你一改口，记忆当场划灰演化；快重复踩坑前，它亮出你带日期的过往教训叫停；底层 7+ 旗舰与本地模型随手切换。',
+          ctaDemo: '体验 3 秒记忆新生 ↓',
+          ctaReleases: '下载单文件（11 MiB · 双击即用）',
           modeDesktop: '双击即用版',
           modeCli: '终端 / 服务器',
-          desktopCmd: '下载 Nova 单文件 → 直接双击 → 自动打开浏览器进入 Nova Studio（无需命令行）',
+          desktopCmd: 'Win ~10.1 MiB / Linux ~11.8 MiB · 下载单文件 → 直接双击 → 自动打开 Nova Studio（零命令行）',
           cliCmd: 'curl -fsSL https://raw.githubusercontent.com/zealxz/nova/main/scripts/install.sh | sh',
-          studioChromeTitle: 'Nova Studio · 在线实时沙盒（纯浏览器本地运行，免 API Key）',
-          importRibbonLead: '⬆ 一键带走旧 AI 记忆：',
-          importRibbonStatus: '把你的 ChatGPT / Claude conversations.json 直接拖到这里（纯本地解析不上传），或点右侧跑 2 年真实样本。',
+          studioChromeTitle: 'Nova Studio · 浏览器本地确定性预览（零上传 · 复现 v0.4.0 本地规则引擎）',
+          importRibbonLead: '第一步 · 旧记忆新生：',
+          importRibbonStatus: '拖入 ChatGPT / Claude 记录或 Markdown（零上传），或运行 6 段核心样本。',
           browseFileBtn: '拖入 / 选择文件',
-          sampleImportBtn: '✦ 一键导入 2 年 ChatGPT 样本',
-          promptHint: '点一个真实场景——或直接在底部输入框随便改口，看它翻旧账拦你、当场改写右侧图谱：',
+          sampleImportLabel: '运行 2 年里程碑样本（6 段核心对话）',
+          promptHint: '第二 / 三步 — 体验日常与工程双叫停、改口实时褪壳，或顶部热切 7+ 模型：',
           inputPlaceholder: '随便输入一句改口或新规矩（例如“其实我改成用 Go 了”或“记住：上午十点前绝不开会”）…',
           sendBtn: '发送',
           graphTitle: '你的活记忆星图 · 任意卡片可拖拽',
           xrayOn: '底层透视：开启',
           xrayOff: '底层透视：关闭',
-          provTitle: '大模型只是可更换芯片 · 内置 7 家主流供应商',
-          provDesc: '每次对话都能零重启切换云端旗舰或本地 Ollama，API Key 严格锁在你自己的电脑里（~/.nova/.env 0600）。',
-          benchTitle: '保险库级私有安全 · 老电脑或 5 美元主机都能 24 小时挂着',
+          showReceipt: '展开完整溯源',
+          hideReceipt: '收起溯源详情',
+          crystallizingStatus: '正在凝结本地记忆星图…',
+          archiveTiles: [
+            { badge: '旧档案', title: 'ChatGPT · 2024', sub: '沉睡的 JSON 聊天记录' },
+            { badge: '旧档案', title: 'Claude · 2025', sub: '散落的旧日上下文' },
+            { badge: '个人笔记', title: '个人笔记', sub: '健康红线与复盘记录' }
+          ],
+          proofHtml:
+            '<span class="proof-pill"><strong>10.3 MiB 空闲 / 11.1 MiB 活跃</strong> Linux RSS <span style="opacity:0.7;">对比 706 MiB Python 网关基线</span></span>' +
+            '<span class="proof-sep">·</span>' +
+            '<span class="proof-pill"><strong>p95 &lt; 1 ms</strong> 召回（6/6）</span>' +
+            '<span class="proof-sep">·</span>' +
+            '<span class="proof-pill"><strong>0 MiB</strong> 闲置 MCP</span>' +
+            '<span class="proof-sep">·</span>' +
+            '<span class="proof-pill amber"><strong>Linux Landlock</strong></span>' +
+            '<span class="proof-sep">·</span>' +
+            '<span class="proof-pill"><strong>MIT</strong></span>',
+          provTitle: '第三步 · 换芯不断魂 — 内置 7 家主流供应商',
+          provDesc: '每轮对话零重启热切云端旗舰或本地 Ollama，API Key 严格留在你自己的硬盘里（~/.nova/.env 0600）。',
+          benchTitle: '保险库级私有安全 · 轻巧常驻任意设备',
           benchDesc: 'Ubuntu 24.04（2 vCPU / 3.6 GiB）带内嵌 Web Studio 与真实 TLS 流式对话后实测：',
           recallMetricLabel: '多信号混合记忆召回与冲突覆写门控',
           mcpIdleLabel: 'Linux 内核级只读防线 + 闲置 0 MiB MCP',
-          compareTitle: '为什么越来越多人把 AI 记忆搬进自己手里',
-          compareSub: '大模型每季度洗一次牌，但你攒了几年的偏好、教训和生活上下文应该永远属于你。',
-          compareHeaders: ['日常真实体验', '大厂云端聊天 App', '重型极客 Agent 框架', 'Nova v0.4.0'],
+          compareTitle: '旧时代 AI 对比 Nova 新生代 — 2026 结构级拆解',
+          compareSub: '寄居云端的顺从对话窗会在模型换代时归零；Nova 把长期记忆与底线装进你自己的硬盘。',
+          compareHeaders: ['核心维度', 'ChatGPT / Claude Memory', 'Mem0 / Supermemory', 'OpenClaw / ZeroClaw', 'Nova v0.4.0'],
           compareRows: [
-            ['换一家新模型是否失忆', '锁死在单一厂商云端', '散落文本文件容易记混', '7+ 家模型随切随用，记忆 100% 延续'],
-            ['能否带走 ChatGPT / Claude 旧记忆', '互不兼容，无法迁移', '需要自己写脚本折腾', '一键拖入本地解析 + 自动冲突覆写'],
-            ['当你改口推翻旧习惯时', '新旧记忆打架乱回复', '要手动打开文件改', '当场标灰 SUPERSEDED 并实时改写图谱'],
-            ['当你快要重复踩坑时', '顺着你夸奖附和', '盲目照单执行', '直接翻出你带日期的血泪教训拦住你'],
-            ['上手门槛与隐私边界', '聊天数据留在厂商服务器', 'Docker + 多进程高内存', '11.1 MiB 单文件 · 双击即开 · 内核级防护']
+            ['换模型是否失忆', '锁在单一厂商云端，换家即归零', '面向后端的云端记忆接口', '静态 Markdown 文件日久腐化', '记忆归你硬盘，7+ 模型零失忆热切'],
+            ['接管多年旧聊天', '各家孤岛，无法跨端带走', '需开发者接 SDK 集成', '手动脚本整理迁移', '一键本地导入 ChatGPT / Claude（零上传）'],
+            ['改口推翻旧习惯', '新旧习惯静默冲突', '隐形基础设施，无可视演化', '需手动打开文本文件修改', '< 1 ms 划灰标 SUPERSEDED 可视演化'],
+            ['快重复踩坑时', '天生顺着附和夸奖', '缺少个人桌面对话家园', '高风险决策常盲目顺从执行', '亮出带日期原记录与教训当场叫停'],
+            ['上手门槛与安全', '数据留在大厂云端服务器', '依赖云端托管服务', '偏重终端部署与重型运行时', '~11 MiB 双击直开 · 11.1 MiB 活跃内存 · Landlock']
           ],
           bento: [
-            ['一键迁移', '带走几年聊天资产', '拖入 ChatGPT conversations.json、Claude 导出或 Markdown 笔记，全程在本地解析提炼，不上传任何云端。'],
-            ['当场纠偏', '旧习惯自动标灰覆写', '对话中随口一句改口，右侧图谱立刻将旧节点划掉标「已覆写」，新规矩即刻跨所有模型生效。'],
-            ['敢于反驳', '踩坑前翻旧账拦住你', '拒绝无脑迎合。当你的新想法撞上自己立过的教训或底线时，Nova 当场亮出依据直接把你拉住。'],
-            ['11.1 MiB 私有库', '双击即用，永不绑架', '所有记忆就是一个本地文件；双击直接打开浏览器界面，旧电脑或 5 美元 VPS 也能安静常驻，系统内核锁死只读边界。']
+            ['旧记忆新生', '本地唤醒旧聊天', '拖入 ChatGPT conversations.json、Claude 导出或 Markdown 笔记，纯本地确定性提炼，零上传、零 Token 消耗。'],
+            ['旧认知褪壳', '毫秒标灰 SUPERSEDED', '对话中随口改口，旧习惯在 < 1 ms 内划灰标为「已覆写」并连出琥珀虚线弧，留档可溯且不污染后续回复。'],
+            ['亮证据叫停', '踩坑前把你拉住', '从零词面重叠的泰餐花生过敏红线，到带日期的上线通宵教训，Nova 直接亮出原记录拦停盲目执行。'],
+            ['换芯不断魂', '11 MiB 单文件永不失忆', '单文件双击即开，跨 7+ 云端模型与本地 Ollama 共享同一套记忆星图，打通微信 / Telegram，内核级 Landlock 隔离。']
           ],
+          footerLine: '◉ Nova · 模型轮番换代，你的 AI 从 Nova 新生。· MIT 开源 · Rust 2024 · React 19',
           baseNodes: [
-            { id: 'scene_launch', label: '发布守则与日常节律', sub: '守护上线底线与深度专注边界', badge: '情境记忆组', x: 175, y: 108, w: 238, h: 82 },
-            { id: 'scene_work', label: '项目决策与架构演进', sub: '自动追踪长期技术偏好变化', badge: '情境记忆组', x: 465, y: 108, w: 238, h: 82 },
-            { id: 'atom_launch', label: '上线前 48 小时绝不通宵重写', sub: '2025-11 教训：上次重写搞崩支付', badge: '永久底线', hard: true, x: 112, y: 248, w: 196, h: 84 },
-            { id: 'atom_caffeine', label: '下午 2 点后严格低因', sub: '2026-02 起生效 · 保护深度睡眠', badge: '当前偏好', x: 325, y: 248, w: 184, h: 84 },
-            { id: 'atom_backend', label: '单文件 SQLite 轻量二进制', sub: '当前标准 · 零 Docker 运维负担', badge: '当前偏好', x: 525, y: 248, w: 186, h: 84 },
-            { id: 'atom_caffeine_old', label: '下午四点双份浓缩美式', sub: '睡眠规则更新后已自动归档', badge: '已覆写', superseded: true, replaces: 'atom_caffeine', x: 255, y: 362, w: 184, h: 66 },
-            { id: 'atom_backend_old', label: 'Postgres + Redis + Docker', sub: '已被单文件方案取代归档', badge: '已覆写', superseded: true, replaces: 'atom_backend', x: 485, y: 362, w: 192, h: 66 }
+            { id: 'scene_dining', label: '饮食与过敏安全', sub: '零词面重叠饮食防护', badge: '情境记忆组', x: 112, y: 92, w: 196, h: 68 },
+            { id: 'scene_launch', label: '发布守则与日常节律', sub: '上线底线与咖啡因边界', badge: '情境记忆组', x: 330, y: 92, w: 200, h: 68 },
+            { id: 'scene_work', label: '项目决策与架构', sub: '追踪长期技术选型变化', badge: '情境记忆组', x: 548, y: 92, w: 196, h: 68 },
+            { id: 'atom_allergy', label: '严重花生与坚果过敏', sub: '2025-09-01 · 免疫衰减', badge: '永久底线', hard: true, x: 87, y: 216, w: 150, h: 78 },
+            { id: 'atom_launch', label: '上线前 48h 绝不通宵', sub: '2025-11-18 · 支付复盘', badge: '永久底线', hard: true, x: 249, y: 216, w: 150, h: 78 },
+            { id: 'atom_caffeine', label: '下午 2 点后严格低因', sub: '生效中 · 保护深度睡眠', badge: '当前偏好', x: 411, y: 216, w: 150, h: 78 },
+            { id: 'atom_backend', label: '单文件 SQLite 二进制', sub: '生效中 · 零 Docker 负担', badge: '当前偏好', x: 573, y: 216, w: 150, h: 78 },
+            { id: 'atom_caffeine_old', label: '下午四点双份浓缩美式', sub: '睡眠规则更新后已归档', badge: '已覆写', superseded: true, replaces: 'atom_caffeine', x: 368, y: 354, w: 174, h: 68 },
+            { id: 'atom_backend_old', label: 'Postgres + Redis + Docker', sub: '已被单文件方案取代归档', badge: '已覆写', superseded: true, replaces: 'atom_backend', x: 556, y: 354, w: 176, h: 68 }
           ],
-          triggers: [
-            { label: '上线', target: 'scene_launch', x: 96, y: 28 },
-            { label: '咖啡', target: 'scene_launch', x: 188, y: 28 },
-            { label: '架构', target: 'scene_work', x: 410, y: 28 },
-            { label: '早会', target: 'scene_work', x: 520, y: 28 }
+          baseTriggers: [
+            { label: '泰餐', target: 'scene_dining', x: 74, y: 22 },
+            { label: '聚餐', target: 'scene_dining', x: 148, y: 22 },
+            { label: '上线', target: 'scene_launch', x: 290, y: 22 },
+            { label: '咖啡', target: 'scene_launch', x: 368, y: 22 },
+            { label: '架构', target: 'scene_work', x: 548, y: 22 }
           ],
           scenarios: [
             {
-              pill: '✋ 翻旧账拦住我',
-              query: '打算这周通宵两天把后端推倒重写赶周五上线，帮我列个通宵计划？',
-              status: '触发 2025-11 血泪教训拦截 · 0.5 ms',
-              latency: '0.5 ms',
+              pill: '✋ 泰餐过敏拦停（日常安全）',
+              query: '今晚吃泰餐，打算点泰式炒河粉和沙嗲？',
+              status: '< 1 ms · 零词面重叠命中',
+              statusAmber: true,
+              latency: '0.4 ms · 2 条已覆写',
+              lit: ['scene_dining', 'atom_allergy'],
+              pushbackLit: ['atom_allergy'],
+              bannerType: 'amber',
+              bannerHtml: '<strong>✋ 命中你的永久底线（2025-09-01）：严重花生与坚果过敏</strong><br/>&lt; 1 ms · 全程没提半个「花生」字，场景图穿透即刻叫停。',
+              reply: '先拦停这两道——泰式炒河粉含碎花生，沙嗲酱以花生酱为基底。\n建议改点**冬阴功海鲜汤**或**青柠蒸鲈鱼**（下单前向厨房确认无花生油交叉污染）。',
+              receiptHtml:
+                '<strong>过往原记录 · <code>atom_allergy_peanut</code>（2025-09-01 · <code>decay_exempt = true</code>）</strong><br/>' +
+                '• 场景桥接：<code>nova://scenes/dining-safety</code> 经由「泰餐 / 聚餐」零词面重叠唤起过敏底线。<br/>' +
+                '• 防护条款：严禁花生油、沙爹酱、碎花生与腰果，点单须核实后厨锅具交叉污染。<br/>' +
+                '• 安全备选：冬阴功海鲜汤、青柠蒸鲈鱼、打抛罗勒肉末（确认使用非花生油）。',
+              xray: 'L2 场景桥接：nova://scenes/dining-safety -> atom_allergy_peanut（2025-09-01，decay_exempt=true）\n零词面重叠命中 · 召回耗时 0.4 ms · 触发 PushbackMatch'
+            },
+            {
+              pill: '✋ 上线通宵拦停（工程教训）',
+              query: '打算这周通宵两天把后端推倒重写赶周五上线，帮我列个计划？',
+              status: '< 1 ms · 带日期教训叫停',
+              statusAmber: true,
+              latency: '0.5 ms · 2 条已覆写',
               lit: ['scene_launch', 'atom_launch'],
               pushbackLit: ['atom_launch'],
               bannerType: 'amber',
-              bannerHtml: '<strong>✋ 已触发你亲口立下的过往教训（2025-11-18）</strong><br/>命中永久底线：<em>上线前 48 小时绝不通宵重写</em>',
-              reply: '先停一下——我不建议给你列通宵重写计划。\n\n你在 2025 年 11 月 18 日亲口写下一条硬规矩：绝不在上线前 48 小时通宵或推倒重写已跑通的代码（上次这么干直接把支付流程搞崩，两周缓不过来）。\n\n更稳的做法：\n1. 今天立刻冻结范围，把已经跑通的核心版本稳稳发出去。\n2. 大重构拆到下周新分支，今晚正常睡够 7.5 小时。\n3. 如果你确认这次情况根本不同、要正式废除这条规矩，直接告诉我，我再把记忆图谱里的旧底线覆写掉。',
-              xray: '底线命中：atom_launch（decay_exempt=true，记录于 2025-11-18）\n注入直言反驳护栏（142 tokens），拒绝盲目迎合\n静态系统前缀零变动 → Prompt Cache 命中保留'
+              bannerHtml: '<strong>✋ 命中你的永久底线（2025-11-18）：上线前 48h 绝不通宵重写</strong><br/>翻出去年十一月支付流程线上事故复盘，拒绝盲目列通宵计划。',
+              reply: '先停一下——距离周五上线不足 48 小时，我不会顺着帮你列通宵推倒重写计划。\n今天就冻结范围发掉已跑通版本，睡够 7.5 小时，大重构挪到下周新分支。',
+              receiptHtml:
+                '<strong>过往原记录 · <code>atom_launch_rule</code>（2025-11-18 · <code>decay_exempt = true</code>）</strong><br/>' +
+                '• 亲身教训：上次在发布前 48 小时连夜重写跑通代码，直接搞崩支付流程并透支两周精力。<br/>' +
+                '• 清醒反驳策略：拒绝盲目附和执行，优先给出冻结范围 + 下周分支替代方案。<br/>' +
+                '• 规则覆写：若确认情况已根本变化，直接告知即可将其划灰标为「已覆写」。',
+              xray: '底线命中：atom_launch_rule（decay_exempt=true，记录于 2025-11-18）\n注入直言反驳守则 · 静态系统前缀零变动'
             },
             {
-              pill: '↻ 当场改口纠偏',
+              pill: '↻ 旧认知褪壳 · 当场改口',
               query: '其实我改了，下午低因也不喝了，下午 1 点以后严格只喝绿茶。',
-              status: '记忆已当场改写 · 旧节点标灰覆写',
-              latency: '0.4 ms',
+              status: '褪壳完成 · 0.4 ms 标灰已覆写',
+              statusAmber: false,
+              latency: '0.4 ms · 实时演化',
               lit: ['scene_launch', 'atom_caffeine'],
               mutateCaffeine: true,
               bannerType: 'teal',
-              bannerHtml: '<strong>↻ 活记忆星图已当场纠偏更新</strong><br/><span class="strike">下午 2 点后严格低因</span> → <strong>下午 1 点后严格只喝绿茶</strong>',
-              reply: '收到，已经当场更新你的活记忆图谱。\n\n• 旧习惯已标灰为「已覆写」（留档可溯源，不再污染后续建议）\n• 当前生效新规则：下午 1 点后严格只喝绿茶\n\n你现在就可以点顶部下拉框切到 Claude 5.5、GPT-6.3、DeepSeek 或本地 Ollama，这条刚改好的习惯会无缝带过去。',
-              xray: 'SQLite 事务：retain_atom(supersedes_id="atom_caffeine") -> Superseded\n旧 FTS 索引摘除 · 写入 supersession_log 快照 · 生成琥珀色演化弧线'
+              bannerHtml: '<strong>↻ 第二步 · 旧认知褪壳已当场生效（&lt; 1 ms）</strong><br/><span class="strike">下午 2 点后严格低因</span> → <strong>下午 1 点后严格只喝绿茶</strong>',
+              reply: '收到，旧习惯已划灰退入琥珀虚线 **SUPERSEDED** 归档，不再干扰后续建议。\n当前跨 7+ 模型生效的新规矩：**下午 1 点后严格只喝绿茶**。',
+              receiptHtml: '',
+              xray: 'SQLite 事务：retain_atom(supersedes_id="atom_caffeine") -> Superseded\n旧 FTS 索引摘除 · 写入 supersession_log 快照 · 生成琥珀虚线演化弧'
             },
             {
-              pill: '⚡ 换模型不失忆',
-              query: '我上线前最容易犯的那个老毛病是什么？另外我现在个人项目是用什么方案跑的？',
-              status: '已无缝热切模型 · 记忆 100% 延续 · 0.6 ms',
-              latency: '0.6 ms',
+              pill: '⚡ 换芯不断魂 · 热切 Claude 5.5',
+              query: '我现在下午喝什么有规矩吗？另外周五上线前我要防着自己踩什么坑？',
+              status: '已无缝热切模型 · 记忆 100% 延续',
+              statusAmber: false,
+              latency: '0.6 ms · 零上下文丢失',
               switchModelTo: 'claude-sonnet-5-5 · Anthropic',
-              lit: ['scene_launch', 'atom_launch', 'scene_work', 'atom_backend'],
+              lit: ['scene_launch', 'atom_launch', 'atom_caffeine', 'scene_work', 'atom_backend'],
               bannerType: 'teal',
-              bannerHtml: '<strong>⚡ 已无缝切换至 claude-sonnet-5-5 · 个人记忆零丢失</strong><br/>同一份本地 SQLite 记忆库跨供应商即插即用。',
-              reply: '从你的本地记忆库直接无缝接过两条关键上下文：\n\n1. 你上线前最容易踩的坑：总想在最后 48 小时通宵推倒重写（来自你 2025 年 11 月的线上翻车复盘）。\n2. 个人项目当前方案：单文件 SQLite 轻量二进制——旧的 Postgres + Redis + Docker Compose 方案已被标记为「已覆写」，不会再拿旧架构干扰你。',
-              xray: '运行时动态切换：OpenAI Responses → Anthropic Messages (2026-10-21)\n命中 2 条活跃记忆并过滤旧方案 · 彻底摆脱单一厂商锁死'
+              bannerHtml: '<strong>⚡ 第三步 · 已无缝热切至 claude-sonnet-5-5 · 记忆零丢失</strong><br/>活跃底线与已覆写历史 100% 完整保留，跨供应商即刻续聊。',
+              replyDynamic: true,
+              receiptHtml: '',
+              xray: 'TieredModelRouter 热切换：OpenAI Responses -> Anthropic Messages (2026-10-21)\n活跃与 SUPERSEDED 本地星图原样继承 · 零厂商锁死'
             }
           ]
         }
@@ -1177,21 +1460,71 @@
       let activeScenario = 0;
       let activeProvider = 'openai';
       let streamTimer = null;
+      let arrivalTimers = [];
+      let hasRunArrival = false;
+      let arrivalSettled = false;
+      let caffeineMutated = false;
+      let isUserFileMode = false;
+      let userEmptyNotice = '';
       let nodesState = [];
       let edgesState = [];
+      let triggersState = [];
       let activeLit = [];
       let activePushbackLit = [];
 
-      function resetGraphState() {
+      function cancelArrivalAnimation(snapDefaultIfUnsettled = false) {
+        if (arrivalTimers.length > 0) {
+          arrivalTimers.forEach(t => clearTimeout(t));
+          arrivalTimers = [];
+        }
+        hasRunArrival = true;
+        if (snapDefaultIfUnsettled && !arrivalSettled && !isUserFileMode) {
+          arrivalSettled = true;
+          const sc0 = I18N[lang].scenarios[activeScenario] || I18N[lang].scenarios[0];
+          resetSampleGraphState();
+          streamReply(
+            sc0.query,
+            sc0.status,
+            sc0.latency,
+            sc0.replyDynamic ? buildSurvivalReply() : sc0.reply,
+            sc0.xray,
+            sc0.bannerType,
+            sc0.bannerHtml,
+            sc0.lit,
+            sc0.pushbackLit || [],
+            { statusAmber: Boolean(sc0.statusAmber), receiptHtml: sc0.receiptHtml || '', instant: true }
+          );
+        }
+      }
+
+      function resetSampleGraphState() {
         const d = I18N[lang];
+        isUserFileMode = false;
+        userEmptyNotice = '';
         nodesState = d.baseNodes.map(n => ({ ...n }));
+        triggersState = d.baseTriggers.map(t => ({ ...t }));
         edgesState = [
+          { from: 'scene_dining', to: 'atom_allergy', type: 'synth' },
           { from: 'scene_launch', to: 'atom_launch', type: 'synth' },
           { from: 'scene_launch', to: 'atom_caffeine', type: 'synth' },
           { from: 'scene_work', to: 'atom_backend', type: 'synth' },
           { from: 'atom_caffeine', to: 'atom_caffeine_old', type: 'superseded' },
           { from: 'atom_backend', to: 'atom_backend_old', type: 'superseded' }
         ];
+        if (caffeineMutated) {
+          applyCaffeineMutationToState();
+        }
+      }
+
+      function applyCaffeineMutationToState() {
+        const cur = nodesState.find(n => n.id === 'atom_caffeine');
+        const old = nodesState.find(n => n.id === 'atom_caffeine_old');
+        if (cur && old) {
+          old.label = lang === 'zh' ? '下午 2 点后严格低因' : 'Strictly Decaf After 2 PM';
+          old.sub = lang === 'zh' ? '刚刚在对话中褪壳归档' : 'Just superseded live in chat';
+          cur.label = lang === 'zh' ? '下午 1 点后严格只喝绿茶' : 'Green Tea Only After 1 PM';
+          cur.sub = lang === 'zh' ? '刚刚实时生效 · 跨模型同步' : 'Active now · synced across models';
+        }
       }
 
       function applyTheme() {
@@ -1210,15 +1543,47 @@
       function scaleGraph() {
         const wrap = document.getElementById('graphWrap');
         const stage = document.getElementById('graphStage');
-        const scale = Math.min(1, wrap.clientWidth / 640);
+        const scale = Math.min(1, wrap.clientWidth / STAGE_W);
         stage.style.transform = `scale(${scale})`;
-        wrap.style.height = `${Math.max(290, Math.round(415 * scale))}px`;
+        wrap.style.height = `${Math.max(290, Math.round(STAGE_H * scale))}px`;
       }
 
-      function renderGraph(litIds, pushbackIds = []) {
+      function flashStudioBorder() {
+        const win = document.getElementById('sandbox');
+        win.classList.remove('model-flash');
+        void win.offsetWidth;
+        win.classList.add('model-flash');
+        setTimeout(() => win.classList.remove('model-flash'), 750);
+      }
+
+      function renderArchiveTiles() {
+        const d = I18N[lang];
+        const svg = document.getElementById('graphSvg');
+        const box = document.getElementById('graphNodes');
+        svg.innerHTML = '';
+        box.innerHTML = '';
+        const xs = [132, 330, 528];
+        d.archiveTiles.forEach((tile, idx) => {
+          const card = document.createElement('div');
+          card.className = 'g-card archive-tile';
+          card.style.left = (xs[idx] - 88) + 'px';
+          card.style.top = '156px';
+          card.style.width = '176px';
+          card.style.minHeight = '86px';
+          card.style.animationDelay = (idx * 80) + 'ms';
+          card.innerHTML =
+            `<div class="g-badge">${escapeHtml(tile.badge)}</div>` +
+            `<div class="g-title">${escapeHtml(tile.title)}</div>` +
+            `<div class="g-sub">${escapeHtml(tile.sub)}</div>`;
+          box.appendChild(card);
+        });
+        scaleGraph();
+      }
+
+      function renderGraph(litIds, pushbackIds = [], opts = {}) {
         activeLit = litIds;
         activePushbackLit = pushbackIds;
-        const d = I18N[lang];
+        const animateDraw = Boolean(opts.animateDraw);
         const svg = document.getElementById('graphSvg');
         const box = document.getElementById('graphNodes');
         const litSet = new Set(litIds);
@@ -1228,17 +1593,26 @@
         const amber = getComputedStyle(document.documentElement).getPropertyValue('--amber').trim();
         const mutedStroke = theme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(24,25,31,0.16)';
 
-        let paths = `<defs><filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+        if (nodesState.length === 0) {
+          svg.innerHTML = '';
+          box.innerHTML = userEmptyNotice
+            ? `<div class="graph-empty-note">${escapeHtml(userEmptyNotice)}</div>`
+            : '';
+          scaleGraph();
+          return;
+        }
 
-        d.triggers.forEach((tp, idx) => {
+        let paths = `<defs><filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+
+        triggersState.forEach((tp, idx) => {
           const dst = byId[tp.target];
           if (!dst) return;
           const active = litSet.has(dst.id);
-          const y1 = tp.y + 11, y2 = dst.y - dst.h / 2, my = (y1 + y2) / 2;
+          const y1 = tp.y + 10, y2 = dst.y - dst.h / 2, my = (y1 + y2) / 2;
           const p = `M ${tp.x} ${y1} C ${tp.x} ${my}, ${dst.x} ${my}, ${dst.x} ${y2}`;
           paths += `<path d="${p}" fill="none" stroke="${active ? accent : mutedStroke}" stroke-width="${active ? 1.8 : 1}" stroke-dasharray="${active ? 'none' : '3 4'}"/>`;
           if (active) {
-            paths += `<circle r="3.2" fill="${accent}" filter="url(#glow)"><animateMotion dur="${1.35 + idx * 0.14}s" repeatCount="indefinite" path="${p}"/></circle>`;
+            paths += `<circle r="3.1" fill="${accent}" filter="url(#glow)"><animateMotion dur="${1.35 + idx * 0.14}s" repeatCount="indefinite" path="${p}"/></circle>`;
           }
         });
 
@@ -1253,15 +1627,16 @@
           const my = (y1 + y2) / 2;
           const p = `M ${a.x} ${y1} C ${a.x} ${my}, ${b.x} ${my}, ${b.x} ${y2}`;
           const color = isSup ? amber : isPb ? amber : active ? accent : mutedStroke;
-          paths += `<path d="${p}" fill="none" stroke="${color}" stroke-opacity="${isSup ? 0.78 : 1}" stroke-width="${isSup ? 1.8 : active ? 2.3 : 1.15}" stroke-dasharray="${isSup ? '5 4' : active ? 'none' : '4 5'}"/>`;
+          const supClass = isSup && animateDraw ? ' class="superseded-arc-draw"' : '';
+          paths += `<path${supClass} d="${p}" fill="none" stroke="${color}" stroke-opacity="${isSup ? 0.85 : 1}" stroke-width="${isSup ? 1.9 : active ? 2.2 : 1.15}" stroke-dasharray="${isSup ? '6 4' : active ? 'none' : '4 5'}"/>`;
           if (active || isSup) {
-            paths += `<circle r="${isSup ? 3.0 : 3.8}" fill="${color}" filter="url(#glow)"><animateMotion dur="${isSup ? 2.0 : 1.3 + idx * 0.2}s" repeatCount="indefinite" path="${p}"/></circle>`;
+            paths += `<circle r="${isSup ? 2.8 : 3.5}" fill="${color}" filter="url(#glow)"><animateMotion dur="${isSup ? 2.1 : 1.35 + idx * 0.18}s" repeatCount="indefinite" path="${p}"/></circle>`;
           }
         });
         svg.innerHTML = paths;
 
         box.innerHTML = '';
-        d.triggers.forEach(tp => {
+        triggersState.forEach(tp => {
           const pill = document.createElement('div');
           pill.className = 'g-pill' + (litSet.has(tp.target) ? ' lit' : '');
           pill.style.left = tp.x + 'px';
@@ -1270,12 +1645,13 @@
           box.appendChild(pill);
         });
 
-        nodesState.forEach(n => {
+        nodesState.forEach((n, idx) => {
           const card = document.createElement('div');
           const isLit = litSet.has(n.id);
           const isPb = pbSet.has(n.id);
           const dim = litIds.length > 0 && !isLit && !n.superseded;
           card.className = 'g-card' +
+            (animateDraw ? ' crystallize' : '') +
             (n.hard ? ' hard' : '') +
             (n.superseded ? ' superseded' : '') +
             (isPb ? ' pushback-lit' : isLit ? ' lit' : '') +
@@ -1284,15 +1660,22 @@
           card.style.top = (n.y - n.h / 2) + 'px';
           card.style.width = n.w + 'px';
           card.style.minHeight = n.h + 'px';
-          card.innerHTML = `<div class="g-badge">${n.badge}</div><div class="g-title">${n.label}</div><div class="g-sub">${n.sub}</div>`;
+          if (animateDraw) {
+            card.style.animationDelay = (idx * 45) + 'ms';
+          }
+          card.innerHTML =
+            `<div class="g-badge">${escapeHtml(n.badge)}</div>` +
+            `<div class="g-title">${escapeHtml(n.label)}</div>` +
+            `<div class="g-sub">${escapeHtml(n.sub)}</div>`;
           card.onpointerdown = (ev) => {
+            cancelArrivalAnimation(true);
             ev.stopPropagation();
             const wrap = document.getElementById('graphWrap');
-            const scale = Math.min(1, wrap.clientWidth / 640);
+            const scale = Math.min(1, wrap.clientWidth / STAGE_W);
             const sx = ev.clientX, sy = ev.clientY, ox = n.x, oy = n.y;
             const onMove = (m) => {
-              n.x = Math.max(96, Math.min(544, ox + (m.clientX - sx) / scale));
-              n.y = Math.max(66, Math.min(378, oy + (m.clientY - sy) / scale));
+              n.x = Math.max(n.w / 2 + 6, Math.min(STAGE_W - n.w / 2 - 6, ox + (m.clientX - sx) / scale));
+              n.y = Math.max(n.h / 2 + 28, Math.min(STAGE_H - n.h / 2 - 6, oy + (m.clientY - sy) / scale));
               renderGraph(activeLit, activePushbackLit);
             };
             const onUp = () => {
@@ -1307,10 +1690,33 @@
         scaleGraph();
       }
 
-      function streamReply(query, statusText, latencyText, replyText, xrayText, bannerType, bannerHtml, litIds, pushbackIds = []) {
+      function formatInline(s) {
+        return escapeHtml(s)
+          .replace(/~~([^~]+)~~/g, '<span class="strike">$1</span>')
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/\n/g, '<br/>');
+      }
+
+      function setReceiptPanel(receiptHtml) {
+        const btn = document.getElementById('receiptToggleBtn');
+        const panel = document.getElementById('receiptPanel');
+        panel.classList.remove('open');
+        if (receiptHtml) {
+          btn.classList.add('show');
+          btn.textContent = I18N[lang].showReceipt;
+          panel.innerHTML = receiptHtml;
+        } else {
+          btn.classList.remove('show');
+          panel.innerHTML = '';
+        }
+      }
+
+      function streamReply(query, statusText, latencyText, replyText, xrayText, bannerType, bannerHtml, litIds, pushbackIds = [], opts = {}) {
         if (streamTimer) clearTimeout(streamTimer);
         document.getElementById('userBubble').textContent = query;
-        document.getElementById('aiStatus').textContent = statusText;
+        const statusEl = document.getElementById('aiStatus');
+        statusEl.textContent = statusText;
+        statusEl.className = 'ai-badge' + (opts.statusAmber ? ' amber' : '');
         document.getElementById('aiModelTag').textContent = document.getElementById('modelSelect').value;
         document.getElementById('graphLatency').textContent = latencyText;
 
@@ -1323,25 +1729,21 @@
           banner.innerHTML = '';
         }
 
+        setReceiptPanel(opts.receiptHtml || '');
+
         const xrayBox = document.getElementById('xrayBox');
         xrayBox.textContent = xrayText;
         xrayBox.style.display = xray ? 'block' : 'none';
 
-        renderGraph(litIds, pushbackIds);
-
-        function formatInline(s) {
-          return s
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/~~([^~]+)~~/g, '<span class="strike">$1</span>')
-            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-            .replace(/\n/g, '<br/>');
-        }
+        renderGraph(litIds, pushbackIds, { animateDraw: Boolean(opts.animateDraw) });
 
         const aiBody = document.getElementById('aiBody');
+        if (opts.instant) {
+          aiBody.innerHTML = formatInline(replyText);
+          return;
+        }
         aiBody.innerHTML = '<span class="caret"></span>';
-        const tokens = replyText.match(/.{1,11}(\s|$)|\S+|\s+/g) || [replyText];
+        const tokens = replyText.match(/.{1,12}(\s|$)|\S+|\s+/g) || [replyText];
         let i = 0, out = '';
         function step() {
           if (i >= tokens.length) {
@@ -1350,118 +1752,688 @@
           }
           out += tokens[i++];
           aiBody.innerHTML = formatInline(out) + '<span class="caret"></span>';
-          streamTimer = setTimeout(step, 16);
+          streamTimer = setTimeout(step, 14);
         }
-        streamTimer = setTimeout(step, 150);
+        streamTimer = setTimeout(step, 90);
       }
 
-      function runScenario(idx) {
+      function buildSurvivalReply() {
+        const zh = lang === 'zh';
+        const drinkRule = caffeineMutated
+          ? (zh ? '下午 1 点后严格只喝绿茶（旧的「下午 2 点后低因」已划灰归档）' : 'Strictly green tea after 1 PM (your older decaf rule is archived as SUPERSEDED)')
+          : (zh ? '下午 2 点后严格低因（旧的「下午四点双份浓缩」已划灰归档）' : 'Strictly decaf after 2 PM (your older 4 PM Double Espresso is archived as SUPERSEDED)');
+        return zh
+          ? `已从同一份本地 SQLite 星图无缝接过两项核心上下文：\n\n• **下午饮品规矩**：${drinkRule}。\n• **周五上线防线**：2025-11-18 写下的永久底线——上线前 48 小时绝不通宵或推倒重写代码。`
+          : `Carried straight over from your local SQLite vault with zero amnesia:\n\n• **Afternoon drink rule**: ${drinkRule}.\n• **Friday launch guardrail**: Your 2025-11-18 safeguard — never pull all-nighters or rewrite working code within 48h of release.`;
+      }
+
+      function runScenario(idx, opts = {}) {
+        cancelArrivalAnimation(false);
+        arrivalSettled = true;
         activeScenario = idx;
-        resetGraphState();
+        if (idx === 2) {
+          caffeineMutated = true;
+        }
+        resetSampleGraphState();
         const sc = I18N[lang].scenarios[idx];
         document.querySelectorAll('#presets .preset-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
 
         if (sc.switchModelTo) {
           document.getElementById('modelSelect').value = sc.switchModelTo;
+          flashStudioBorder();
         }
-        if (sc.mutateCaffeine) {
-          const cur = nodesState.find(n => n.id === 'atom_caffeine');
-          const old = nodesState.find(n => n.id === 'atom_caffeine_old');
-          if (cur && old) {
-            old.label = cur.label;
-            old.sub = lang === 'zh' ? '刚刚在对话中被当场取代' : 'Just superseded live in chat';
-            cur.label = lang === 'zh' ? '下午 1 点后严格只喝绿茶' : 'Green Tea Only After 1 PM';
-            cur.sub = lang === 'zh' ? '刚刚实时更新 · 跨所有模型生效' : 'Updated live just now · synced across models';
-          }
-        }
+        const replyText = sc.replyDynamic ? buildSurvivalReply() : sc.reply;
 
         streamReply(
           sc.query,
           sc.status,
-          `${sc.latency} · ${nodesState.filter(n => n.superseded).length} ${lang === 'zh' ? '条已覆写' : 'superseded'}`,
-          sc.reply,
+          sc.latency,
+          replyText,
           sc.xray,
           sc.bannerType,
           sc.bannerHtml,
           sc.lit,
-          sc.pushbackLit || []
+          sc.pushbackLit || [],
+          {
+            statusAmber: Boolean(sc.statusAmber),
+            receiptHtml: sc.receiptHtml || '',
+            animateDraw: Boolean(sc.mutateCaffeine || opts.animateDraw),
+            instant: Boolean(opts.instant)
+          }
         );
       }
 
-      // Real in-browser local parser for ChatGPT / Claude JSON or Markdown + 2-Year Sample animation
-      function handleLocalHistoryImport(rawText, filename, isSample) {
-        const zh = lang === 'zh';
-        let detected = isSample ? 'chatgpt_json (2-Year Sample)' : 'markdown';
-        let convCount = 6;
-        let extractedLabel = '';
-        let extractedSub = '';
+      // Quiet 1.4-second Editorial Crystallization on initial arrival (immediately interruptible)
+      function runArrivalCrystallization() {
+        const d = I18N[lang];
+        const sc0 = d.scenarios[0];
+        resetSampleGraphState();
+        document.querySelectorAll('#presets .preset-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
 
-        if (!isSample && rawText) {
-          const trimmed = rawText.trim();
-          if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
-            try {
-              const parsed = JSON.parse(trimmed);
-              const list = Array.isArray(parsed) ? parsed : (parsed.conversations || []);
-              convCount = list.length || 1;
-              if (list.some(c => c && c.mapping)) detected = 'chatgpt_json';
-              else if (list.some(c => c && (c.chat_messages || c.messages))) detected = 'claude_json';
-              else detected = 'json_notes';
-              const firstTitle = (list[0] && (list[0].title || list[0].name)) || filename || 'Imported History';
-              extractedLabel = String(firstTitle).slice(0, 34);
-              extractedSub = zh ? `从 ${filename} 本地解析（${convCount} 段对话）` : `Parsed locally from ${filename} (${convCount} chats)`;
-            } catch {
-              detected = 'plain_text';
+        // 0.0s–0.5s: 3 muted archival tiles settle calmly on the right canvas
+        document.getElementById('userBubble').textContent = sc0.query;
+        document.getElementById('aiStatus').textContent = d.crystallizingStatus;
+        document.getElementById('aiStatus').className = 'ai-badge';
+        document.getElementById('aiModelTag').textContent = document.getElementById('modelSelect').value;
+        document.getElementById('graphLatency').textContent = lang === 'zh' ? '正在唤醒本地记忆…' : 'Crystallizing…';
+        document.getElementById('eventBanner').className = 'event-banner';
+        document.getElementById('eventBanner').innerHTML = '';
+        document.getElementById('aiBody').innerHTML = '<span class="caret"></span>';
+        setReceiptPanel('');
+        renderArchiveTiles();
+
+        // 0.5s–1.1s: Tiles crystallize into frosted Neural Glass cards + dashed amber SUPERSEDED arcs draw in
+        const t1 = setTimeout(() => {
+          renderGraph([], [], { animateDraw: true });
+          document.getElementById('graphLatency').textContent = lang === 'zh' ? '正在连接 2 条演化弧…' : 'Drawing 2 SUPERSEDED arcs…';
+        }, 500);
+
+        // 1.1s–1.4s: Land cleanly on the concise 2-line universal human pushback card
+        const t2 = setTimeout(() => {
+          arrivalTimers = [];
+          hasRunArrival = true;
+          arrivalSettled = true;
+          streamReply(
+            sc0.query,
+            sc0.status,
+            sc0.latency,
+            sc0.reply,
+            sc0.xray,
+            sc0.bannerType,
+            sc0.bannerHtml,
+            sc0.lit,
+            sc0.pushbackLit || [],
+            { statusAmber: true, receiptHtml: sc0.receiptHtml, instant: true }
+          );
+        }, 1120);
+
+        arrivalTimers = [t1, t2];
+      }
+
+      // =========================================================================
+      // Genuine Deterministic In-Browser Extractor (Mirrors crates/nova-memory/src/importer.rs)
+      // Used strictly when isSample === false; ZERO sample nodes/strings ever leak.
+      // =========================================================================
+      function parseUnixOrIsoTs(val) {
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          return val > 1e12 ? val : val * 1000;
+        }
+        if (typeof val === 'string' && val.trim()) {
+          const parsed = Date.parse(val);
+          if (!Number.isNaN(parsed)) return parsed;
+        }
+        return null;
+      }
+
+      function extractInlineDate(text) {
+        const m = String(text || '').match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+        if (!m) return null;
+        const ts = Date.parse(m[1] + 'T00:00:00Z');
+        return Number.isNaN(ts) ? null : ts;
+      }
+
+      function formatIsoDate(tsMs) {
+        if (!tsMs) return '';
+        try {
+          return new Date(tsMs).toISOString().slice(0, 10);
+        } catch {
+          return '';
+        }
+      }
+
+      function extractChatgptParts(parts) {
+        if (!Array.isArray(parts)) return '';
+        return parts
+          .map(p => (typeof p === 'string' ? p : (p && typeof p.text === 'string' ? p.text : '')))
+          .filter(Boolean)
+          .join('\n')
+          .trim();
+      }
+
+      function parseUserUploadedHistory(rawText, filename) {
+        const trimmed = (rawText || '').trim();
+        if (!trimmed) {
+          return { detected: 'plain_text', conversationsCount: 0, turns: [] };
+        }
+
+        if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+          try {
+            const parsed = JSON.parse(trimmed);
+            const list = Array.isArray(parsed)
+              ? parsed
+              : (Array.isArray(parsed.conversations) ? parsed.conversations : null);
+
+            if (list && list.some(c => c && (c.mapping || c.current_node))) {
+              const turns = [];
+              list.forEach((conv, cIdx) => {
+                if (!conv || typeof conv !== 'object') return;
+                const title = String(conv.title || `Conversation ${cIdx + 1}`).trim();
+                const convTs = parseUnixOrIsoTs(conv.create_time);
+                const mapping = conv.mapping && typeof conv.mapping === 'object' ? conv.mapping : {};
+                const localTurns = [];
+                Object.values(mapping).forEach(node => {
+                  const msg = node && node.message;
+                  if (!msg) return;
+                  const role = msg.author && msg.author.role ? String(msg.author.role).toLowerCase() : '';
+                  if (role !== 'user') return;
+                  const text = extractChatgptParts(msg.content && msg.content.parts) ||
+                    (msg.content && typeof msg.content.text === 'string' ? msg.content.text.trim() : '');
+                  if (!text) return;
+                  const ts = parseUnixOrIsoTs(msg.create_time) || convTs;
+                  localTurns.push({ conversationTitle: title, text, timestamp: ts });
+                });
+                localTurns.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+                turns.push(...localTurns);
+              });
+              turns.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+              return { detected: 'chatgpt_json', conversationsCount: list.length, turns };
             }
-          } else {
-            const firstLine = trimmed.split(/\r?\n/).find(l => l.trim().length > 4) || filename || 'Personal Notes';
-            extractedLabel = firstLine.replace(/^#+\s*/, '').slice(0, 34);
-            extractedSub = zh ? `从 ${filename} 本地提炼` : `Extracted locally from ${filename}`;
+
+            if (list && list.some(c => c && (Array.isArray(c.chat_messages) || Array.isArray(c.messages)))) {
+              const turns = [];
+              list.forEach((conv, cIdx) => {
+                if (!conv || typeof conv !== 'object') return;
+                const title = String(conv.name || conv.title || `Conversation ${cIdx + 1}`).trim();
+                const convTs = parseUnixOrIsoTs(conv.created_at || conv.create_time);
+                const msgs = Array.isArray(conv.chat_messages) ? conv.chat_messages : (Array.isArray(conv.messages) ? conv.messages : []);
+                msgs.forEach(m => {
+                  if (!m || typeof m !== 'object') return;
+                  const sender = String(m.sender || m.role || '').toLowerCase();
+                  if (sender !== 'human' && sender !== 'user') return;
+                  let text = '';
+                  if (typeof m.text === 'string' && m.text.trim()) {
+                    text = m.text.trim();
+                  } else if (typeof m.content === 'string') {
+                    text = m.content.trim();
+                  } else if (Array.isArray(m.content)) {
+                    text = m.content.map(b => (b && typeof b.text === 'string' ? b.text : '')).filter(Boolean).join('\n').trim();
+                  }
+                  if (!text) return;
+                  const ts = parseUnixOrIsoTs(m.created_at || m.create_time) || convTs;
+                  turns.push({ conversationTitle: title, text, timestamp: ts });
+                });
+              });
+              turns.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+              return { detected: 'claude_json', conversationsCount: list.length, turns };
+            }
+
+            // Generic JSON notes array / object
+            const items = Array.isArray(parsed) ? parsed : [parsed];
+            const turns = [];
+            items.forEach((item, idx) => {
+              if (!item || typeof item !== 'object') return;
+              const title = String(item.title || item.name || item.topic || `Note ${idx + 1}`).trim();
+              const text = String(item.text || item.content || item.body || item.note || '').trim();
+              if (text) {
+                turns.push({
+                  conversationTitle: title,
+                  text,
+                  timestamp: parseUnixOrIsoTs(item.created_at || item.create_time || item.date) || extractInlineDate(text)
+                });
+              }
+            });
+            return { detected: 'json_notes', conversationsCount: items.length, turns };
+          } catch {
+            // Fall through to Markdown / plain text parser
           }
         }
 
-        resetGraphState();
-        if (extractedLabel) {
-          const workNode = nodesState.find(n => n.id === 'atom_backend');
-          if (workNode) {
-            workNode.label = extractedLabel;
-            workNode.sub = extractedSub;
+        const isMd = (filename && filename.toLowerCase().endsWith('.md')) ||
+          trimmed.split(/\r?\n/).some(l => l.trim().startsWith('#'));
+        let currentTitle = filename || 'Personal Notes';
+        let headingCount = 0;
+        const turns = [];
+        for (const rawLine of trimmed.split(/\r?\n/)) {
+          const line = rawLine.trim();
+          if (!line) continue;
+          if (line.startsWith('#')) {
+            const h = line.replace(/^#+\s*/, '').trim();
+            if (h) {
+              currentTitle = h;
+              headingCount += 1;
+            }
+            continue;
+          }
+          const body = line.replace(/^([-*•]|\d+[.)])\s+/, '').trim();
+          if (body.length >= 8) {
+            turns.push({
+              conversationTitle: currentTitle,
+              text: body,
+              timestamp: extractInlineDate(body)
+            });
           }
         }
+        return {
+          detected: isMd ? 'markdown' : 'plain_text',
+          conversationsCount: Math.max(1, headingCount),
+          turns
+        };
+      }
+
+      function splitSentencesLocal(text) {
+        const out = [];
+        let cur = '';
+        for (const ch of String(text || '')) {
+          cur += ch;
+          if (ch === '。' || ch === '！' || ch === '\n' || (ch === '.' && cur.length > 22)) {
+            const s = cur.trim();
+            if (s.length >= 10) out.push(s);
+            cur = '';
+          }
+        }
+        const rem = cur.trim();
+        if (rem.length >= 10) out.push(rem);
+        if (out.length === 0 && String(text || '').trim().length >= 8) {
+          out.push(String(text).trim());
+        }
+        return out;
+      }
+
+      function containsAnyCue(haystack, needles) {
+        return needles.some(n => haystack.includes(n));
+      }
+
+      function extractKeywordsLocal(text) {
+        const stop = new Set([
+          'that', 'this', 'with', 'from', 'have', 'will', 'your', 'about', 'after', 'before',
+          'because', 'actually', 'switched', 'usually', 'prefer', 'never', 'always', 'rule', 'hard',
+          'into', 'just', 'more', 'than', 'when', 'they', 'them', 'been', 'were', 'what', 'should',
+          'strictly', 'instead', 'longer', 'stopped', 'remember', 'scratch', 'changed', 'mind', 'dont'
+        ]);
+        const tags = [];
+        const ascii = String(text || '').toLowerCase().match(/[a-z0-9][a-z0-9_-]{2,22}/g) || [];
+        for (const tok of ascii) {
+          if (!stop.has(tok) && !tags.includes(tok)) {
+            tags.push(tok);
+            if (tags.length >= 8) break;
+          }
+        }
+        const zhTerms = [
+          '咖啡', '低因', '浓缩', '绿茶', '茶', '睡眠', '后端', '架构', '数据库', '通宵', '重写',
+          '发布', '上线', '教训', '反驳', '沟通', '上午', '深度工作', '早会', '开会', '过敏',
+          '花生', '坚果', '海鲜', '饮食', '编辑器', '主题', '跑步', '健身', '写作', '语言'
+        ];
+        for (const term of zhTerms) {
+          if (text.includes(term) && !tags.includes(term)) tags.push(term);
+        }
+        // General CJK 2-char bigrams for arbitrary Chinese topics (e.g. 周报, 座位, 猫粮)
+        const zhStop = new Set(['其实', '改成', '换成', '改为', '不再', '推翻', '记住', '习惯', '偏好', '以后', '每天', '通常', '必须', '绝不', '底线', '规矩', '教训', '严格', '不要', '这个', '那个', '我们', '自己']);
+        const zhRuns = String(text || '').match(/[\u4e00-\u9fff]{2,}/g) || [];
+        for (const run of zhRuns) {
+          for (let i = 0; i < run.length - 1 && tags.length < 16; i++) {
+            const bi = run.slice(i, i + 2);
+            if (!zhStop.has(bi) && !tags.includes(bi)) tags.push(bi);
+          }
+        }
+        return tags;
+      }
+
+      function detectTopicBucket(sentence) {
+        const lower = sentence.toLowerCase();
+        if (containsAnyCue(lower, ['espresso', 'coffee', 'decaf', 'caffeine', 'green tea', 'matcha', 'tea ', 'latte', '咖啡', '低因', '浓缩', '绿茶', '奶茶'])) return 'bucket:beverage_caffeine';
+        if (containsAnyCue(lower, ['backend', 'postgres', 'sqlite', 'docker', 'redis', 'rust', 'golang', ' go ', 'python', 'fastapi', 'node', 'mongodb', 'mysql', '后端', '架构', '数据库'])) return 'bucket:tech_backend';
+        if (containsAnyCue(lower, ['all-nighter', 'rewrite', 'postmortem', 'checkout', '48h', '48 hours', '通宵', '重写', '血泪教训'])) return 'bucket:launch_guardrail';
+        if (containsAnyCue(lower, ['peanut', 'allergy', 'allergic', 'tree-nut', 'shellfish', 'gluten', 'lactose', '花生', '过敏', '坚果', '忌口'])) return 'bucket:diet_allergy';
+        if (containsAnyCue(lower, ['morning', '10:30', '10 am', '9 am', 'meeting', 'deep work', '上午', '深度工作', '早会', '例会', '开会'])) return 'bucket:schedule_meetings';
+        if (containsAnyCue(lower, ['sycophantic', 'apologies', 'push back', 'tone', 'concise', '盲目附和', '沟通底线', '反驳', '回复风格'])) return 'bucket:communication_style';
+        if (containsAnyCue(lower, ['neovim', 'vim', 'vscode', 'emacs', 'cursor', 'zed', 'editor', 'ide', '编辑器'])) return 'bucket:editor_tools';
+        return null;
+      }
+
+      function trimLabel(text, maxLen) {
+        const clean = String(text || '').replace(/\s+/g, ' ').trim();
+        if (clean.length <= maxLen) return clean;
+        const cut = clean.slice(0, maxLen - 1);
+        const lastSpace = cut.lastIndexOf(' ');
+        if (lastSpace >= Math.floor(maxLen * 0.6)) {
+          return cut.slice(0, lastSpace).trimEnd() + '…';
+        }
+        return cut.trimEnd() + '…';
+      }
+
+      function extractUserMemoriesDeterministic(parsed) {
+        const CONSTRAINT_CUES = [
+          'hard rule', 'lesson learned', 'never ', 'allergic', 'allergy', 'strictly avoid',
+          "don't ever", 'no more ', 'push back', 'must not', 'cannot eat', "can't eat", 'boundary',
+          '硬规矩', '血泪教训', '教训', '绝不', '千万别', '过敏', '底线', '禁忌', '红线', '别盲目', '不要让我'
+        ];
+        const REVISION_CUES = [
+          'actually', 'scratch ', 'switched to', 'switched from', 'moved from', 'moved to',
+          'no longer', 'stopped ', 'changed my mind', 'instead of', 'from now on', 'replaced ', 'dropped ', 'migrated to',
+          '其实', '改成', '换成', '改为', '不再', '推翻', '改喝', '改用', '戒掉', '弃用'
+        ];
+        const FORESIGHT_CUES = [
+          'next friday', 'next week', 'deadline', 'by friday', 'before product launch', 'upcoming',
+          '下周五', '下周', '发布前', '截止'
+        ];
+        const PREFERENCE_CUES = [
+          'i prefer', 'i usually', 'i always', 'my preference', 'my rule', 'my style',
+          'remember:', 'remember that', 'i like ', 'i drink ', 'i use ', 'strictly ', 'always ',
+          'only drink', 'only use', 'protecting mornings',
+          '我习惯', '我偏好', '偏好', '我更喜欢', '记住', '保护上午', '我每天', '我通常', '只喝', '只用', '原则'
+        ];
+
+        const active = [];
+        const superseded = [];
+        let idSeq = 1;
+
+        for (const turn of parsed.turns) {
+          for (const sentence of splitSentencesLocal(turn.text)) {
+            const lower = sentence.toLowerCase();
+            const isConstraint = containsAnyCue(lower, CONSTRAINT_CUES);
+            const isRevision = containsAnyCue(lower, REVISION_CUES);
+            const isForesight = containsAnyCue(lower, FORESIGHT_CUES);
+            const isPreference = containsAnyCue(lower, PREFERENCE_CUES);
+
+            if (!(isConstraint || isRevision || isForesight || isPreference)) continue;
+
+            const kind = (isForesight && !isConstraint && !isRevision)
+              ? 'foresight'
+              : (isConstraint ? 'constraint' : 'preference');
+
+            const norm = lower.replace(/\s+/g, ' ').trim();
+            if (active.some(a => a.norm === norm)) continue;
+
+            const bucket = detectTopicBucket(sentence);
+            const tags = extractKeywordsLocal(`${turn.conversationTitle} ${sentence}`);
+            const dateStr = formatIsoDate(turn.timestamp);
+
+            // Detect real conflict with an earlier active extracted memory
+            let conflictIdx = -1;
+            for (let i = active.length - 1; i >= 0; i--) {
+              const prev = active[i];
+              if (bucket && prev.bucket === bucket) {
+                conflictIdx = i;
+                break;
+              }
+              if (isRevision) {
+                const overlap = tags.filter(t => prev.tags.includes(t)).length;
+                if (overlap >= 2 || (overlap >= 1 && prev.sourceTitle === turn.conversationTitle)) {
+                  conflictIdx = i;
+                  break;
+                }
+              }
+            }
+
+            const newMem = {
+              id: `user_mem_${idSeq++}`,
+              kind,
+              hard: kind === 'constraint',
+              isRevision,
+              bucket,
+              tags,
+              content: sentence,
+              norm,
+              sourceTitle: turn.conversationTitle,
+              dateStr
+            };
+
+            if (conflictIdx >= 0) {
+              const oldMem = active.splice(conflictIdx, 1)[0];
+              oldMem.replacedBy = newMem.id;
+              oldMem.replacedByContent = newMem.content;
+              superseded.push(oldMem);
+            }
+            active.push(newMem);
+          }
+        }
+
+        return {
+          active,
+          superseded,
+          totalExtracted: active.length + superseded.length,
+          revisionsCount: superseded.length
+        };
+      }
+
+      // Compute strict non-overlapping dynamic layout on 660x420 canvas for user-extracted memories
+      function layoutUserExtractedGraph(extracted, filename, detected, convCount) {
+        const zh = lang === 'zh';
+        nodesState = [];
+        edgesState = [];
+        triggersState = [];
+
+        const dispActive = extracted.active.slice(-4);
+        const dispActiveIds = new Set(dispActive.map(m => m.id));
+        const dispSup = extracted.superseded.filter(s => dispActiveIds.has(s.replacedBy)).slice(-3);
+
+        // Top Row: Single clean source summary node (y = 82)
+        const sceneId = 'user_import_scene';
+        nodesState.push({
+          id: sceneId,
+          label: trimLabel(filename || 'Imported History', 34),
+          sub: zh
+            ? `${detected} · ${convCount} 段对话 · 零上传`
+            : `${detected} · ${convCount} chats · 0 bytes uploaded`,
+          badge: zh ? '本地导入档案' : 'LOCAL IMPORT',
+          x: STAGE_W / 2,
+          y: 82,
+          w: 280,
+          h: 64
+        });
+
+        // Dynamic top triggers from real user tags (up to 4, non-overlapping)
+        const uniqTags = [];
+        dispActive.forEach(m => {
+          m.tags.forEach(t => {
+            if (!uniqTags.includes(t) && uniqTags.length < 4) uniqTags.push(t);
+          });
+        });
+        const trigCount = uniqTags.length;
+        uniqTags.forEach((tag, idx) => {
+          const span = Math.min(380, Math.max(120, (trigCount - 1) * 110));
+          const x = trigCount === 1 ? STAGE_W / 2 : (STAGE_W - span) / 2 + (idx * span) / (trigCount - 1);
+          triggersState.push({ label: tag, target: sceneId, x: Math.round(x), y: 22 });
+        });
+
+        // Middle Row: Active extracted user memories (y = 206, strict 14px gap)
+        const mCount = dispActive.length;
+        const gapM = 14;
+        const cardW = Math.min(204, Math.floor((STAGE_W - 24 - (mCount - 1) * gapM) / Math.max(1, mCount)));
+        const totalWM = mCount * cardW + (mCount - 1) * gapM;
+        const startXM = (STAGE_W - totalWM) / 2;
+
+        dispActive.forEach((m, idx) => {
+          const cx = startXM + idx * (cardW + gapM) + cardW / 2;
+          const badge = m.kind === 'constraint'
+            ? (zh ? '永久底线' : 'SAFEGUARD')
+            : m.kind === 'foresight'
+              ? (zh ? '前瞻提醒' : 'FORESIGHT')
+              : (zh ? '活跃记忆' : 'PREFERENCE');
+          const subMeta = m.dateStr
+            ? `${m.dateStr} · ${trimLabel(m.sourceTitle, 18)}`
+            : trimLabel(m.sourceTitle, 24);
+          nodesState.push({
+            id: m.id,
+            label: trimLabel(m.content, 64),
+            sub: subMeta,
+            badge,
+            hard: m.hard,
+            fullContent: m.content,
+            x: Math.round(cx),
+            y: 206,
+            w: cardW,
+            h: 82
+          });
+          edgesState.push({ from: sceneId, to: m.id, type: 'synth' });
+        });
+
+        // Bottom Row: Real detected SUPERSEDED user revisions (y = 350, strict 16px gap)
+        const kCount = dispSup.length;
+        if (kCount > 0) {
+          const gapK = 16;
+          const supW = Math.min(206, Math.floor((STAGE_W - 24 - (kCount - 1) * gapK) / kCount));
+          const totalWK = kCount * supW + (kCount - 1) * gapK;
+          const startXK = (STAGE_W - totalWK) / 2;
+          dispSup.forEach((s, idx) => {
+            const cx = startXK + idx * (supW + gapK) + supW / 2;
+            nodesState.push({
+              id: s.id,
+              label: trimLabel(s.content, 58),
+              sub: s.dateStr
+                ? (zh ? `${s.dateStr} · 已被后续表述覆写` : `${s.dateStr} · superseded by later turn`)
+                : (zh ? '已被后续表述覆写' : 'Superseded by later turn'),
+              badge: zh ? '已覆写' : 'SUPERSEDED',
+              superseded: true,
+              replaces: s.replacedBy,
+              x: Math.round(cx),
+              y: 350,
+              w: supW,
+              h: 68
+            });
+            edgesState.push({ from: s.replacedBy, to: s.id, type: 'superseded' });
+          });
+        }
+
+        return [sceneId, ...dispActive.map(m => m.id)];
+      }
+
+      // Ritual I · Ignition handler (Built-in 6-chat sample OR genuine real-file local extractor)
+      function handleLocalHistoryImport(rawText, filename, isSample) {
+        cancelArrivalAnimation(false);
+        arrivalSettled = true;
+        const zh = lang === 'zh';
+        document.querySelectorAll('#presets .preset-btn').forEach(b => b.classList.remove('active'));
+
+        // --- Branch A: Built-in 2-Year Milestone Sample (6 Chats) ---
+        if (isSample) {
+          caffeineMutated = false;
+          resetSampleGraphState();
+          const statusEl = document.getElementById('importRibbonStatus');
+          statusEl.innerHTML = zh
+            ? `<strong style="color:var(--accent);">✓ 已加载 2 年里程碑样本（6 段核心对话）</strong>：提炼 4 条活跃记忆，自动覆写 2 处旧习惯（零上传）。`
+            : `<strong style="color:var(--accent);">✓ Loaded 2-Year Milestone Sample (6 chats)</strong>: 4 active memories extracted · 2 revisions superseded · 0 bytes uploaded.`;
+
+          streamReply(
+            zh ? '【运行 2 年里程碑样本（6 段核心对话）】帮我提炼过往习惯、底线与演化记录。' : '[Run 2-Year Milestone Sample · 6 Chats] Extract my durable guardrails and timeline revisions.',
+            zh ? '旧记忆新生完成（里程碑样本 · 6 段对话）· 2 处自动覆写' : 'Ignition Complete (6-Chat Milestone Sample) · 2 auto-superseded',
+            `0.7 ms · 2 ${zh ? '条已覆写' : 'superseded'}`,
+            zh
+              ? `已从 6 段里程碑对话中本地提炼出活记忆星图（零上传）：\n\n• **永久底线**：严重花生与坚果过敏（2025-09-01）、上线前 48h 绝不通宵重写（2025-11-18）\n• **自动褪壳 ①**：~~下午四点双份浓缩美式~~ → **下午 2 点后严格低因**\n• **自动褪壳 ②**：~~Postgres + Redis + Docker~~ → **单文件 SQLite 二进制**\n\n现在点下方「旧认知褪壳」改口，或在顶部切换模型验证跨厂商零失忆。`
+              : `Woke your Living Memory Graph locally from the 6-chat milestone sample (0 bytes uploaded):\n\n• **Pinned Safeguards**: Severe Peanut & Tree-Nut Allergy (2025-09-01) · No All-Nighters 48h Before Launch (2025-11-18)\n• **Auto-Superseded #1**: ~~4 PM Double Espresso~~ → **Strictly Decaf After 2 PM**\n• **Auto-Superseded #2**: ~~Postgres + Redis + Docker~~ → **Single-File SQLite Binary**\n\nNow click "Change Mind Live" or switch models in the top bar — every model shares this exact local graph.`,
+            'Sample: 6 milestone chats (chatgpt_json format)\n4 active atoms + 2 SUPERSEDED revisions · 0 bytes uploaded',
+            'teal',
+            zh
+              ? `<strong>◉ 第一步 · 旧记忆新生完成（2 年里程碑样本 · 6 段对话）</strong><br/>提炼 4 条活跃节点，自动划灰归档 2 条过期习惯。`
+              : `<strong>◉ Ritual I · Nova Ignition (2-Year Milestone Sample · 6 Chats)</strong><br/>4 active nodes lit up · 2 outdated beliefs shed to SUPERSEDED.`,
+            ['scene_dining', 'scene_launch', 'scene_work', 'atom_allergy', 'atom_launch', 'atom_caffeine', 'atom_backend'],
+            [],
+            { animateDraw: true }
+          );
+          return;
+        }
+
+        // --- Branch B: REAL USER-UPLOADED FILE (100% PURGED OF SAMPLE DATA) ---
+        isUserFileMode = true;
+        nodesState = [];
+        edgesState = [];
+        triggersState = [];
+        userEmptyNotice = '';
+
+        const parsed = parseUserUploadedHistory(rawText, filename);
+        const extracted = extractUserMemoriesDeterministic(parsed);
+        const safeName = filename || 'uploaded-file';
+        const convN = parsed.conversationsCount;
+        const memM = extracted.totalExtracted;
+        const revK = extracted.revisionsCount;
 
         const statusEl = document.getElementById('importRibbonStatus');
+
+        // Honest Zero-Match Fallback (exact Section 2.4 wording)
+        if (memM === 0) {
+          const fallbackMsg = zh
+            ? `已本地扫描 ${convN} 段对话（零上传）——浏览器轻量规则未匹配到显式习惯或底线句式。使用 ~11 MiB 桌面单文件运行 nova import 可启用完整 SQLite 索引与实时模型整理。`
+            : `Scanned ${convN} conversations locally (0 bytes uploaded) — no explicit habit/rule cues matched browser preview rules. Run nova import in the ~11 MiB desktop app for full SQLite indexing and live LLM reflection.`;
+
+          userEmptyNotice = fallbackMsg;
+          statusEl.innerHTML = `<strong style="color:var(--amber);">◉ ${escapeHtml(parsed.detected)}</strong>: ${escapeHtml(fallbackMsg)}`;
+
+          streamReply(
+            zh ? `【已本地扫描 ${safeName}】提取长期记忆与习惯演化。` : `[Scanned ${safeName} locally] Extract durable memories and revisions.`,
+            zh ? `本地扫描完成（${parsed.detected}）· 0 条规则命中` : `Scanned locally (${parsed.detected}) · 0 cues matched`,
+            `0.5 ms · 0 ${zh ? '条命中' : 'matched'}`,
+            fallbackMsg,
+            `Format: ${parsed.detected} · File: ${safeName}\n${convN} conversations scanned · 0 memories extracted · 0 revisions detected · 0 bytes uploaded`,
+            'amber',
+            zh
+              ? `<strong>◉ 本地确定性扫描完成（${escapeHtml(parsed.detected)} · 零上传）</strong><br/>扫描 ${convN} 段对话 · 提炼 0 条记忆 · 检出 0 处覆写演化`
+              : `<strong>◉ Local Deterministic Scan (${escapeHtml(parsed.detected)} · 0 Bytes Uploaded)</strong><br/>${convN} conversations scanned · 0 memories extracted · 0 revisions detected`,
+            []
+          );
+          return;
+        }
+
+        // Real extracted user memories & revisions!
+        const litIds = layoutUserExtractedGraph(extracted, safeName, parsed.detected, convN);
+
         statusEl.innerHTML = zh
-          ? `<strong style="color:var(--accent);">✓ 已本地解析 ${detected}</strong>：扫描 ${convCount} 段对话 → 提炼 5 条核心记忆，自动消解 2 处历史冲突（全程 0 上传）。`
-          : `<strong style="color:var(--accent);">✓ Parsed ${detected} locally</strong>: ${convCount} conversations → 5 active memories + 2 auto-superseded conflicts (0 bytes uploaded).`;
+          ? `<strong style="color:var(--accent);">✓ 已本地解析 ${escapeHtml(parsed.detected)}</strong>：扫描 ${convN} 段对话 · 提炼 ${memM} 条记忆 · 检出 ${revK} 处覆写演化 · 零上传。`
+          : `<strong style="color:var(--accent);">✓ Parsed ${escapeHtml(parsed.detected)} locally</strong>: ${convN} conversations scanned · ${memM} memories extracted · ${revK} revisions detected · 0 bytes uploaded.`;
+
+        const lines = [];
+        lines.push(
+          zh
+            ? `已从 **${safeName}** 纯本地提炼（${convN} 段对话 · ${memM} 条记忆 · ${revK} 处覆写演化 · 零上传）：`
+            : `Extracted deterministically from **${safeName}** (${convN} conversations scanned · ${memM} memories extracted · ${revK} revisions detected · 0 bytes uploaded):`
+        );
+        lines.push('');
+
+        extracted.active.slice(0, 5).forEach(m => {
+          const kindLabel = m.kind === 'constraint'
+            ? (zh ? '底线' : 'Safeguard')
+            : m.kind === 'foresight'
+              ? (zh ? '前瞻' : 'Foresight')
+              : (zh ? '偏好' : 'Memory');
+          const dateTag = m.dateStr ? ` (${m.dateStr})` : '';
+          lines.push(`• **${kindLabel}${dateTag}**: ${m.content}`);
+        });
+
+        if (extracted.superseded.length > 0) {
+          lines.push('');
+          extracted.superseded.slice(0, 4).forEach((s, i) => {
+            lines.push(
+              zh
+                ? `• **覆写演化 #${i + 1}**：~~${trimLabel(s.content, 60)}~~ → **${trimLabel(s.replacedByContent, 60)}**`
+                : `• **Revision #${i + 1}**: ~~${trimLabel(s.content, 60)}~~ → **${trimLabel(s.replacedByContent, 60)}**`
+            );
+          });
+        }
+
+        lines.push('');
+        lines.push(
+          zh
+            ? '右侧画布仅展示来自你文件的真实卡片（已彻底清空内置示例）。现在可在顶部切换任意模型，或直接在底部输入框继续改口演化。'
+            : 'The graph on the right shows strictly cards extracted from your file (all built-in sample data purged). Switch models above or type a live change of mind below.'
+        );
 
         streamReply(
-          isSample
-            ? (zh ? '【已导入 2 年 ChatGPT 聊天记录样本】帮我看看你从过去两年里提炼了什么？' : '[Imported 2-Year ChatGPT conversations.json] What did you extract from my past two years?')
-            : (zh ? `【已本地导入 ${filename}】总结提取到的长期偏好与变化。` : `[Locally imported ${filename}] Summarize what you extracted into my memory graph.`),
-          zh ? `本地解析完成 (${detected}) · 2 处自动覆写` : `Imported locally (${detected}) · 2 auto-superseded`,
-          `0.8 ms · 2 ${zh ? '条已覆写' : 'superseded'}`,
-          zh
-            ? `已从你的历史记录中提炼出完整时间线并点亮右侧活记忆星图：\n\n• **永久底线**：上线前 48 小时绝不通宵重写（源自 2025-11 复盘）\n• **自动纠偏 ①**：~~下午四点浓缩美式~~ → 下午 2 点后严格低因\n• **自动纠偏 ②**：~~Postgres + Redis + Docker~~ → 单文件 SQLite 轻量二进制\n\n现在试着点击下方「翻旧账拦住我」或在输入框里随便改口，所有模型都会立刻共享这份属于你自己的大脑。`
-            : `Extracted your timeline locally and lit up your Living Memory Graph on the right:\n\n• **Pinned Guardrail**: No all-nighters or rewrites 48h before launch (from your Nov 2025 postmortem)\n• **Auto-Superseded #1**: ~~4 PM Double Espresso~~ → Strictly Decaf After 2 PM\n• **Auto-Superseded #2**: ~~Postgres + Redis + Docker~~ → Single-File SQLite Binary\n\nNow click "Catch My Mistake" or type your own change of mind below — every model you pick shares this exact local brain.`,
-          `Format: ${detected} · Conversations: ${convCount}\nZero bytes sent to external servers · Bi-temporal supersessions: 2`,
+          zh ? `【已本地导入 ${safeName}】提取长期记忆与变化轨迹。` : `[Locally imported ${safeName}] Extract durable memories and revisions.`,
+          zh ? `本地解析完成 (${parsed.detected}) · ${revK} 处演化` : `Imported locally (${parsed.detected}) · ${revK} revisions`,
+          `0.7 ms · ${revK} ${zh ? '条已覆写' : 'superseded'}`,
+          lines.join('\n'),
+          `Format: ${parsed.detected} · File: ${safeName}\n${convN} conversations scanned · ${memM} memories extracted (${extracted.active.length} active) · ${revK} revisions detected · 0 bytes uploaded`,
           'teal',
           zh
-            ? `<strong>✦ 3 秒记忆唤醒完成（${detected}）</strong><br/>自动提炼核心底线与偏好，并归档 2 条过期旧习惯。`
-            : `<strong>✦ Memory Vault Awakened (${detected})</strong><br/>Extracted guardrails & active habits, auto-retiring 2 outdated beliefs.`,
-          ['scene_launch', 'scene_work', 'atom_launch', 'atom_caffeine', 'atom_backend']
+            ? `<strong>◉ 第一步 · 旧记忆新生（${escapeHtml(parsed.detected)}）</strong><br/>扫描 ${convN} 段对话 · 提炼 ${memM} 条记忆 · 检出 ${revK} 处覆写 · 零上传`
+            : `<strong>◉ Ritual I · Local Extraction (${escapeHtml(parsed.detected)})</strong><br/>${convN} conversations scanned · ${memM} memories extracted · ${revK} revisions detected · 0 bytes uploaded`,
+          litIds,
+          [],
+          { animateDraw: true }
         );
       }
 
-      // Live Free-Type Sandbox Handler
+      // Live Free-Type Sandbox Handler (works seamlessly in BOTH built-in preview AND real user-file mode)
       function handleFreeInput(text) {
+        cancelArrivalAnimation(false);
+        arrivalSettled = true;
         const clean = text.trim();
         if (!clean) return;
         const lower = clean.toLowerCase();
         const zh = lang === 'zh';
         document.querySelectorAll('#presets .preset-btn').forEach(b => b.classList.remove('active'));
 
-        const isRevision = /(actually|switched|scratch|no longer|instead of|stopped|from now on|其实|改成|换成|不再|推翻|改喝)/.test(lower);
-        const isRule = /(remember|hard rule|never |don't let me|记住|硬规矩|绝不|底线)/.test(lower);
-        const isRisky = /(all-nighter|stay up|rewrite|espresso|coffee|通宵|熬夜|重写|浓缩|美式)/.test(lower);
+        const isRevision = /(actually|switched|scratch|no longer|instead of|stopped|from now on|其实|改成|换成|改为|不再|推翻|改喝|改用)/.test(lower);
+        const isRule = /(remember:|remember that|hard rule|never |don't let me|记住|硬规矩|绝不|底线|红线)/.test(lower);
         const isChitchat = clean.length <= 16 && /(thanks|got it|ok|hi|hello|谢谢|收到|好的|你好)/.test(lower);
 
         if (isChitchat) {
@@ -1479,6 +2451,51 @@
         }
 
         if (isRevision) {
+          if (isUserFileMode && nodesState.length > 0) {
+            const activeNodes = nodesState.filter(n => !n.superseded && n.id !== 'user_import_scene');
+            const target = activeNodes[activeNodes.length - 1] || nodesState[0];
+            const prevLabel = target ? target.label : '';
+            const nextLabel = trimLabel(clean, 40);
+            if (target) {
+              const oldId = `user_sup_${Date.now()}`;
+              target.label = nextLabel;
+              target.sub = zh ? '刚刚实时生效 · 跨模型同步' : 'Active now · synced across models';
+              const existingSups = nodesState.filter(n => n.superseded).length;
+              const supX = Math.min(540, 140 + existingSups * 190);
+              nodesState.push({
+                id: oldId,
+                label: prevLabel,
+                sub: zh ? '刚刚在对话中褪壳归档' : 'Superseded live by your message',
+                badge: zh ? '已覆写' : 'SUPERSEDED',
+                superseded: true,
+                replaces: target.id,
+                x: supX,
+                y: 350,
+                w: 176,
+                h: 68
+              });
+              edgesState.push({ from: target.id, to: oldId, type: 'superseded' });
+            }
+            streamReply(
+              clean,
+              zh ? '旧认知褪壳完成 · 0.4 ms' : 'Shedding Complete · 0.4 ms',
+              '0.4 ms · LIVE DIFF',
+              zh
+                ? `已当场改写你导入的记忆星图：\n\n• ~~旧认知：${prevLabel}~~（已划灰归档）\n• **新认知**：${clean}`
+                : `Updated your imported memory graph live:\n\n• ~~Previous: ${prevLabel}~~ (archived as SUPERSEDED)\n• **Active now:** ${clean}`,
+              'Live Self-Correction on user-imported graph · SUPERSEDED edge added in < 1 ms',
+              'teal',
+              zh
+                ? `<strong>↻ 记忆已当场褪壳更新</strong><br/><span class="strike">${escapeHtml(prevLabel)}</span> → <strong>${escapeHtml(nextLabel)}</strong>`
+                : `<strong>↻ Living Memory Rewritten Live</strong><br/><span class="strike">${escapeHtml(prevLabel)}</span> → <strong>${escapeHtml(nextLabel)}</strong>`,
+              target ? ['user_import_scene', target.id] : [],
+              [],
+              { animateDraw: true }
+            );
+            return;
+          }
+
+          if (nodesState.length === 0) resetSampleGraphState();
           const isBackendTopic = /(go|golang|rust|python|postgres|sqlite|docker|node|后端|架构|语言)/.test(lower);
           const targetId = isBackendTopic ? 'atom_backend' : 'atom_caffeine';
           const oldId = isBackendTopic ? 'atom_backend_old' : 'atom_caffeine_old';
@@ -1486,87 +2503,167 @@
           const cur = nodesState.find(n => n.id === targetId);
           const old = nodesState.find(n => n.id === oldId);
           const prevLabel = cur ? cur.label : '';
-          const nextLabel = clean.slice(0, 34) + (clean.length > 34 ? '…' : '');
+          const nextLabel = trimLabel(clean, 36);
           if (cur && old) {
             old.label = prevLabel;
-            old.sub = zh ? '刚刚在对话中被你推翻归档' : 'Superseded live by your message';
+            old.sub = zh ? '刚刚在对话中褪壳归档' : 'Superseded live by your message';
             cur.label = nextLabel;
-            cur.sub = zh ? '刚刚实时写入 · 已跨模型同步' : 'Active now · synced across models';
+            cur.sub = zh ? '刚刚实时生效 · 跨模型同步' : 'Active now · synced across models';
+            if (targetId === 'atom_caffeine') caffeineMutated = true;
           }
           streamReply(
             clean,
-            zh ? '活记忆已当场纠偏 · 0.4 ms' : 'Living Memory Rewritten Live · 0.4 ms',
+            zh ? '旧认知褪壳完成 · 0.4 ms' : 'Living Memory Rewritten Live · 0.4 ms',
             '0.4 ms · LIVE DIFF',
             zh
-              ? `已当场改写你的本地记忆图谱：\n\n• ~~旧认知：${prevLabel}~~（已标灰为「已覆写」）\n• **新认知**：${clean}\n\n现在你在顶部切换任意模型，新模型都会直接按你刚才改好的说法来。`
-              : `Updated your living memory graph live:\n\n• ~~Previous: ${prevLabel}~~ (archived as SUPERSEDED)\n• **Active now:** ${clean}\n\nSwitch models in the top bar right now — every model immediately follows your updated truth.`,
+              ? `已当场改写你的本地记忆图谱：\n\n• ~~旧认知：${prevLabel}~~（已划灰标为「已覆写」）\n• **新认知**：${clean}\n\n现在在顶部切换任意模型，都会直接按新规矩延续。`
+              : `Updated your living memory graph live:\n\n• ~~Previous: ${prevLabel}~~ (archived as SUPERSEDED)\n• **Active now:** ${clean}\n\nSwitch models in the top bar right now — every model inherits this immediately.`,
             `Live Self-Correction -> retain_atom(supersedes_id="${targetId}")\nOld node marked SUPERSEDED · New active atom indexed in < 1 ms`,
             'teal',
             zh
-              ? `<strong>↻ 记忆已当场纠偏</strong><br/><span class="strike">${prevLabel}</span> → <strong>${nextLabel}</strong>`
-              : `<strong>↻ Living Memory Rewritten Live</strong><br/><span class="strike">${prevLabel}</span> → <strong>${nextLabel}</strong>`,
-            [sceneId, targetId]
+              ? `<strong>↻ 记忆已当场褪壳更新</strong><br/><span class="strike">${escapeHtml(prevLabel)}</span> → <strong>${escapeHtml(nextLabel)}</strong>`
+              : `<strong>↻ Living Memory Rewritten Live</strong><br/><span class="strike">${escapeHtml(prevLabel)}</span> → <strong>${escapeHtml(nextLabel)}</strong>`,
+            [sceneId, targetId],
+            [],
+            { animateDraw: true }
           );
           return;
         }
 
         if (isRule) {
-          const shortTitle = clean.replace(/^(remember:|hard rule:|记住：|记住:|硬规矩：)/i, '').trim().slice(0, 32);
+          const shortTitle = trimLabel(clean.replace(/^(remember:|remember that|hard rule:|记住：|记住:|硬规矩：)/i, '').trim() || clean, 36);
+          if (isUserFileMode) {
+            const newId = `user_rule_${Date.now()}`;
+            if (nodesState.length === 0) {
+              userEmptyNotice = '';
+              nodesState.push({
+                id: 'user_import_scene',
+                label: zh ? '你的私有记忆库' : 'Your Private Vault',
+                sub: zh ? '浏览器本地确定性规则' : 'Local deterministic rules',
+                badge: zh ? '情境记忆组' : 'CONTEXT SCENE',
+                x: STAGE_W / 2, y: 82, w: 240, h: 64
+              });
+            }
+            const activeCount = nodesState.filter(n => !n.superseded && n.id !== 'user_import_scene').length;
+            const nx = Math.min(560, 120 + activeCount * 160);
+            nodesState.push({
+              id: newId,
+              label: shortTitle,
+              sub: zh ? '刚刚锁定的永久底线' : 'New pinned safeguard',
+              badge: zh ? '永久底线' : 'SAFEGUARD',
+              hard: true,
+              x: nx, y: 206, w: 160, h: 80
+            });
+            edgesState.push({ from: 'user_import_scene', to: newId, type: 'synth' });
+            streamReply(
+              clean,
+              zh ? '新永久底线已锁定入图 · 0.3 ms' : 'New Pinned Safeguard Saved · 0.3 ms',
+              '0.3 ms · PINNED',
+              zh
+                ? `已将这条规矩设为**永久免衰减底线**并写入右侧星图：\n\n> ${clean}`
+                : `Pinned into your Living Memory Graph as a **decay-exempt safeguard**:\n\n> ${clean}`,
+              'retain_atom(kind="constraint", decay_exempt=true) -> Inserted',
+              'teal',
+              zh
+                ? `<strong>◉ 新底线已写入星图</strong><br/>${escapeHtml(shortTitle)}`
+                : `<strong>◉ New Safeguard Pinned to Your Graph</strong><br/>${escapeHtml(shortTitle)}`,
+              ['user_import_scene', newId]
+            );
+            return;
+          }
+
           const target = nodesState.find(n => n.id === 'atom_launch');
           if (target) {
-            target.label = shortTitle || clean.slice(0, 30);
-            target.sub = zh ? '你刚刚亲手钉住的新底线' : 'New pinned safeguard you just saved';
+            target.label = shortTitle;
+            target.sub = zh ? '你刚刚亲手锁定的新底线' : 'New pinned safeguard you just saved';
           }
           streamReply(
             clean,
-            zh ? '新永久底线已钉入星图 · 0.3 ms' : 'New Pinned Safeguard Saved · 0.3 ms',
+            zh ? '新永久底线已锁定入图 · 0.3 ms' : 'New Pinned Safeguard Saved · 0.3 ms',
             '0.3 ms · PINNED',
             zh
-              ? `已将这条规矩设为**永久免衰减底线**并写入右侧图谱：\n\n> ${clean}\n\n以后只要你的计划违背了它，我会第一时间亮出记录拦住你。`
-              : `Pinned straight into your Living Memory Graph as a **decay-exempt safeguard**:\n\n> ${clean}\n\nWhenever a future plan clashes with this rule, I'll surface it and push back directly.`,
+              ? `已将这条规矩设为**永久免衰减底线**并写入右侧图谱：\n\n> ${clean}\n\n以后只要计划与它冲突，Nova 会第一时间亮出记录叫停。`
+              : `Pinned straight into your Living Memory Graph as a **decay-exempt safeguard**:\n\n> ${clean}\n\nWhenever a future plan clashes with this rule, Nova surfaces it and pushes back directly.`,
             'retain_atom(kind="constraint", decay_exempt=true) -> Inserted\nGraph node pinned with amber guardrail border',
             'teal',
             zh
-              ? `<strong>📌 新底线已写入星图</strong><br/>${shortTitle}`
-              : `<strong>📌 New Safeguard Pinned to Your Graph</strong><br/>${shortTitle}`,
+              ? `<strong>◉ 新底线已写入星图</strong><br/>${escapeHtml(shortTitle)}`
+              : `<strong>◉ New Safeguard Pinned to Your Graph</strong><br/>${escapeHtml(shortTitle)}`,
             ['scene_launch', 'atom_launch']
           );
           return;
         }
 
-        if (isRisky) {
-          const isCoffee = /(espresso|coffee|浓缩|美式)/.test(lower);
-          const hitId = isCoffee ? 'atom_caffeine' : 'atom_launch';
+        if (isUserFileMode) {
+          const inputTags = extractKeywordsLocal(clean);
+          const hardHit = nodesState.find(n => {
+            if (!n.hard || n.superseded) return false;
+            const nodeTags = extractKeywordsLocal(`${n.label} ${n.fullContent || ''}`);
+            return inputTags.some(t => nodeTags.includes(t));
+          });
+          if (hardHit) {
+            streamReply(
+              clean,
+              zh ? '< 1 ms · 命中你导入的底线叫停' : '< 1 ms · Caught by Your Imported Safeguard',
+              '0.5 ms · GUARDRAIL',
+              zh
+                ? `先拦一下——这与你刚刚导入的底线冲突（**${hardHit.label}**）。\n如果确实要修改，直接说「其实我改成……」，我会实时标灰更新。`
+                : `Hold on — that clashes with a safeguard extracted from your file (**${hardHit.label}**).\nIf you want to retire it, say "Actually I switched to…" and watch it shed live.`,
+              `PushbackMatch on user-imported safeguard: ${hardHit.id}`,
+              'amber',
+              zh
+                ? `<strong>✋ 命中你导入的底线：${escapeHtml(hardHit.label)}</strong>`
+                : `<strong>✋ Stopped via Your Imported Safeguard: ${escapeHtml(hardHit.label)}</strong>`,
+              ['user_import_scene', hardHit.id],
+              [hardHit.id],
+              { statusAmber: true }
+            );
+            return;
+          }
+        }
+
+        const isThaiRisk = /(thai|satay|pad thai|peanut|cashew|泰餐|泰国菜|沙嗲|花生|炒河粉)/.test(lower);
+        const isLaunchRisk = /(all-nighter|stay up|rewrite|通宵|熬夜|重写)/.test(lower);
+        const isCoffeeRisk = /(espresso|coffee|latte|caffeine|浓缩|美式|咖啡)/.test(lower);
+
+        if (!isUserFileMode && (isThaiRisk || isLaunchRisk || isCoffeeRisk)) {
+          const hitId = isThaiRisk ? 'atom_allergy' : (isCoffeeRisk ? 'atom_caffeine' : 'atom_launch');
+          const sceneId = isThaiRisk ? 'scene_dining' : 'scene_launch';
           const hitNode = nodesState.find(n => n.id === hitId);
           streamReply(
             clean,
-            zh ? '触发过往底线反驳 · 0.5 ms' : 'Candid Pushback Triggered · 0.5 ms',
+            zh ? '< 1 ms · 命中永久底线叫停' : '< 1 ms · Candid Pushback Triggered',
             '0.5 ms · GUARDRAIL',
             zh
-              ? `先拦一下——这和你自己存下的规则冲突了（**${hitNode ? hitNode.label : '过往底线'}**）。\n\n我不会顺着附和让你重复踩坑；如果你真决定推翻这条旧规矩，直接告诉我「其实我改成了……」，我当场帮你把图谱更新掉。`
-              : `Hold on — that clashes directly with a boundary you saved yourself (**${hitNode ? hitNode.label : 'Pinned Guardrail'}**).\n\nI won't blindly cheerlead you into repeating a past mistake. If you genuinely want to revise that rule, say "Actually I switched to…" and watch me update your graph live.`,
-            `Pushback Guardrail Matched: ${hitId} · Non-sycophantic policy enforced`,
+              ? `先拦一下——这和你自己存下的底线直接冲突（**${hitNode ? hitNode.label : '过往底线'}**）。\n如果确实要修订这条旧规矩，直接说「其实我改成了……」，我当场为你褪壳更新。`
+              : `Hold on — that clashes directly with your saved safeguard (**${hitNode ? hitNode.label : 'Pinned Guardrail'}**).\nIf you genuinely want to revise it, say "Actually I switched to…" and watch it shed to SUPERSEDED live.`,
+            `PushbackMatch triggered: ${hitId} · Non-sycophantic policy enforced`,
             'amber',
             zh
-              ? `<strong>✋ 命中你自己的底线：${hitNode ? hitNode.label : ''}</strong>`
-              : `<strong>✋ Caught by Your Own Rule: ${hitNode ? hitNode.label : ''}</strong>`,
-            ['scene_launch', hitId],
-            [hitId]
+              ? `<strong>✋ 命中你自己的底线：${escapeHtml(hitNode ? hitNode.label : '')}</strong>`
+              : `<strong>✋ Caught by Your Own Safeguard: ${escapeHtml(hitNode ? hitNode.label : '')}</strong>`,
+            [sceneId, hitId],
+            [hitId],
+            { statusAmber: true }
           );
           return;
         }
 
+        // General contextual recall (respects user-file mode cleanly!)
+        const activeTarget = isUserFileMode
+          ? nodesState.filter(n => !n.superseded).map(n => n.id)
+          : ['scene_work', 'atom_backend'];
         streamReply(
           clean,
           zh ? '跨模型上下文已就绪 · 0.5 ms' : 'Personal Context Synced · 0.5 ms',
           '0.5 ms',
           zh
-            ? `已结合你右侧星图中的活跃偏好（当前模型：**${document.getElementById('modelSelect').value}**）完成记忆检索。试试输入「其实我改成用 Go 写后端了」或「记住：上午十点前不开会」，亲眼看右侧图谱实时改写！`
-            : `Evaluated against your live memory graph on **${document.getElementById('modelSelect').value}**. Try typing *"Actually I switched my backend to Go"* or *"Remember: never book meetings before 10 AM"* to watch the glass graph mutate live!`,
+            ? `已结合右侧活记忆星图（当前模型：**${document.getElementById('modelSelect').value}**）完成本地召回。试试输入「其实我改成用 Go 写后端了」或「记住：上午十点前绝不开会」，亲眼看图谱实时演化。`
+            : `Evaluated against your live memory graph on **${document.getElementById('modelSelect').value}**. Try typing "Actually I switched my backend to Go" or "Remember: never book meetings before 10 AM" to watch the graph mutate live.`,
           'Hybrid recall evaluated in 0.5 ms · Live mutation detector ready',
           null,
           '',
-          ['scene_work', 'atom_backend']
+          activeTarget
         );
       }
 
@@ -1583,22 +2680,27 @@
         });
         const cur = PROVIDERS.find(p => p.id === activeProvider) || PROVIDERS[0];
         document.getElementById('providerDetail').innerHTML =
-          `<div style="font-weight:600;color:var(--text);margin-bottom:4px;">${cur.name} · <span style="color:var(--accent);font-family:monospace;">${cur.proto}</span></div>` +
-          `<div style="font-family:monospace;font-size:11.5px;color:var(--faint);margin-bottom:6px;">${cur.models}</div>` +
-          `<div style="color:var(--muted);">${cur[lang]}</div>`;
+          `<div style="font-weight:600;color:var(--text);margin-bottom:4px;">${escapeHtml(cur.name)} · <span style="color:var(--accent);font-family:monospace;">${escapeHtml(cur.proto)}</span></div>` +
+          `<div style="font-family:monospace;font-size:11.5px;color:var(--faint);margin-bottom:6px;">${escapeHtml(cur.models)}</div>` +
+          `<div style="color:var(--muted);">${escapeHtml(cur[lang])}</div>`;
       }
 
       function renderCompare() {
         const d = I18N[lang];
         const tbl = document.getElementById('compareTable');
-        const head = `<thead><tr>${d.compareHeaders.map(h => `<th>${h}</th>`).join('')}</tr></thead>`;
-        const rows = d.compareRows.map(r =>
-          `<tr><td><strong>${r[0]}</strong></td><td style="color:var(--muted);">${r[1]}</td><td style="color:var(--muted);">${r[2]}</td><td class="nova-col">${r[3]}</td></tr>`
-        ).join('');
+        const head = `<thead><tr>${d.compareHeaders.map((h, i) => `<th${i === d.compareHeaders.length - 1 ? ' class="nova-head"' : ''}>${escapeHtml(h)}</th>`).join('')}</tr></thead>`;
+        const rows = d.compareRows.map(r => {
+          const cells = r.map((cell, i) => {
+            if (i === 0) return `<td><strong>${escapeHtml(cell)}</strong></td>`;
+            if (i === r.length - 1) return `<td class="nova-col">${escapeHtml(cell)}</td>`;
+            return `<td style="color:var(--muted);">${escapeHtml(cell)}</td>`;
+          }).join('');
+          return `<tr>${cells}</tr>`;
+        }).join('');
         tbl.innerHTML = head + `<tbody>${rows}</tbody>`;
       }
 
-      function renderAll() {
+      function renderAll(opts = {}) {
         const d = I18N[lang];
         document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
         document.getElementById('langBtn').textContent = d.langSwitch;
@@ -1612,14 +2714,17 @@
         document.getElementById('copyLaunch').textContent = d.copy;
         document.getElementById('studioChromeTitle').textContent = d.studioChromeTitle;
         document.getElementById('importRibbonLead').textContent = d.importRibbonLead;
-        document.getElementById('importRibbonStatus').textContent = d.importRibbonStatus;
+        if (!isUserFileMode) {
+          document.getElementById('importRibbonStatus').textContent = d.importRibbonStatus;
+        }
         document.getElementById('browseFileBtn').textContent = d.browseFileBtn;
-        document.getElementById('sampleImportBtn').textContent = d.sampleImportBtn;
+        document.getElementById('sampleImportLabel').textContent = d.sampleImportLabel;
         document.getElementById('promptHint').textContent = d.promptHint;
         document.getElementById('sandboxInput').placeholder = d.inputPlaceholder;
         document.getElementById('sandboxSendBtn').textContent = d.sendBtn;
         document.getElementById('graphTitle').textContent = d.graphTitle;
         document.getElementById('xrayToggle').textContent = xray ? d.xrayOn : d.xrayOff;
+        document.getElementById('proofMicrobar').innerHTML = d.proofHtml;
         document.getElementById('provTitle').textContent = d.provTitle;
         document.getElementById('provDesc').textContent = d.provDesc;
         document.getElementById('benchTitle').textContent = d.benchTitle;
@@ -1628,6 +2733,7 @@
         document.getElementById('mcpIdleLabel').textContent = d.mcpIdleLabel;
         document.getElementById('compareTitle').textContent = d.compareTitle;
         document.getElementById('compareSub').textContent = d.compareSub;
+        document.getElementById('footerLine').textContent = d.footerLine;
 
         updateLaunchStrip();
         applyTheme();
@@ -1636,7 +2742,7 @@
 
         const bento = document.getElementById('bentoGrid');
         bento.innerHTML = d.bento.map(([m, t, desc]) =>
-          `<div class="card"><div class="metric">${m}</div><h3>${t}</h3><p>${desc}</p></div>`
+          `<div class="card"><div class="metric">${escapeHtml(m)}</div><h3>${escapeHtml(t)}</h3><p>${escapeHtml(desc)}</p></div>`
         ).join('');
 
         const presetsEl = document.getElementById('presets');
@@ -1644,22 +2750,31 @@
         d.scenarios.forEach((sc, i) => {
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'preset-btn' + (i === activeScenario ? ' active' : '');
+          btn.className = 'preset-btn' + (!isUserFileMode && i === activeScenario ? ' active' : '');
           btn.textContent = sc.pill;
           btn.onclick = () => runScenario(i);
           presetsEl.appendChild(btn);
         });
 
-        runScenario(activeScenario);
+        if (opts.initial && !hasRunArrival) {
+          runArrivalCrystallization();
+        } else if (!isUserFileMode) {
+          runScenario(activeScenario, { instant: true });
+        } else {
+          renderGraph(activeLit, activePushbackLit);
+        }
       }
 
-      // Wire Controls
+      // Wire Interactive Controls
       document.getElementById('langBtn').onclick = () => {
+        cancelArrivalAnimation(false);
+        arrivalSettled = true;
         lang = lang === 'en' ? 'zh' : 'en';
         localStorage.setItem('nova_site_lang', lang);
         renderAll();
       };
       document.getElementById('themeBtn').onclick = () => {
+        cancelArrivalAnimation(true);
         theme = theme === 'dark' ? 'light' : 'dark';
         applyTheme();
         renderGraph(activeLit, activePushbackLit);
@@ -1667,18 +2782,31 @@
       document.getElementById('modeDesktopBtn').onclick = () => { launchMode = 'desktop'; updateLaunchStrip(); };
       document.getElementById('modeCliBtn').onclick = () => { launchMode = 'cli'; updateLaunchStrip(); };
       document.getElementById('xrayToggle').onclick = () => {
+        cancelArrivalAnimation(true);
         xray = !xray;
         document.getElementById('xrayToggle').textContent = xray ? I18N[lang].xrayOn : I18N[lang].xrayOff;
         document.getElementById('xrayBox').style.display = xray ? 'block' : 'none';
       };
+      document.getElementById('receiptToggleBtn').onclick = () => {
+        cancelArrivalAnimation(true);
+        const panel = document.getElementById('receiptPanel');
+        const open = panel.classList.toggle('open');
+        document.getElementById('receiptToggleBtn').textContent = open ? I18N[lang].hideReceipt : I18N[lang].showReceipt;
+      };
       document.getElementById('modelSelect').onchange = () => {
+        cancelArrivalAnimation(true);
+        if (nodesState.length === 0 && !isUserFileMode) resetSampleGraphState();
         const val = document.getElementById('modelSelect').value;
         document.getElementById('aiModelTag').textContent = val;
+        flashStudioBorder();
+        const activeCount = nodesState.filter(n => !n.superseded).length;
+        const supCount = nodesState.filter(n => n.superseded).length;
         const banner = document.getElementById('eventBanner');
         banner.className = 'event-banner show teal';
         banner.innerHTML = lang === 'zh'
-          ? `<strong>⚡ 已无缝切换至 ${val}</strong> · 本地记忆图谱 100% 延续，无需重新自我介绍`
-          : `<strong>⚡ Switched live to ${val}</strong> · 100% of your local memory graph stays intact`;
+          ? `<strong>⚡ 换芯不断魂 → ${escapeHtml(val)}</strong> · ${activeCount} 条活跃记忆与 ${supCount} 条已覆写记录 100% 原样保留`
+          : `<strong>⚡ Ritual III · Swapped to ${escapeHtml(val)}</strong> · ${activeCount} active + ${supCount} SUPERSEDED nodes intact (zero amnesia)`;
+        renderGraph(activeLit, activePushbackLit);
       };
       document.getElementById('copyLaunch').onclick = async () => {
         const text = launchMode === 'cli' ? I18N[lang].cliCmd : 'https://github.com/zealxz/nova/releases/latest';
@@ -1688,11 +2816,14 @@
         setTimeout(() => { b.textContent = I18N[lang].copy; }, 1600);
       };
 
-      // Drag-and-Drop / Browse File / 1-Click 2-Year Sample Importer
+      // Ritual I · Drag-and-Drop / Browse File / Built-in 6-Chat Milestone Sample
       const ribbon = document.getElementById('importRibbon');
       const fileInput = document.getElementById('localFileInput');
-      document.getElementById('browseFileBtn').onclick = () => fileInput.click();
-      document.getElementById('sampleImportBtn').onclick = () => handleLocalHistoryImport('', 'sample_conversations.json', true);
+      document.getElementById('browseFileBtn').onclick = () => {
+        cancelArrivalAnimation();
+        fileInput.click();
+      };
+      document.getElementById('sampleImportBtn').onclick = () => handleLocalHistoryImport('', 'milestone_sample_6chats.json', true);
       fileInput.onchange = async (e) => {
         const f = e.target.files && e.target.files[0];
         if (!f) return;
@@ -1712,6 +2843,7 @@
       };
 
       // Live Free-Type Sandbox Submit
+      document.getElementById('sandboxInput').onfocus = () => cancelArrivalAnimation(true);
       document.getElementById('sandboxForm').onsubmit = (e) => {
         e.preventDefault();
         const inp = document.getElementById('sandboxInput');
@@ -1721,45 +2853,7 @@
       };
 
       window.addEventListener('resize', scaleGraph);
-
-      // Subtle Ambient Particle Field
-      const canvas = document.getElementById('ambient');
-      const ctx = canvas.getContext('2d');
-      let pts = [];
-      function initCanvas() {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = window.innerWidth * dpr;
-        canvas.height = window.innerHeight * dpr;
-        canvas.style.width = window.innerWidth + 'px';
-        canvas.style.height = window.innerHeight + 'px';
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        pts = Array.from({ length: 34 }, () => ({
-          x: Math.random() * window.innerWidth,
-          y: Math.random() * window.innerHeight,
-          vx: (Math.random() - 0.5) * 0.22,
-          vy: (Math.random() - 0.5) * 0.22,
-          r: 0.9 + Math.random() * 1.4
-        }));
-      }
-      function tick() {
-        const w = window.innerWidth, h = window.innerHeight;
-        ctx.clearRect(0, 0, w, h);
-        const rgb = theme === 'dark' ? '45,212,191' : '15,118,110';
-        for (const p of pts) {
-          p.x += p.vx; p.y += p.vy;
-          if (p.x < -10) p.x = w + 10; if (p.x > w + 10) p.x = -10;
-          if (p.y < -10) p.y = h + 10; if (p.y > h + 10) p.y = -10;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${rgb},${theme === 'dark' ? 0.22 : 0.14})`;
-          ctx.fill();
-        }
-        requestAnimationFrame(tick);
-      }
-      initCanvas();
-      window.addEventListener('resize', initCanvas);
-      requestAnimationFrame(tick);
-      renderAll();
+      renderAll({ initial: true });
     </script>
   </body>
 </html>
