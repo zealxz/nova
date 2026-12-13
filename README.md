@@ -179,6 +179,15 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the crate dependency graph 
 - **Secret Redaction**: Every credential is wrapped in `SecretString`, redacted in `Debug` / `Display` logs, and never returned to browser clients.
 - See [SECURITY.md](SECURITY.md) for vulnerability disclosure and least-privilege hardening guidance, and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
+---
+
+## Managed Cloud & 1-on-1 Setup (Optional)
+
+Nova's full self-hosted core is MIT open source and stays free forever. If you prefer zero server setup or hands-on archive migration while Founding Cohort #1 is open:
+
+- **1-on-1 Private Setup & Memory Migration ($99 founding, first 10 spots)**: 30-min remote setup on your own laptop or private VPS, local ChatGPT/Claude archive migration, and WeChat/Telegram + 7-provider routing — [Details & DM Template](https://zealxz.github.io/nova/#founding).
+- **Nova Cloud BYOK Waitlist ($9/mo locked founding rate)**: Dedicated isolated 11 MiB 24/7 instance with your own API keys, encrypted vault backups, and always-on multi-channel sync — [Join Founding Waitlist](https://zealxz.github.io/nova/#founding).
+
 ## License
 
 [MIT](LICENSE)

@@ -179,6 +179,15 @@ nova/
 - **密钥零泄露**：所有敏感凭据经 `SecretString` 包装并在日志输出中强制脱敏，绝不向浏览器前端返回明文密钥。
 - 安全报告与最小权限配置请参阅 [SECURITY.md](SECURITY.md)，贡献规范请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
+---
+
+## 免折腾托管与 1 对 1 代部署（可选）
+
+Nova 核心代码采用 MIT 协议永久开源免费自托管。如果你不想折腾服务器配置，或希望省心完成旧记忆迁移，首批开放两档可选支持：
+
+- **1 对 1 私有部署与旧 AI 记忆迁移（¥299 / 次，首批限 10 席）**：30 分钟远程协助部署到你的私有主机或个人电脑、清洗迁移 ChatGPT / Claude 历史记忆并调通微信 / Telegram 与多模型热切 —— [查看详情与预约模板](https://zealxz.github.io/nova/#founding)。
+- **Nova Cloud 早鸟候补（¥49 / 月起锁定早鸟价，自带 Key）**：免买 VPS 与运维，独享隔离 11 MiB 全天候在线实例、加密自动备份与微信 / Telegram / 网页同步 —— [加入早鸟候补](https://zealxz.github.io/nova/#founding)。
+
 ## License
 
 [MIT](LICENSE)
