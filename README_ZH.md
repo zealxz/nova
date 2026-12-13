@@ -22,13 +22,13 @@
 - **换芯不断魂（7+ 模型随切 + 保险库隔离）**：每轮对话零重启热切 **GPT-6.3**、**Claude 5.5**、**Gemini 4**、**Z.AI GLM-5.4**、**DeepSeek V4.1**、**OpenRouter** 或 **本地 Ollama**，微信、Telegram 与桌面端共享同一时间线；单文件约 10–12 MiB（Win ~10.1 MiB / Linux ~11.8 MiB，实测 **11.1 MiB 活跃常驻内存**），双击直开，Linux 服务器默认启用内核级 **Landlock** 防护。
 
 <p align="center">
-  <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio v0.3.0 — 对话实时记忆脉冲、主角神经玻璃图谱与暖纸编辑级阅读器" width="100%" />
+  <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio v0.4.1 — 新星蜕壳环、一键本地导入、实时 SUPERSEDED 演化与暖纸编辑级阅读器" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/media/nova-studio-chat-dark.png" alt="Nova Studio — 流式对话与右侧实时记忆脉冲联动" width="49%" />
+  <img src="docs/media/nova-studio-chat-dark.png" alt="Nova Studio v0.4.1 — 流式对话、亮证据叫停与右侧实时记忆脉冲联动" width="49%" />
   &nbsp;
-  <img src="docs/media/nova-studio-brain-dark.png" alt="Nova Studio — 主角级神经玻璃活体记忆画布" width="49%" />
+  <img src="docs/media/nova-studio-brain-dark.png" alt="Nova Studio v0.4.1 — 活体记忆神经玻璃图谱与虚线琥珀 SUPERSEDED 演化" width="49%" />
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 
 ---
 
-## 实测工程指标（v0.4.0）
+## 实测工程指标（v0.4.1）
 
 以下数据均采集自 `release` 编译产物（`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`）与单机 VPS 真实运行环境（`Ubuntu 24.04`，`2 vCPU / 3.6 GiB RAM`，`Linux 6.8`）：
 
@@ -111,7 +111,7 @@ nova serve --bind 127.0.0.1:18780 --seed-demo
 
 浏览器打开 **`http://127.0.0.1:18780/hub/`** 即可交互体验活体记忆图谱与全功能工作台，或在 **设置 -> 模型配置** 中填入你的任意模型 API Key 开始真实对话。
 
-### 方式二：Docker Compose
+### 方式三：Docker Compose
 
 ```bash
 git clone https://github.com/zealxz/nova.git
@@ -121,7 +121,7 @@ docker compose up -d
 
 访问 **`http://127.0.0.1:18780/hub/`**，所有持久化记忆与配置保存在挂载至 `/data` 的 `nova_home` 数据卷中。
 
-### 方式三：从源码构建
+### 方式四：从源码构建
 
 前置依赖：**Rust 1.88+（Edition 2024）** 与 **Node.js 20+**（仅前端打包阶段需要，运行产物无需 Node.js）。
 

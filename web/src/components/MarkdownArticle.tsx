@@ -76,7 +76,7 @@ const CodeFenceBlock: React.FC<{ lang: string; code: string; dict?: Dict }> = ({
 
 function renderInline(text: string): React.ReactNode[] {
   const parts: React.ReactNode[] = [];
-  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)]+\))/g;
+  const regex = /(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)]+\))/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let key = 0;
@@ -91,6 +91,12 @@ function renderInline(text: string): React.ReactNode[] {
         <strong key={`b-${key++}`} className="font-semibold" style={{ color: 'var(--text-primary)' }}>
           {token.slice(2, -2)}
         </strong>
+      );
+    } else if (token.startsWith('~~') && token.endsWith('~~')) {
+      parts.push(
+        <del key={`d-${key++}`} className="line-through opacity-75">
+          {token.slice(2, -2)}
+        </del>
       );
     } else if (token.startsWith('`') && token.endsWith('`')) {
       parts.push(

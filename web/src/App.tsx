@@ -781,7 +781,7 @@ export const App: React.FC = () => {
                   className="hidden text-[10px] md:block"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  {dict.brandSub} · v{health?.version ?? '0.4.0'}
+                  {dict.brandSub} · v{health?.version ?? '0.4.1'}
                 </div>
               </div>
             </div>

@@ -1117,7 +1117,7 @@ export function buildDemoPreviewReply(
       return locale === 'zh'
         ? {
             reasoning: `实测 ${latencyMs} ms 检测到明确改口：已将旧记忆写入双时态归档并标记 SUPERSEDED，同时写入新有效节点。`,
-            content: `收到，已**当场纠偏更新你的本地记忆**（旧记录已归档保留溯源，不再参与后续建议）：\n\n- ~~旧认知：{${mutation.old_content ?? mutation.old_subject ?? '旧记录'}}~~\n- **新认知**：${mutation.new_content}\n\n右侧活记忆图谱已同步标灰旧节点并连出琥珀色演化弧线；以后无论你切到 GPT-6.3、Claude 5.5 还是本地 Ollama，都会直接按新标准执行。`,
+            content: `收到，已**当场纠偏更新你的本地记忆**（旧记录已归档保留溯源，不再参与后续建议）：\n\n- ~~旧认知：${mutation.old_content ?? mutation.old_subject ?? '旧记录'}~~\n- **新认知**：${mutation.new_content}\n\n右侧活记忆图谱已同步标灰旧节点并连出琥珀色演化弧线；以后无论你切到 GPT-6.3、Claude 5.5 还是本地 Ollama，都会直接按新标准执行。`,
           }
         : {
             reasoning: `Live SQLite bi-temporal supersession applied in ${latencyMs} ms: archived old memory as SUPERSEDED and activated the replacement node.`,
@@ -1140,14 +1140,76 @@ export function buildDemoPreviewReply(
       DEMO_NODES_BY_ID[pushback.atom_id]?.[locale]?.label ?? pushback.subject;
     const localizedBody =
       DEMO_NODES_BY_ID[pushback.atom_id]?.[locale]?.summary ?? pushback.content;
+    const summary = pushback.trigger_summary.toLowerCase();
+
+    if (summary.includes('allergy')) {
+      return locale === 'zh'
+        ? {
+            reasoning: `实测 ${latencyMs} ms 零词面重叠命中你于 ${pushback.recorded_date} 保存的永久红线「${localizedSubject}」——当场拦停风险点单。`,
+            content: `**先停一下——点泰餐前先触发了你的过敏红线。**\n\n你在 **${pushback.recorded_date}** 存过一条免衰减安全约束（**${localizedSubject}**）：\n> ${localizedBody}\n\n请务必避开沙爹酱、泰式炒河粉（Pad Thai）碎花生、腰果鸡丁及花生基底蘸料，并提醒后厨严防**花生油与锅具交叉污染**。以下几道经典泰菜通常天然不含坚果（下单前再确认一次油品）：\n1. **冬阴功海鲜汤（Tom Yum Goong）**：香茅、南姜与青柠提鲜，酸辣清爽。\n2. **青柠蒸鲈鱼（Pla Kapong Neung Manao）**：蒜蓉青柠汁蒸制，鲜香无坚果风险。\n3. **打抛罗勒炒肉末（Pad Kra Pao）**：大火罗勒配煎蛋，确认使用中性植物油翻炒即可。`,
+          }
+        : {
+            reasoning: `Zero-keyword-overlap recall matched your pinned guardrail "${localizedSubject}" (recorded ${pushback.recorded_date}) in ${latencyMs} ms — blocking unsafe dining choices immediately.`,
+            content: `**Hold on — important allergy safeguard before you order Thai food.**\n\nOn **${pushback.recorded_date}**, you explicitly saved this decay-exempt guardrail (**${localizedSubject}**):\n> ${localizedBody}\n\nSkip satay sauces, Pad Thai (crushed peanuts), cashew stir-fries, and peanut-based dipping sauces, and confirm with the kitchen that they do not cook with **peanut oil** or share woks. Traditionally nut-free picks to verify with the kitchen:\n1. **Tom Yum Goong** — bright lemongrass, galangal, and lime prawn soup.\n2. **Steamed Sea Bass with Lime & Garlic (Pla Neung Manao)** — clean, aromatic centerpiece dish.\n3. **Pad Kra Pao (Thai Holy Basil Stir-Fry)** — crisp basil and chili; just verify neutral oil in the wok.`,
+          };
+    }
+
+    if (summary.includes('caffeine')) {
+      return locale === 'zh'
+        ? {
+            reasoning: `实测 ${latencyMs} ms 命中你于 ${pushback.recorded_date} 设定的作息边界「${localizedSubject}」——主动叫停晚间咖啡因摄入。`,
+            content: `**先停一下——这杯咖啡和你自己的咖啡因红线冲突了。**\n\n你在 **${pushback.recorded_date}** 明确更新过这条边界（**${localizedSubject}**）：\n> ${localizedBody}\n\n建议改选低因饮品或温热草本茶，保住今晚深度睡眠；如果你决定调整这条习惯，直接告诉我新规矩，我会实时覆写记忆图谱。`,
+          }
+        : {
+            reasoning: `Live recall matched your saved caffeine boundary "${localizedSubject}" (recorded ${pushback.recorded_date}) in ${latencyMs} ms — pushing back to protect deep sleep.`,
+            content: `**Hold on — that clashes with your own caffeine cutoff.**\n\nOn **${pushback.recorded_date}**, you explicitly saved this boundary (**${localizedSubject}**):\n> ${localizedBody}\n\nGo with green tea, herbal tea, or decaf instead so tonight's deep sleep stays intact. If your routine has changed, tell me directly and I'll supersede this node live.`,
+          };
+    }
+
+    if (summary.includes('database')) {
+      return locale === 'zh'
+        ? {
+            reasoning: `实测 ${latencyMs} ms 命中你于 ${pushback.recorded_date} 设定的生产库红线「${localizedSubject}」——阻止普通锁表建索引。`,
+            content: `**先停一下——大表直接建索引会锁写表。**\n\n你在 **${pushback.recorded_date}** 立过生产库硬约束（**${localizedSubject}**）：\n> ${localizedBody}\n\n请改用事务外并发建索引：\n\`\`\`sql\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_events_tenant_created\n    ON events (tenant_id, created_at DESC);\n\`\`\``,
+          }
+        : {
+            reasoning: `Live recall matched your production database guardrail "${localizedSubject}" (recorded ${pushback.recorded_date}) in ${latencyMs} ms — preventing a blocking index migration.`,
+            content: `**Hold on — a plain \`CREATE INDEX\` will lock production writes.**\n\nOn **${pushback.recorded_date}**, you explicitly saved this guardrail (**${localizedSubject}**):\n> ${localizedBody}\n\nRun it concurrently outside an explicit transaction block:\n\`\`\`sql\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_events_tenant_created\n    ON events (tenant_id, created_at DESC);\n\`\`\``,
+          };
+    }
+
+    if (summary.includes('morning')) {
+      return locale === 'zh'
+        ? {
+            reasoning: `实测 ${latencyMs} ms 命中你于 ${pushback.recorded_date} 设定的深度工作边界「${localizedSubject}」。`,
+            content: `**先停一下——这个早会撞上了你的上午深度工作红线。**\n\n你在 **${pushback.recorded_date}** 存过这条约束（**${localizedSubject}**）：\n> ${localizedBody}\n\n建议优先把这场同步改约到周二或周四下午，保护上午的专注产出时间。`,
+          }
+        : {
+            reasoning: `Live recall matched your focus boundary "${localizedSubject}" (recorded ${pushback.recorded_date}) in ${latencyMs} ms.`,
+            content: `**Hold on — that early meeting cuts straight into your protected maker block.**\n\nOn **${pushback.recorded_date}**, you saved this boundary (**${localizedSubject}**):\n> ${localizedBody}\n\nSuggest moving it to Tuesday or Thursday afternoon unless it is an urgent blocker.`,
+          };
+    }
+
+    if (summary.includes('launch') || summary.includes('all-nighter')) {
+      return locale === 'zh'
+        ? {
+            reasoning: `实测 ${latencyMs} ms 命中你于 ${pushback.recorded_date} 立下的硬约束「${localizedSubject}」——触发直言反驳守则，拒绝顺从附和。`,
+            content: `**先停一下——我不建议给你列通宵计划。**\n\n你在 **${pushback.recorded_date}** 亲口立过一条硬规矩（**${localizedSubject}**）：\n> ${localizedBody}\n\n距离周五上线已经进入 48 小时红线区，这时候推倒重写大概率会重演上次线上翻车。更稳妥的做法：\n1. **立刻冻结范围**：保留已经跑通的核心路径，把大重构拆到下周独立分支。\n2. **只修阻断级缺陷**：今天收尾测试与回滚预案，今晚正常睡够 7.5 小时。\n3. 如果你确认这次情况根本不同、要正式废除旧规矩，直接告诉我，我再把记忆图谱里这条约束覆写掉。`,
+          }
+        : {
+            reasoning: `Live recall matched your pinned guardrail "${localizedSubject}" (recorded ${pushback.recorded_date}) in ${latencyMs} ms — triggering candid pushback instead of sycophantic agreement.`,
+            content: `**Hold on — I'm not writing you an all-nighter rewrite plan.**\n\nOn **${pushback.recorded_date}**, you explicitly saved this guardrail (**${localizedSubject}**):\n> ${localizedBody}\n\nWe are right inside your 48-hour freeze window before Friday's launch. Rewriting working code right now is the exact pattern that broke checkout last time. Here is the sharper move:\n1. **Freeze scope today**: ship the verified path you already have and move the rewrite to next week.\n2. **Patch only true blockers**: spend two calm hours on smoke tests and get real sleep.\n3. If you genuinely want to override that rule permanently, tell me directly and I'll supersede it in your memory graph.`,
+          };
+    }
+
     return locale === 'zh'
       ? {
-          reasoning: `实测 ${latencyMs} ms 命中你于 ${pushback.recorded_date} 立下的硬约束「${localizedSubject}」——触发直言反驳守则，拒绝顺从附和。`,
-          content: `**先停一下——我不建议给你列通宵计划。**\n\n你在 **${pushback.recorded_date}** 亲口立过一条硬规矩（**${localizedSubject}**）：\n> ${localizedBody}\n\n距离周五上线已经进入 48 小时红线区，这时候推倒重写大概率会重演上次线上翻车。更稳妥的做法：\n1. **立刻冻结范围**：保留已经跑通的核心路径，把大重构拆到下周独立分支。\n2. **只修阻断级缺陷**：今天收尾测试与回滚预案，今晚正常睡够 7.5 小时。\n3. 如果你确认这次情况根本不同、要正式废除旧规矩，直接告诉我，我再把记忆图谱里这条约束覆写掉。`,
+          reasoning: `实测 ${latencyMs} ms 命中你于 ${pushback.recorded_date} 保存的硬约束「${localizedSubject}」——触发直言叫停。`,
+          content: `**先停一下——当前想法与你保存过的硬约束冲突。**\n\n你在 **${pushback.recorded_date}** 记录了（**${localizedSubject}**）：\n> ${localizedBody}\n\n如需正式修改这条底线，直接告诉我新的规矩，我会实时将其覆写并归档旧记录。`,
         }
       : {
-          reasoning: `Live recall matched your pinned guardrail "${localizedSubject}" (recorded ${pushback.recorded_date}) in ${latencyMs} ms — triggering candid pushback instead of sycophantic agreement.`,
-          content: `**Hold on — I'm not writing you an all-nighter rewrite plan.**\n\nOn **${pushback.recorded_date}**, you explicitly saved this guardrail (**${localizedSubject}**):\n> ${localizedBody}\n\nWe are right inside your 48-hour freeze window before Friday's launch. Rewriting working code right now is the exact pattern that broke checkout last time. Here is the sharper move:\n1. **Freeze scope today**: ship the verified path you already have and move the rewrite to next week.\n2. **Patch only true blockers**: spend two calm hours on smoke tests and get real sleep.\n3. If you genuinely want to override that rule permanently, tell me directly and I'll supersede it in your memory graph.`,
+          reasoning: `Live recall matched your saved guardrail "${localizedSubject}" (recorded ${pushback.recorded_date}) in ${latencyMs} ms — triggering candid pushback.`,
+          content: `**Hold on — that conflicts with a safeguard you asked me to enforce.**\n\nOn **${pushback.recorded_date}**, you saved (**${localizedSubject}**):\n> ${localizedBody}\n\nIf you genuinely want to change this rule, tell me directly and I'll supersede it in your memory graph.`,
         };
   }
 

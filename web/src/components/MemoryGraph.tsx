@@ -120,6 +120,8 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
   // Group trigger concepts cleanly by target scene so filaments never crisscross into spaghetti
   const triggersByTarget = useMemo(() => {
     const idMap = new Map(graph.nodes.map((n) => [n.id, n]));
+    const sceneCount = graph.nodes.filter((n) => n.layer === 'L2').length;
+    const maxPerScene = sceneCount >= 4 ? 2 : sceneCount === 3 ? 3 : 4;
     const grouped = new Map<string, Array<{ label: string; targetId: string; active: boolean }>>();
     const seen = new Set<string>();
     for (const e of graph.edges) {
@@ -127,7 +129,7 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
       const dst = idMap.get(e.target_id);
       if (!dst) continue;
       const arr = grouped.get(dst.id) ?? [];
-      if (arr.length >= 4) continue;
+      if (arr.length >= maxPerScene) continue;
       seen.add(e.source_key);
       arr.push({
         label: e.source_key,
@@ -464,19 +466,21 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
   // Enforce minimum center-to-center spacing so neighboring scene trigger pills never collide
   if (positionedTriggers.length > 1) {
     positionedTriggers.sort((a, b) => a.x - b.x);
-    const minGap = 96;
+    const usableW = VIEW_W - 112;
+    const minGap = Math.min(96, usableW / Math.max(1, positionedTriggers.length - 1));
     for (let i = 1; i < positionedTriggers.length; i++) {
       if (positionedTriggers[i].x - positionedTriggers[i - 1].x < minGap) {
         positionedTriggers[i].x = positionedTriggers[i - 1].x + minGap;
       }
     }
-    const overflow = positionedTriggers[positionedTriggers.length - 1].x - (VIEW_W - 52);
+    const overflow = positionedTriggers[positionedTriggers.length - 1].x - (VIEW_W - 56);
     if (overflow > 0) {
-      for (const tp of positionedTriggers) tp.x = Math.max(52, tp.x - overflow);
-      for (let i = positionedTriggers.length - 2; i >= 0; i--) {
-        if (positionedTriggers[i + 1].x - positionedTriggers[i].x < minGap) {
-          positionedTriggers[i].x = Math.max(52, positionedTriggers[i + 1].x - minGap);
-        }
+      for (const tp of positionedTriggers) tp.x -= overflow;
+      if (positionedTriggers[0].x < 56) {
+        const span = usableW / Math.max(1, positionedTriggers.length - 1);
+        positionedTriggers.forEach((tp, idx) => {
+          tp.x = 56 + idx * span;
+        });
       }
     }
   }

@@ -22,13 +22,13 @@ Old-gen AI lives in rented cloud chatboxes that flatter every impulse and wipe y
 - **Ritual III · Survival (Swap Any Model, Keep Your Soul)**: Hot-switch **GPT-6.3**, **Claude 5.5**, **Gemini 4**, **Z.AI GLM-5.4**, **DeepSeek V4.1**, **OpenRouter**, or **local Ollama** per turn over one unified **Web / WeChat / Telegram** timeline inside a standalone double-click executable (`~10.1 MiB` Win / `~11.8 MiB` Linux, **11.1 MiB active Linux RSS**, OS-kernel **Linux Landlock**).
 
 <p align="center">
-  <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio v0.3.0 — Live Chat x Memory Pulse, Hero Neural Glass Graph, and Warm Paper Light Editorial Reader" width="100%" />
+  <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio v0.4.1 — Nova Shedding Ring, 1-Click Local Import, Live SUPERSEDED Evolution, and Warm Paper Light Reader" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/media/nova-studio-chat-dark.png" alt="Nova Studio — Streaming Chat with Live Memory Pulse Sync" width="49%" />
+  <img src="docs/media/nova-studio-chat-dark.png" alt="Nova Studio v0.4.1 — Streaming Chat with Candid Pushback & Live Memory Pulse Sync" width="49%" />
   &nbsp;
-  <img src="docs/media/nova-studio-brain-dark.png" alt="Nova Studio — Hero Neural Glass Living Memory Canvas" width="49%" />
+  <img src="docs/media/nova-studio-brain-dark.png" alt="Nova Studio v0.4.1 — Living Memory Graph with Dashed-Amber SUPERSEDED Evolution" width="49%" />
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@ Old-gen AI lives in rented cloud chatboxes that flatter every impulse and wipe y
 
 ---
 
-## Measured Benchmarks (v0.4.0)
+## Measured Benchmarks (v0.4.1)
 
 Every figure below is measured directly on release builds (`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`) and live single-VPS deployment (`Ubuntu 24.04`, `2 vCPU / 3.6 GiB RAM`, `Linux 6.8`):
 
@@ -111,7 +111,7 @@ nova serve --bind 127.0.0.1:18780 --seed-demo
 
 Open **`http://127.0.0.1:18780/hub/`** in your browser. You can explore the interactive Living Memory Graph immediately or add your preferred LLM API key inside **Settings -> Models**.
 
-### Option 2: Docker Compose
+### Option 3: Docker Compose
 
 ```bash
 git clone https://github.com/zealxz/nova.git
@@ -121,7 +121,7 @@ docker compose up -d
 
 Visit **`http://127.0.0.1:18780/hub/`**. Persistent state is stored in the `nova_home` volume mounted at `/data`.
 
-### Option 3: Build from Source
+### Option 4: Build from Source
 
 Prerequisites: **Rust 1.88+ (Edition 2024)** and **Node.js 20+** (build-time only; the compiled `nova` executable has zero runtime dependencies).
 
