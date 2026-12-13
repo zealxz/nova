@@ -21,25 +21,31 @@ Four-tier bi-temporal memory · Multi-model hot-switching · Kernel Landlock san
 Designed to live comfortably alongside your existing services on a modest **2 vCPU / 4 GiB VPS** while giving you full visual ownership over what your AI remembers, why it recalled it, and which model thinks for each turn.
 
 <p align="center">
-  <img src="docs/media/nova-studio-brain-dark.png" alt="Nova Studio — Obsidian Dark Living Memory Graph with live recall energy pulses" width="100%" />
+  <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio v0.3.0 — Live Chat x Memory Pulse, Hero Neural Glass Graph, and Warm Paper Light Editorial Reader" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/media/nova-studio-library-light.png" alt="Nova Studio — Warm Paper Light Saved Library with live Mermaid architecture diagram" width="72%" />
+  <img src="docs/media/nova-studio-chat-dark.png" alt="Nova Studio — Streaming Chat with Live Memory Pulse Sync" width="49%" />
   &nbsp;
-  <img src="docs/media/nova-studio-mobile.png" alt="Nova Studio — Responsive Mobile View" width="24%" />
+  <img src="docs/media/nova-studio-brain-dark.png" alt="Nova Studio — Hero Neural Glass Living Memory Canvas" width="49%" />
+</p>
+
+<p align="center">
+  <img src="docs/media/nova-studio-library-light.png" alt="Nova Studio — Warm Paper Light Editorial Reader with Custom Base-Themed Mermaid" width="72%" />
+  &nbsp;
+  <img src="docs/media/nova-studio-mobile.png" alt="Nova Studio — Responsive Mobile Neural Glass View" width="24%" />
 </p>
 
 ---
 
-## Measured Benchmarks (v0.2.1)
+## Measured Benchmarks (v0.3.0)
 
 Every figure below is measured directly on release builds (`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`) and live single-VPS deployment (`Ubuntu 24.04`, `2 vCPU / 3.6 GiB RAM`, `Linux 6.8`):
 
 | Metric | Measured Result | Verification Method |
 | :--- | :--- | :--- |
-| **Linux Runtime Memory (RSS)** | **10.3 MiB idle / 11.8 MiB active** | `ps -o rss` on live `systemd --user` deployment (`nova.service`) |
-| **Single Executable Size** (incl. embedded Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`) | **10.02 MiB** (Windows x86_64) / **11.75 MiB** (Linux x86_64) | `cargo build --release -p nova-cli` |
+| **Linux Runtime Memory (RSS)** | **10.3 MiB idle / 11.2–11.8 MiB active** | `ps -o rss` on live `systemd --user` deployment (`nova.service`) |
+| **Single Executable Size** (incl. embedded Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`) | **10.03 MiB** (Windows x86_64) / **11.76 MiB** (Linux x86_64) | `cargo build --release -p nova-cli` |
 | **Four-Way Memory Recall Accuracy & Latency** | **6 / 6 (100.0%)**, **p50 < 1 ms**, **p95 < 1 ms** | `nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict` |
 | **Idle MCP Daemon Overhead** | **0 processes / 0 MiB** | Two-phase lazy MCP pool (`LazyMcpPool`) with automatic idle reaping |
 | **Kernel Filesystem Sandbox** | **`kernel_enforced: true`** (`linux_landlock`) | Verified via `nova doctor` on Linux 6.8 with `PR_SET_NO_NEW_PRIVS` |
@@ -62,9 +68,10 @@ Every figure below is measured directly on release builds (`opt-level = "z"`, `l
 - **Live Settings CRUD & Connection Probe**: Add, edit, test (`Test Connection` with real latency measurement), set default, or remove models directly inside Nova Studio — hot-reloading `TieredModelRouter` in memory with zero restart while keeping API keys strictly isolated inside `~/.nova/.env` (`chmod 600`).
 
 ### 3. Flagship Nova Studio Workbench (`web/` embedded via `rust-embed`)
-- **Interactive Living Memory Graph**: Force-directed physics canvas with draggable nodes, smooth pan & zoom, animated Bezier energy-pulse particles, sonar recall ripples, and hover neighborhood spotlighting over a subtle 3D constellation canvas.
-- **Obsidian Dark & Warm Paper Light + Instant EN / 中文**: Full dual theme and live bilingual interface switching with Framer Motion shared-element navigation and a global `Cmd/Ctrl+K` Command Palette.
-- **Rich Rendering & Safe Artifacts**: Full GFM Markdown, `highlight.js` syntax-highlighted copyable code blocks, live **Mermaid SVG** diagram rendering, and a sandboxed HTML artifact preview canvas (`sandbox="allow-scripts"`, strictly excluding `allow-same-origin`).
+- **Editorial Craft × Neural Glass Canvas**: Full-bleed hero Living Memory Graph rendered with frosted HTML Neural Glass cards (complete untruncated titles, spring-coupled neighbor dragging, clustered trigger pills, and glowing Bezier energy pulses) paired with a sliding Floating Inspector Drawer.
+- **Chat × Live Memory Pulse Synchronization**: Every chat turn illuminates the companion right-pane Mini Living Memory Graph in `< 1 ms`. First-run `--seed-demo` works zero-key with real SQLite recall and clearly badged `Demo Preview` streaming before switching seamlessly to live LLM streaming once any key or local Ollama is connected.
+- **Obsidian Dark & Warm Paper Light + Instant EN / 中文**: Full bidirectional bilingual localization (defaults to English and persists your preference), Framer Motion spring navigation, and a global `Cmd/Ctrl+K` Command Palette.
+- **Editorial Reader & Custom Base-Themed Diagrams**: Full GFM Markdown with serif editorial typography, top reading progress bar, `highlight.js` code blocks, custom `theme: 'base'` **Mermaid SVG** diagrams with click-to-zoom lightbox, and a sandboxed HTML artifact preview (`sandbox="allow-scripts"`, excluding `allow-same-origin`).
 - **Complete Daily Workbench**: Multimodal image & text/code file attachments, in-flight stream stop (`POST /api/threads/{id}/cancel`), regenerate, branch thread rename/delete, visual L1 memory CRUD & pinned safeguard toggles, live L3 Markdown editor with character budget bar, Scheduler `Run now` / Enable-Pause controls, visual Lazy MCP CRUD + `Inspect Tools`, and Skills browser.
 - **Clean by Default, Deep on Demand**: Primary views speak clear natural language; toggling **Developer X-Ray** (`Eye` icon) reveals per-turn 4-signal `RRF` score breakdowns, `nova://` URIs, token audits, and Prompt Cache hit rates.
 

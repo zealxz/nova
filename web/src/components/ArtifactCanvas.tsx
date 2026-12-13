@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
+  Brain,
   Code2,
   Copy,
   Check,
@@ -10,38 +11,65 @@ import {
   CheckCircle2,
   XCircle,
 } from 'lucide-react';
-import { localizeProposal, type Dict, type Locale } from '../i18n';
-import type { Artifact, L3Proposal, PendingApproval } from '../types';
+import {
+  localizeGraphSnapshot,
+  localizeHit,
+  localizeProposal,
+  type Dict,
+  type Locale,
+} from '../i18n';
+import type {
+  Artifact,
+  GraphSnapshot,
+  L3Proposal,
+  PendingApproval,
+  RecallSignalBreakdown,
+} from '../types';
 import { MarkdownArticle } from './MarkdownArticle';
+import { MemoryGraph } from './MemoryGraph';
 import { MermaidDiagram } from './MermaidDiagram';
 
 interface ArtifactCanvasProps {
   artifact: Artifact | null;
   approvals: PendingApproval[];
   proposals: L3Proposal[];
+  graph: GraphSnapshot;
+  activeHits: RecallSignalBreakdown[];
+  activeQuery?: string;
+  recallLatencyMs?: number | null;
+  showXRay: boolean;
   theme: 'dark' | 'light';
   locale: Locale;
   dict: Dict;
   onDecideApproval: (id: string, approved: boolean) => void;
   onResolveProposal: (id: string, approved: boolean) => void;
+  onOpenFullBrain?: () => void;
 }
 
 export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
   artifact,
   approvals,
   proposals,
+  graph,
+  activeHits,
+  activeQuery,
+  recallLatencyMs = null,
+  showXRay,
   theme,
   locale,
   dict,
   onDecideApproval,
   onResolveProposal,
+  onOpenFullBrain,
 }) => {
   const [viewMode, setViewMode] = useState<'preview' | 'source'>('preview');
   const [copied, setCopied] = useState(false);
 
-  const pendingProposals = proposals
-    .filter((p) => p.status === 'pending')
-    .map((p) => localizeProposal(p, locale));
+  const pendingProposals = useMemo(
+    () => proposals.filter((p) => p.status === 'pending').map((p) => localizeProposal(p, locale)),
+    [proposals, locale]
+  );
+  const localizedGraph = useMemo(() => localizeGraphSnapshot(graph, locale), [graph, locale]);
 
   const handleCopy = async () => {
     if (!artifact) return;
@@ -93,6 +121,73 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
       </div>
 
       <div className="scrollbar-thin flex-1 space-y-4 overflow-y-auto p-4">
+        {/* Live Memory Pulse Companion Graph synchronized in real time with Chat */}
+        {localizedGraph.nodes.length > 0 && (
+          <section className="space-y-2">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={onOpenFullBrain}
+                className="inline-flex items-center gap-1.5 font-semibold transition hover:opacity-80"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                <Brain className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                <span>{dict.liveContextTitle}</span>
+              </button>
+              {recallLatencyMs !== null && (
+                <span
+                  className="rounded-full px-2 py-0.5 font-mono text-[10px] tabular-nums"
+                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                >
+                  {activeHits.length > 0
+                    ? `${activeHits.length} ${dict.xrayMemoryUsed} · ${recallLatencyMs} ms`
+                    : `0 ms`}
+                </span>
+              )}
+            </div>
+
+            <MemoryGraph
+              graph={localizedGraph}
+              activeHits={activeHits}
+              activeQuery={activeQuery}
+              theme={theme}
+              locale={locale}
+              showXRay={showXRay}
+              dict={dict}
+              compact
+              onSelectNode={onOpenFullBrain ? () => onOpenFullBrain() : undefined}
+            />
+
+            {activeHits.length > 0 ? (
+              <div className="space-y-1.5">
+                {activeHits.map((raw) => {
+                  const h = localizeHit(raw, locale);
+                  return (
+                    <div
+                      key={h.target_uri}
+                      className="nova-elevated flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-[11px]"
+                    >
+                      <span className="truncate font-medium" style={{ color: 'var(--text-primary)' }}>
+                        {h.title}
+                      </span>
+                      <span
+                        className="shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px]"
+                        style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
+                      >
+                        {h.layer === 'L2' ? dict.sceneBadge : dict.memoryBadge}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                {dict.liveContextIdle}
+              </p>
+            )}
+          </section>
+        )}
+
         {/* Live taintgate & external side-effect HITL approval cards */}
         <AnimatePresence>
           {approvals.map((apr) => (
@@ -199,7 +294,7 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
         )}
 
         {/* Active Side-by-Side Artifact Renderer */}
-        {artifact ? (
+        {artifact && (
           <motion.div
             key={artifact.id}
             initial={{ opacity: 0, y: 8 }}
@@ -236,13 +331,6 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
               )}
             </div>
           </motion.div>
-        ) : (
-          <div
-            className="rounded-xl border border-dashed hairline p-5 text-center text-xs leading-relaxed"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            {dict.canvasEmpty}
-          </div>
         )}
       </div>
     </aside>

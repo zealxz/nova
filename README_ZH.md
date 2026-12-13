@@ -21,25 +21,31 @@
 面向 **2 vCPU / 4 GiB** 低配单机 VPS 长期自用与开源展示设计，让你清晰看见 AI 记住了什么、为什么召回它，并在每一轮对话中自由切换最合适的模型。
 
 <p align="center">
-  <img src="docs/media/nova-studio-brain-dark.png" alt="Nova Studio — Obsidian Dark 暗夜模式活体记忆图谱与能量脉冲召回" width="100%" />
+  <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio v0.3.0 — 对话实时记忆脉冲、主角神经玻璃图谱与暖纸编辑级阅读器" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/media/nova-studio-library-light.png" alt="Nova Studio — Warm Paper Light 暖纸日间模式与实时 Mermaid 架构图渲染" width="72%" />
+  <img src="docs/media/nova-studio-chat-dark.png" alt="Nova Studio — 流式对话与右侧实时记忆脉冲联动" width="49%" />
   &nbsp;
-  <img src="docs/media/nova-studio-mobile.png" alt="Nova Studio — 移动端响应式视图" width="24%" />
+  <img src="docs/media/nova-studio-brain-dark.png" alt="Nova Studio — 主角级神经玻璃活体记忆画布" width="49%" />
+</p>
+
+<p align="center">
+  <img src="docs/media/nova-studio-library-light.png" alt="Nova Studio — 暖纸日间编辑级阅读器与定制主题 Mermaid 架构图" width="72%" />
+  &nbsp;
+  <img src="docs/media/nova-studio-mobile.png" alt="Nova Studio — 移动端响应式毛玻璃视图" width="24%" />
 </p>
 
 ---
 
-## 实测工程指标（v0.2.1）
+## 实测工程指标（v0.3.0）
 
 以下数据均采集自 `release` 编译产物（`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`）与单机 VPS 真实运行环境（`Ubuntu 24.04`，`2 vCPU / 3.6 GiB RAM`，`Linux 6.8`）：
 
 | 指标 | 实测结果 | 验证方法 |
 | :--- | :--- | :--- |
-| **Linux 运行态常驻内存（RSS）** | **10.3 MiB 空闲 / 11.8 MiB 活跃** | `systemd --user` 实跑 `nova.service` 后通过 `ps -o rss` 采集 |
-| **单文件可执行体大小**（含内置 Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`） | **10.02 MiB**（Windows x86_64）/ **11.75 MiB**（Linux x86_64） | `cargo build --release -p nova-cli` |
+| **Linux 运行态常驻内存（RSS）** | **10.3 MiB 空闲 / 11.2–11.8 MiB 活跃** | `systemd --user` 实跑 `nova.service` 后通过 `ps -o rss` 采集 |
+| **单文件可执行体大小**（含内置 Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`） | **10.03 MiB**（Windows x86_64）/ **11.76 MiB**（Linux x86_64） | `cargo build --release -p nova-cli` |
 | **四路并行记忆召回精度与延迟** | **6 / 6（100.0%）**，**p50 < 1 ms**，**p95 < 1 ms** | `nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict` |
 | **闲置 MCP 常驻开销** | **0 进程 / 0 MiB** | 两阶段懒加载 MCP 进程池（`LazyMcpPool`）+ 空闲自动回收 |
 | **内核文件系统沙箱** | **`kernel_enforced: true`**（`linux_landlock`） | Linux 6.8 下通过 `nova doctor` 验证，启用 `PR_SET_NO_NEW_PRIVS` |
@@ -62,9 +68,10 @@
 - **可视化模型管理与连通性实测**：在设置页直接新增、编辑、设为主模型、删除配置或点击 **测试连通性** 获取真实延迟，保存时即时在内存中热重载 `TieredModelRouter` 无需重启服务，所有 API Key 严格持久化于 `~/.nova/.env`（`chmod 600`）。
 
 ### 3. 旗舰级 Nova Studio 交互工作台（`web/` 通过 `rust-embed` 内嵌）
-- **力导向物理活体记忆图谱**：支持节点拖拽、画布平移与滚轮缩放、贝塞尔曲线能量脉冲粒子、召回声呐波纹与悬停邻域聚光，底层叠加平滑的 3D 星空粒子背景。
-- **暗夜黑曜石 / 暖纸日间双主题与中英实时切换**：提供 Obsidian Dark 与 Warm Paper Light 双主题、一键中英文切换、Framer Motion 共享元素弹簧过渡以及全局 `Cmd/Ctrl+K` 命令面板。
-- **富文本渲染与安全产物画布**：完整支持 GFM Markdown、`highlight.js` 代码高亮与一键复制、实时 **Mermaid SVG** 架构图渲染，以及严格隔离的 HTML 产物预览沙箱（`sandbox="allow-scripts"`，严禁同源权限）。
+- **Editorial Craft × Neural Glass 主角画布**：采用磨砂 HTML 神经玻璃节点（完整无截断多行标题、邻域弹簧拖拽跟随、聚类无交叉触发词胶囊与贝塞尔能量脉冲），搭配右缘滑入式浮动检查器抽屉，让记忆画布占据视觉主角。
+- **对话 × 实时记忆脉冲联动**：每轮对话在 `< 1 ms` 内同步点亮右侧实时迷你记忆图谱；未配置 API Key 时 `--seed-demo` 即可执行真实 SQLite 召回并呈现清晰标注 `Demo Preview` 的流式示范回放，填入任意模型密钥或连接本地 Ollama 后自动无缝切入真实流式推理。
+- **暗夜午夜墨黑 / 暖纸日间双主题与完整双向中英切换**：首次打开默认英文并持久化用户切换偏好，内置 Framer Motion 共享元素弹簧过渡与全局 `Cmd/Ctrl+K` 命令面板。
+- **编辑级阅读器与定制主题 Mermaid**：支持衬线排版韵律、顶部阅读进度条、`highlight.js` 代码高亮、与深浅双主题深度融合的 `theme: 'base'` **Mermaid SVG** 架构图（支持点击全屏灯箱缩放），以及严格隔离的 HTML 产物预览沙箱（`sandbox="allow-scripts"`，严禁同源权限）。
 - **完整日常重度工作台操作**：支持图片与文本/代码附件上传、流式回复即时中止（`POST /api/threads/{id}/cancel`）、重新生成、分支线程重命名与删除、L1 记忆原子增删改与免疫遗忘固定、L3 热记忆实时编辑与字符预算提示、定时任务手动立即触发与启停开关、Lazy MCP 服务增删改与工具探测、以及本地技能浏览。
 - **默认去术语化 + 开发者 X-Ray 开关**：主视图使用清晰直观的自然语言呈现；点击左侧 **开发者透视（眼睛图标）** 即可展开每轮四路 `RRF` 打分细项、`nova://` URI、Token 审计与 Prompt Cache 命中率。
 

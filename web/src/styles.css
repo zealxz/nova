@@ -3,28 +3,33 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-canvas: #07090e;
-  --bg-rail: rgba(11, 14, 22, 0.88);
-  --bg-surface: rgba(16, 20, 30, 0.86);
-  --bg-elevated: rgba(23, 29, 43, 0.92);
-  --bg-input: rgba(9, 12, 18, 0.92);
+  --bg-canvas: #06080d;
+  --bg-rail: rgba(10, 13, 21, 0.84);
+  --bg-surface: rgba(15, 19, 29, 0.78);
+  --bg-elevated: rgba(21, 27, 40, 0.88);
+  --bg-glass: rgba(13, 17, 26, 0.76);
+  --bg-input: rgba(8, 11, 18, 0.88);
   --bg-hover: rgba(255, 255, 255, 0.055);
   --bg-active: rgba(45, 212, 191, 0.13);
-  --border-hairline: rgba(255, 255, 255, 0.085);
+  --border-hairline: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
-  --text-primary: #f4f4f6;
-  --text-secondary: #a1a8b8;
-  --text-muted: #6b7385;
+  --specular-top: rgba(255, 255, 255, 0.07);
+  --text-primary: #f3f5f8;
+  --text-secondary: #9ea7b8;
+  --text-muted: #697387;
   --accent: #2dd4bf;
   --accent-strong: #14b8a6;
-  --accent-soft: rgba(45, 212, 191, 0.14);
-  --accent-fg: #041316;
+  --accent-soft: rgba(45, 212, 191, 0.13);
+  --accent-glow: rgba(45, 212, 191, 0.34);
+  --accent-fg: #031518;
   --amber: #f59e0b;
   --amber-soft: rgba(245, 158, 11, 0.14);
+  --amber-glow: rgba(245, 158, 11, 0.28);
   --rose: #fb7185;
-  --grid-dot: rgba(148, 163, 184, 0.11);
-  --shadow-card: 0 12px 40px -16px rgba(0, 0, 0, 0.72);
-  --code-bg: #0b0e15;
+  --grid-dot: rgba(148, 163, 184, 0.12);
+  --shadow-card: 0 18px 44px -22px rgba(0, 0, 0, 0.82), inset 0 1px 0 var(--specular-top);
+  --shadow-float: 0 24px 64px -20px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --code-bg: #0a0d14;
   --hljs-kw: #c084fc;
   --hljs-str: #5eead4;
   --hljs-num: #fbbf24;
@@ -35,34 +40,39 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg-canvas: #f7f5f0;
-  --bg-rail: rgba(255, 254, 251, 0.9);
-  --bg-surface: rgba(255, 255, 255, 0.9);
-  --bg-elevated: #ffffff;
-  --bg-input: #f2efe9;
-  --bg-hover: rgba(15, 23, 42, 0.05);
-  --bg-active: rgba(13, 148, 136, 0.11);
-  --border-hairline: rgba(15, 23, 42, 0.09);
-  --border-strong: rgba(15, 23, 42, 0.18);
-  --text-primary: #151821;
-  --text-secondary: #4b5565;
-  --text-muted: #768194;
-  --accent: #0d9488;
-  --accent-strong: #0f766e;
-  --accent-soft: rgba(13, 148, 136, 0.12);
+  --bg-canvas: #f8f5ef;
+  --bg-rail: rgba(255, 253, 249, 0.86);
+  --bg-surface: rgba(255, 253, 249, 0.88);
+  --bg-elevated: #fffdf9;
+  --bg-glass: rgba(255, 253, 249, 0.82);
+  --bg-input: #f2ede3;
+  --bg-hover: rgba(20, 26, 38, 0.045);
+  --bg-active: rgba(15, 118, 110, 0.10);
+  --border-hairline: rgba(28, 25, 23, 0.09);
+  --border-strong: rgba(28, 25, 23, 0.18);
+  --specular-top: rgba(255, 255, 255, 0.85);
+  --text-primary: #18191f;
+  --text-secondary: #4c5360;
+  --text-muted: #78808f;
+  --accent: #0f766e;
+  --accent-strong: #115e59;
+  --accent-soft: rgba(15, 118, 110, 0.10);
+  --accent-glow: rgba(15, 118, 110, 0.24);
   --accent-fg: #ffffff;
-  --amber: #d97706;
-  --amber-soft: rgba(217, 119, 6, 0.12);
-  --rose: #e11d48;
-  --grid-dot: rgba(15, 23, 42, 0.09);
-  --shadow-card: 0 14px 36px -18px rgba(15, 23, 42, 0.16);
-  --code-bg: #f1f0eb;
-  --hljs-kw: #7c3aed;
+  --amber: #b45309;
+  --amber-soft: rgba(180, 83, 9, 0.10);
+  --amber-glow: rgba(180, 83, 9, 0.22);
+  --rose: #be123c;
+  --grid-dot: rgba(28, 25, 23, 0.09);
+  --shadow-card: 0 14px 36px -22px rgba(24, 25, 31, 0.18), inset 0 1px 0 var(--specular-top);
+  --shadow-float: 0 22px 54px -22px rgba(24, 25, 31, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --code-bg: #f3efe6;
+  --hljs-kw: #6d28d9;
   --hljs-str: #0f766e;
   --hljs-num: #b45309;
-  --hljs-fn: #2563eb;
+  --hljs-fn: #1d4ed8;
   --hljs-com: #6b7280;
-  --hljs-type: #0284c7;
+  --hljs-type: #0369a1;
 }
 
 html,
@@ -74,13 +84,41 @@ body,
   color: var(--text-primary);
   font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Subtle editorial paper-grain atmosphere (zero network requests, pure inline SVG) */
+.nova-atmosphere::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.font-editorial {
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", "Georgia", "Songti SC", "STSong", "Noto Serif SC", serif;
+  letter-spacing: -0.012em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 .nova-surface {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   box-shadow: var(--shadow-card);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(18px) saturate(135%);
+}
+
+.nova-glass-island {
+  background-color: var(--bg-glass);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-float);
+  backdrop-filter: blur(22px) saturate(145%);
 }
 
 .nova-elevated {
@@ -91,7 +129,7 @@ body,
 .nova-rail {
   background-color: var(--bg-rail);
   border-color: var(--border-hairline);
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(20px) saturate(135%);
 }
 
 .hairline {
@@ -100,7 +138,39 @@ body,
 
 .bg-grid-subtle {
   background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-size: 24px 24px;
+}
+
+/* Neural Glass Node Cards rendered on top of the interactive physics SVG edge layer */
+.nova-node-card {
+  background-color: var(--bg-glass);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(16px) saturate(140%);
+  transition: border-color 220ms ease, box-shadow 260ms ease, opacity 200ms ease, background-color 220ms ease;
+}
+
+.nova-node-card:hover {
+  border-color: var(--border-strong);
+}
+
+.nova-node-card[data-safeguard="true"] {
+  border-color: rgba(245, 158, 11, 0.42);
+  box-shadow: 0 12px 30px -16px var(--amber-glow), inset 0 1px 0 var(--specular-top);
+}
+
+.nova-node-card[data-recalled="true"] {
+  border-color: var(--accent);
+  background-color: var(--bg-elevated);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 14px 38px -10px var(--accent-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.nova-node-card[data-selected="true"] {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 0 1.5px var(--text-primary), var(--shadow-float);
 }
 
 @keyframes nova-caret {
@@ -110,13 +180,13 @@ body,
 
 .streaming-caret {
   display: inline-block;
-  width: 7px;
+  width: 6px;
   height: 15px;
   margin-left: 3px;
   vertical-align: -2px;
   border-radius: 2px;
   background-color: var(--accent);
-  animation: nova-caret 0.9s infinite;
+  animation: nova-caret 0.85s infinite;
 }
 
 @keyframes nova-shimmer {
@@ -135,28 +205,26 @@ body,
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: nova-shimmer 2.6s linear infinite;
+  animation: nova-shimmer 2.4s linear infinite;
 }
 
 @keyframes nova-sonar {
   0% {
-    transform: scale(0.96);
-    opacity: 0.85;
+    transform: scale(0.98);
+    opacity: 0.72;
   }
-  70% {
-    transform: scale(1.16);
+  75% {
+    transform: scale(1.09, 1.18);
     opacity: 0;
   }
   100% {
-    transform: scale(1.16);
+    transform: scale(1.09, 1.18);
     opacity: 0;
   }
 }
 
-.sonar-ring {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: nova-sonar 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+.sonar-ring-card {
+  animation: nova-sonar 2.3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 /* Syntax highlighting tokens adapted cleanly for both Obsidian Dark & Warm Paper Light */
@@ -207,6 +275,12 @@ body,
   margin: 0 auto;
 }
 
+.mermaid-svg-wrap svg .node rect,
+.mermaid-svg-wrap svg .node polygon {
+  rx: 10px;
+  ry: 10px;
+}
+
 .scrollbar-thin::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -222,7 +296,7 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .streaming-caret,
   .thinking-shimmer,
-  .sonar-ring {
+  .sonar-ring-card {
     animation: none;
   }
 }

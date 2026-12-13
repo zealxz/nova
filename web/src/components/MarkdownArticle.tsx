@@ -8,6 +8,7 @@ interface MarkdownArticleProps {
   markdown: string;
   theme?: 'dark' | 'light';
   dict?: Dict;
+  editorial?: boolean;
   onOpenMermaid?: (code: string) => void;
 }
 
@@ -133,6 +134,7 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({
   markdown,
   theme = 'dark',
   dict,
+  editorial = false,
   onOpenMermaid,
 }) => {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
@@ -190,7 +192,7 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({
       blocks.push(
         <h2
           key={`h2-${blockKey++}`}
-          className="mt-6 mb-2.5 text-lg font-semibold"
+          className={`mt-7 mb-3 font-semibold ${editorial ? 'font-editorial text-xl tracking-tight' : 'text-lg'}`}
           style={{ color: 'var(--text-primary)' }}
         >
           {renderInline(trimmed.slice(3))}
@@ -203,7 +205,7 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({
       blocks.push(
         <h2
           key={`h1-${blockKey++}`}
-          className="mt-5 mb-3 text-xl font-semibold"
+          className={`mt-6 mb-3.5 font-semibold ${editorial ? 'font-editorial text-2xl tracking-tight' : 'text-xl'}`}
           style={{ color: 'var(--text-primary)' }}
         >
           {renderInline(trimmed.slice(2))}
@@ -222,7 +224,7 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({
       blocks.push(
         <blockquote
           key={`q-${blockKey++}`}
-          className="my-3.5 rounded-r-lg border-l-2 px-4 py-2.5 text-sm leading-7"
+          className={`my-5 rounded-r-xl border-l-2 px-5 py-3.5 leading-8 ${editorial ? 'font-editorial text-base italic' : 'text-sm'}`}
           style={{
             borderColor: 'var(--accent)',
             backgroundColor: 'var(--accent-soft)',
@@ -291,7 +293,7 @@ export const MarkdownArticle: React.FC<MarkdownArticleProps> = ({
     blocks.push(
       <p
         key={`p-${blockKey++}`}
-        className="my-2.5 text-sm leading-7"
+        className={`my-3 ${editorial ? 'text-[15.5px] leading-8' : 'text-sm leading-7'}`}
         style={{ color: 'var(--text-primary)' }}
       >
         {renderInline(paraLines.join(' '))}

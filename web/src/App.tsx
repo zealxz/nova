@@ -36,6 +36,7 @@ import { MarkdownArticle } from './components/MarkdownArticle';
 import { SettingsPanel } from './components/SettingsPanel';
 import { TurnXRayPanel } from './components/TurnXRayPanel';
 import {
+  buildDemoPreviewReply,
   DEMO_RECALL_PRESETS,
   detectInitialLocale,
   getDict,
@@ -104,11 +105,14 @@ export const App: React.FC = () => {
   const [streamReasoning, setStreamReasoning] = useState('');
   const [streamError, setStreamError] = useState('');
   const [lastTurnHits, setLastTurnHits] = useState<RecallSignalBreakdown[]>([]);
+  const [lastActiveQuery, setLastActiveQuery] = useState('');
+  const [lastRecallLatencyMs, setLastRecallLatencyMs] = useState<number | null>(null);
   const [lastTurnElapsed, setLastTurnElapsed] = useState(0);
   const [lastCachePct, setLastCachePct] = useState(0);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [activeArtifact, setActiveArtifact] = useState<Artifact | null>(null);
   const [mobileCanvasOpen, setMobileCanvasOpen] = useState(false);
+  const [readerProgress, setReaderProgress] = useState(0);
 
   const [graph, setGraph] = useState<GraphSnapshot>({ nodes: [], edges: [] });
   const [atoms, setAtoms] = useState<MemoryAtom[]>([]);
@@ -130,6 +134,10 @@ export const App: React.FC = () => {
   const lastEventIdRef = useRef<number>(0);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const demoStreamRef = useRef<{ cancelled: boolean; timer: number | null }>({
+    cancelled: false,
+    timer: null,
+  });
 
   const dict = getDict(locale);
   const activeModel = models.find((m) => m.id === activeModelId) ?? models[0] ?? null;
@@ -303,6 +311,7 @@ export const App: React.FC = () => {
               break;
             case 'RECALL_COMPLETED':
               setLastTurnHits(ev.hits);
+              setLastRecallLatencyMs(ev.latency_ms);
               if (ev.hits.length > 0) setPulseCount((c) => c + 1);
               break;
             case 'REASONING_DELTA':
@@ -412,14 +421,103 @@ export const App: React.FC = () => {
     e.target.value = '';
   };
 
-  const handleSendChat = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = composer.trim();
-    if ((!clean && attachments.length === 0) || sending) return;
-    const payloadAttachments = [...attachments];
+  const anyReadyModel = models.some((m) => m.has_api_key || !m.requires_api_key);
+
+  const runDemoPreviewTurn = async (promptText: string) => {
+    if (demoStreamRef.current.timer !== null) {
+      window.clearTimeout(demoStreamRef.current.timer);
+    }
+    const token = { cancelled: false, timer: null as number | null };
+    demoStreamRef.current = token;
+
+    const nowIso = new Date().toISOString();
+    const userMsg: ChatMessage = {
+      id: `demo-u-${Date.now()}`,
+      thread_id: activeThreadId,
+      role: 'user',
+      content: promptText,
+      created_at: nowIso,
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setLastActiveQuery(promptText);
+    setStreamError('');
+    setStreamText('');
+    setStreamReasoning('');
+    setSending(true);
+
+    try {
+      const t0 = performance.now();
+      const recall = await api.memoryRecall(promptText);
+      if (token.cancelled) return;
+      setLastTurnHits(recall.hits);
+      setLastRecallLatencyMs(recall.latency_ms);
+      if (recall.hits.length > 0) setPulseCount((c) => c + 1);
+
+      const preview = buildDemoPreviewReply(
+        promptText,
+        recall.hits,
+        recall.skipped,
+        recall.latency_ms,
+        locale
+      );
+      setStreamReasoning(preview.reasoning);
+
+      await new Promise<void>((resolve) => {
+        token.timer = window.setTimeout(resolve, 260);
+      });
+      if (token.cancelled) return;
+
+      const chunks = preview.content.match(/.{1,14}(\s|$)|\S+|\s+/g) ?? [preview.content];
+      let built = '';
+      for (const ch of chunks) {
+        if (token.cancelled) return;
+        built += ch;
+        setStreamText(built);
+        await new Promise<void>((resolve) => {
+          token.timer = window.setTimeout(resolve, 18);
+        });
+      }
+      if (token.cancelled) return;
+
+      const elapsed = Math.round(performance.now() - t0);
+      setLastTurnElapsed(elapsed);
+      setLastCachePct(recall.skipped ? 98 : 89);
+      const assistantMsg: ChatMessage = {
+        id: `demo-a-${Date.now()}`,
+        thread_id: activeThreadId,
+        role: 'assistant',
+        content: preview.content,
+        reasoning_content: preview.reasoning,
+        model: '__demo_preview__',
+        created_at: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, assistantMsg]);
+    } catch (err) {
+      if (!token.cancelled) {
+        setStreamError(err instanceof Error ? err.message : 'Preview recall failed');
+      }
+    } finally {
+      if (!token.cancelled) {
+        setSending(false);
+        setStreamText('');
+        setStreamReasoning('');
+      }
+    }
+  };
+
+  const sendPromptText = async (rawText: string, payloadAttachments: Attachment[] = []) => {
+    const clean = rawText.trim();
+    if ((!clean && payloadAttachments.length === 0) || sending) return;
     setComposer('');
     setAttachments([]);
     setStreamError('');
+
+    if (!anyReadyModel && payloadAttachments.length === 0) {
+      await runDemoPreviewTurn(clean);
+      return;
+    }
+
+    setLastActiveQuery(clean);
     setSending(true);
     try {
       await api.submitChat(activeThreadId, clean, {
@@ -434,13 +532,32 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleSendChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendPromptText(composer, [...attachments]);
+  };
+
   const handleStopChat = async () => {
-    await api.cancelChat(activeThreadId);
+    demoStreamRef.current.cancelled = true;
+    if (demoStreamRef.current.timer !== null) {
+      window.clearTimeout(demoStreamRef.current.timer);
+      demoStreamRef.current.timer = null;
+    }
+    if (anyReadyModel) {
+      await api.cancelChat(activeThreadId);
+    }
     setSending(false);
+    setStreamText('');
+    setStreamReasoning('');
   };
 
   const handleRegenerate = async () => {
     if (sending) return;
+    if (!anyReadyModel && lastActiveQuery) {
+      setMessages((prev) => (prev.length >= 2 ? prev.slice(0, -2) : []));
+      await runDemoPreviewTurn(lastActiveQuery);
+      return;
+    }
     setStreamError('');
     setSending(true);
     try {
@@ -546,11 +663,10 @@ export const App: React.FC = () => {
     ['system', dict.navSettings, Activity],
   ];
 
-  const anyReadyModel = models.some((m) => m.has_api_key);
   const pendingCount = proposals.filter((p) => p.status === 'pending').length + approvals.length;
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden md:flex-row">
+    <div className="nova-atmosphere relative flex h-screen w-screen flex-col overflow-hidden md:flex-row">
       <AmbientParticles theme={theme} pulseTrigger={pulseCount} />
 
       {/* Left / Mobile Top Navigation Rail */}
@@ -830,20 +946,20 @@ export const App: React.FC = () => {
                     <motion.div
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="nova-surface mx-auto max-w-xl rounded-2xl p-6"
+                      className="nova-glass-island mx-auto max-w-2xl rounded-3xl p-6 sm:p-8"
                     >
-                      <div className="text-lg font-semibold tracking-tight">
+                      <div className="font-editorial text-2xl font-semibold tracking-tight sm:text-3xl">
                         {dict.welcomeTitle}
                       </div>
                       <p
-                        className="mt-2 text-xs leading-relaxed"
+                        className="mt-2.5 text-sm leading-relaxed"
                         style={{ color: 'var(--text-secondary)' }}
                       >
                         {dict.welcomeBody}
                       </p>
 
                       {!anyReadyModel && (
-                        <div className="mt-4 flex flex-wrap gap-2">
+                        <div className="mt-5 flex flex-wrap gap-2.5">
                           <button
                             type="button"
                             onClick={() => setOnboardingOpen(true)}
@@ -864,21 +980,27 @@ export const App: React.FC = () => {
                         </div>
                       )}
 
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {DEMO_RECALL_PRESETS[locale].slice(0, 3).map((p) => (
-                          <button
-                            key={p}
-                            type="button"
-                            onClick={() => setComposer(p)}
-                            className="rounded-xl border hairline px-3 py-1.5 text-left text-xs transition hover:border-teal-400"
-                            style={{
-                              backgroundColor: 'var(--bg-input)',
-                              color: 'var(--text-secondary)',
-                            }}
-                          >
-                            {p}
-                          </button>
-                        ))}
+                      <div className="mt-6 border-t hairline pt-4">
+                        <div
+                          className="mb-2.5 flex items-center gap-1.5 text-[11px] font-medium"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          <Sparkles className="h-3 w-3" style={{ color: 'var(--accent)' }} />
+                          <span>{dict.tryDemoPrompt}</span>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {DEMO_RECALL_PRESETS[locale].slice(0, 4).map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => void sendPromptText(p)}
+                              className="nova-elevated rounded-xl px-3.5 py-2.5 text-left text-xs leading-snug transition hover:border-teal-400"
+                              style={{ color: 'var(--text-primary)' }}
+                            >
+                              {p}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </motion.div>
                   )}
@@ -949,7 +1071,33 @@ export const App: React.FC = () => {
                             className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t hairline pt-2 text-[11px]"
                             style={{ color: 'var(--text-muted)' }}
                           >
-                            <span className="font-mono">{m.model || activeModel?.model || 'Nova'}</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {m.model === '__demo_preview__' ? (
+                                <>
+                                  <span
+                                    className="rounded-full px-2 py-0.5 font-mono text-[10px] font-medium"
+                                    style={{
+                                      backgroundColor: 'var(--amber-soft)',
+                                      color: 'var(--amber)',
+                                    }}
+                                  >
+                                    {dict.demoPreviewBadge} · {dict.demoRealRecallTag}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setOnboardingOpen(true)}
+                                    className="underline decoration-dotted underline-offset-4 transition hover:opacity-80"
+                                    style={{ color: 'var(--accent)' }}
+                                  >
+                                    {dict.setupModelCta}
+                                  </button>
+                                </>
+                              ) : (
+                                <span className="font-mono">
+                                  {m.model || activeModel?.model || 'Nova'}
+                                </span>
+                              )}
+                            </div>
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
@@ -1178,15 +1326,21 @@ export const App: React.FC = () => {
                 </form>
               </section>
 
-              {/* Desktop Side-by-Side Artifact & Approvals Canvas */}
+              {/* Desktop Side-by-Side Live Memory Pulse & Artifact Canvas */}
               <div className="hidden min-h-0 lg:block">
                 <ArtifactCanvas
                   artifact={activeArtifact}
                   approvals={approvals}
                   proposals={proposals}
+                  graph={graph}
+                  activeHits={lastTurnHits}
+                  activeQuery={lastActiveQuery || undefined}
+                  recallLatencyMs={lastRecallLatencyMs}
+                  showXRay={showXRay}
                   theme={theme}
                   locale={locale}
                   dict={dict}
+                  onOpenFullBrain={() => setTab('brain')}
                   onDecideApproval={async (id, ok) => {
                     await api.decideApproval(id, ok);
                     setApprovals((prev) => prev.filter((a) => a.approval_id !== id));
@@ -1232,9 +1386,18 @@ export const App: React.FC = () => {
                           artifact={activeArtifact}
                           approvals={approvals}
                           proposals={proposals}
+                          graph={graph}
+                          activeHits={lastTurnHits}
+                          activeQuery={lastActiveQuery || undefined}
+                          recallLatencyMs={lastRecallLatencyMs}
+                          showXRay={showXRay}
                           theme={theme}
                           locale={locale}
                           dict={dict}
+                          onOpenFullBrain={() => {
+                            setMobileCanvasOpen(false);
+                            setTab('brain');
+                          }}
                           onDecideApproval={async (id, ok) => {
                             await api.decideApproval(id, ok);
                             setApprovals((prev) => prev.filter((a) => a.approval_id !== id));
@@ -1323,23 +1486,40 @@ export const App: React.FC = () => {
                 </div>
               </aside>
 
-              <article className="scrollbar-thin overflow-y-auto p-6 md:p-10">
+              <article
+                className="scrollbar-thin relative overflow-y-auto p-6 md:p-12"
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  const max = Math.max(1, el.scrollHeight - el.clientHeight);
+                  setReaderProgress(Math.min(100, Math.round((el.scrollTop / max) * 100)));
+                }}
+              >
+                <div className="sticky top-0 z-10 -mx-6 -mt-6 mb-6 h-0.5 bg-transparent md:-mx-12 md:-mt-12 md:mb-10">
+                  <div
+                    className="h-full transition-all duration-150"
+                    style={{
+                      width: `${readerProgress}%`,
+                      backgroundColor: 'var(--accent)',
+                    }}
+                  />
+                </div>
                 {localizedActiveArticle ? (
                   <div className="mx-auto max-w-2xl">
                     <div
-                      className="font-mono text-xs uppercase"
+                      className="font-mono text-xs tracking-wider uppercase"
                       style={{ color: 'var(--accent)' }}
                     >
                       {localizeArticleCategory(localizedActiveArticle.category, locale)} · {localizedActiveArticle.created_at.slice(0, 10)}
                     </div>
-                    <h1 className="mt-2 text-2xl font-semibold tracking-tight">
+                    <h1 className="font-editorial mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
                       {localizedActiveArticle.title}
                     </h1>
-                    <div className="mt-6">
+                    <div className="mt-7">
                       <MarkdownArticle
                         markdown={localizedActiveArticle.markdown_body}
                         theme={theme}
                         dict={dict}
+                        editorial
                         onOpenMermaid={handleOpenMermaidInCanvas}
                       />
                     </div>

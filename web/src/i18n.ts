@@ -200,6 +200,16 @@ export interface Dict {
   zoomIn: string;
   zoomOut: string;
   refresh: string;
+  viewCanvas: string;
+  viewEvolution: string;
+  viewPersona: string;
+  demoPreviewBadge: string;
+  demoRealRecallTag: string;
+  demoConnectBanner: string;
+  liveContextTitle: string;
+  liveContextIdle: string;
+  tryDemoPrompt: string;
+  queryOriginLabel: string;
 }
 
 const EN: Dict = {
@@ -392,6 +402,16 @@ const EN: Dict = {
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   refresh: 'Refresh',
+  viewCanvas: 'Graph Canvas',
+  viewEvolution: 'Evolution Log',
+  viewPersona: 'Core Persona',
+  demoPreviewBadge: 'Demo Preview',
+  demoRealRecallTag: 'Real SQLite recall',
+  demoConnectBanner: 'Connect any cloud API key or local Ollama for live AI replies',
+  liveContextTitle: 'Live Memory Pulse',
+  liveContextIdle: 'Ask anything — relevant memories and personal safeguards pulse live here in < 1 ms.',
+  tryDemoPrompt: 'Click any prompt to watch live memory recall + streaming sync',
+  queryOriginLabel: 'Active Prompt',
 };
 
 const ZH: Dict = {
@@ -583,6 +603,16 @@ const ZH: Dict = {
   zoomIn: '放大视图',
   zoomOut: '缩小视图',
   refresh: '刷新',
+  viewCanvas: '活体画布',
+  viewEvolution: '演化轨迹',
+  viewPersona: '核心人格',
+  demoPreviewBadge: '示范回放',
+  demoRealRecallTag: '真实 SQLite 召回',
+  demoConnectBanner: '配置任意云端 API Key 或本地 Ollama 即可开启真实模型对话',
+  liveContextTitle: '实时记忆脉冲',
+  liveContextIdle: '发起任意对话，相关长期记忆与安全约束会在 1 ms 内同步在此点亮。',
+  tryDemoPrompt: '点击下方任意场景，实时观看「提问 → 记忆图谱点亮 → 流式回复」联动',
+  queryOriginLabel: '当前提问',
 };
 
 export function detectInitialLocale(): Locale {
@@ -984,4 +1014,100 @@ export function localizeKindBadge(kind: string, dict: Dict): string {
     default:
       return kind.toUpperCase();
   }
+}
+
+export function buildDemoPreviewReply(
+  query: string,
+  hits: RecallSignalBreakdown[],
+  skipped: boolean,
+  latencyMs: number,
+  locale: Locale
+): { reasoning: string; content: string } {
+  const q = query.toLowerCase();
+  const isThai =
+    q.includes('thai') || q.includes('泰') || q.includes('dinner') || q.includes('餐厅') || q.includes('招牌菜');
+  const isBackend =
+    q.includes('backend') || q.includes('framework') || q.includes('后端') || q.includes('框架') || q.includes('新服务');
+  const isPostgres =
+    q.includes('postgres') || q.includes('index') || q.includes('sql') || q.includes('索引') || q.includes('迁移');
+  const isTalk =
+    q.includes('talk') || q.includes('slide') || q.includes('技术分享') || q.includes('演讲') || q.includes('幻灯片');
+
+  if (skipped) {
+    return locale === 'zh'
+      ? {
+          reasoning: `0 ms 闲聊门控直接放行（skipped=true，耗时 ${latencyMs} ms，额外注入 0 tokens）。`,
+          content: '好的，随时叫我。这条简短回复直接走了 **0 ms 闲聊快速通道**，未触发任何记忆检索或上下文膨胀。',
+        }
+      : {
+          reasoning: `0 ms chitchat fast-path bypassed retrieval (skipped=true, ${latencyMs} ms, 0 extra tokens).`,
+          content:
+            'Got it — anytime. Everyday acknowledgements take Nova’s **0 ms fast path**, keeping latency and prompt overhead at zero.',
+        };
+  }
+
+  if (isThai) {
+    return locale === 'zh'
+      ? {
+          reasoning: `实测 ${latencyMs} ms 命中 L2「饮食与过敏安全场景」与 L1 永久硬约束「严重花生与坚果过敏」（零词面重叠桥接）。`,
+          content: `庆祝泰餐之前先第一时间提醒：**你有严重花生与树坚果过敏**——点单务必避开沙爹酱、泰式炒河粉（Pad Thai）碎花生、腰果鸡丁和部分含花生酱基底的蘸料，并提前告知后厨注意**花生油与锅具交叉污染**。\n\n以下几道经典泰菜通常天然不含坚果（下单时再向厨房确认一遍即可）：\n- **冬阴功海鲜汤（Tom Yum Goong）**：香茅、南姜与青柠提鲜，酸辣清爽。\n- **青柠蒸鲈鱼（Pla Kapong Neung Manao）**：蒜蓉辣椒青柠汁蒸制，鲜香无坚果风险。\n- **打抛罗勒炒肉末（Pad Kra Pao）**：大火罗勒配荷包蛋，确认不用花生油翻炒即可。`,
+        }
+      : {
+          reasoning: `Live SQLite recall matched L2 "Dining & Allergy Safety" + pinned L1 constraint "Severe Peanut & Tree-Nut Allergy" in ${latencyMs} ms with zero keyword overlap.`,
+          content: `Before picking dishes — **important safeguard check**: you have a **severe peanut and tree-nut allergy**. Skip satay sauces, Pad Thai (crushed peanuts), cashew stir-fries, and peanut-based dipping sauces, and confirm with the kitchen that they do not cook with **peanut oil** or share woks.\n\nGreat celebratory Thai picks that are traditionally nut-free (still double-check cross-contamination):\n- **Tom Yum Goong** — bright lemongrass, galangal, and lime prawn soup.\n- **Steamed Sea Bass with Lime & Garlic (Pla Neung Manao)** — clean, aromatic centerpiece dish.\n- **Pad Kra Pao (Thai Holy Basil Stir-Fry)** — crisp basil and chili; just verify neutral oil in the wok.`,
+        };
+  }
+
+  if (isBackend) {
+    return locale === 'zh'
+      ? {
+          reasoning: `实测 ${latencyMs} ms 命中双时态最新结论：2026Q2「Rust Axum + SQLite 单二进制」已自动取代 2025Q4「Python FastAPI + Redis」。`,
+          content: `按你 **2026Q2 最新架构偏好**，新服务建议直接用 **Rust + Axum + SQLite 单二进制**起手（旧的 2025Q4 Python FastAPI + Redis 方案已在双时态日志中归档取代，不再污染当前建议）：\n\n\`\`\`rust\nlet app = Router::new()\n    .route("/health", get(health))\n    .with_state(Arc::new(AppState::open_sqlite("app.sqlite")?));\n\`\`\`\n\n单文件部署可以把常驻内存稳控在 **15 MiB 以内**，无需额外维护解释器或外部缓存进程。`,
+        }
+      : {
+          reasoning: `Live bi-temporal recall surfaced 2026Q2 "Rust Axum + SQLite" in ${latencyMs} ms while filtering out superseded 2025Q4 FastAPI baseline.`,
+          content: `Following your **2026Q2 backend standard**, start the new service with a **single-binary Rust + Axum + SQLite** setup (your older 2025Q4 Python FastAPI + Redis baseline is retired in \`supersession_log\`):\n\n\`\`\`rust\nlet app = Router::new()\n    .route("/health", get(health))\n    .with_state(Arc::new(AppState::open_sqlite("app.sqlite")?));\n\`\`\`\n\nThis keeps single-VPS resident memory comfortably under **15 MiB** with zero external database or runtime daemons.`,
+        };
+  }
+
+  if (isPostgres) {
+    return locale === 'zh'
+      ? {
+          reasoning: `实测 ${latencyMs} ms 命中永久工程约束「生产库零锁表索引规则」。`,
+          content: `按你的生产数据库安全红线，大表新增索引必须使用 **\`CREATE INDEX CONCURRENTLY\`**（不可放在单个显式事务块内），避免业务高峰期锁写：\n\n\`\`\`sql\n-- 在事务外执行，允许并发读写\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_events_tenant_created\n    ON events (tenant_id, created_at DESC);\n\`\`\`\n\n执行后建议检查 \`pg_index.indisvalid\` 确认索引构建有效。`,
+        }
+      : {
+          reasoning: `Live SQLite recall surfaced pinned engineering safeguard "Zero-Downtime Postgres Indexing" in ${latencyMs} ms.`,
+          content: `Per your production database safeguard, always create large-table indexes with **\`CREATE INDEX CONCURRENTLY\`** (outside an explicit transaction block) so writes stay unblocked:\n\n\`\`\`sql\n-- Run outside BEGIN/COMMIT so peak writes never stall\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_events_tenant_created\n    ON events (tenant_id, created_at DESC);\n\`\`\`\n\nVerify \`pg_index.indisvalid = true\` afterward in case a concurrent build was interrupted.`,
+        };
+  }
+
+  if (isTalk) {
+    return locale === 'zh'
+      ? {
+          reasoning: `实测 ${latencyMs} ms 命中活跃时间窗前瞻记忆「下周技术分享前瞻清单」。`,
+          content: `从你的活跃时间窗前瞻提醒里捞出了两项会前必检清单：\n\n1. **提前导出离线版幻灯片（PDF）**，防止现场网络或云端文档打不开。\n2. **提前验证本地回环演示环境**，确保即使会场 Wi-Fi 抖动，交互图谱与实时演示也能丝滑跑完。`,
+        }
+      : {
+          reasoning: `Live temporal foresight signal matched active window "Next Week Tech Talk Checklist" in ${latencyMs} ms.`,
+          content: `Two items surfaced from your active **Next Week Tech Talk Checklist** foresight window:\n\n1. **Export an offline PDF copy of the slide deck** ahead of Friday.\n2. **Smoke-test the local loopback demo** so live interactions stay smooth even if venue Wi-Fi drops.`,
+        };
+  }
+
+  const matchedNames = hits.map((h) => localizeHit(h, locale).title).join(locale === 'zh' ? '、' : ', ');
+  return locale === 'zh'
+    ? {
+        reasoning: `真实 SQLite 召回已完成（耗时 ${latencyMs} ms，命中 ${hits.length} 条相关记忆）。`,
+        content:
+          hits.length > 0
+            ? `后端真实 SQLite 引擎已在 **${latencyMs} ms** 内自动唤醒相关记忆：**${matchedNames}**（右侧实时记忆脉冲已同步点亮）。\n\n当前处于免 Key 演示预览模式，点击上方或设置中的 **连接模型** 填入任意 API Key 或本地 Ollama，即可针对你的任意提问生成真实流式回答。`
+            : `后端真实 SQLite 引擎在 **${latencyMs} ms** 内完成检索引擎评估，本次无需加载额外历史记忆。\n\n当前尚未配置真实模型 API Key，点击 **连接模型** 配置 OpenAI、Claude、Gemini、GLM、DeepSeek 或本地 Ollama 即可开启完整实时对话。`,
+      }
+    : {
+        reasoning: `Real SQLite recall completed in ${latencyMs} ms (${hits.length} matched).`,
+        content:
+          hits.length > 0
+            ? `Nova’s live SQLite memory engine surfaced **${matchedNames}** in **${latencyMs} ms** — highlighted live in the Memory Pulse panel on the right.\n\nYou are currently in zero-key **Demo Preview** mode. Connect any cloud API key or local Ollama in **Settings → Models** to stream live AI answers for any custom question.`
+            : `Nova’s live SQLite memory engine evaluated this prompt in **${latencyMs} ms** with zero unnecessary context injected.\n\nConnect any cloud provider (OpenAI, Claude, Gemini, Z.AI GLM, DeepSeek, OpenRouter) or local Ollama in **Settings → Models** for live AI streaming.`,
+      };
 }
