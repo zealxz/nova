@@ -2,11 +2,11 @@
 
 # Nova
 
-**A self-hosted, single-binary personal AI companion runtime & visual workbench written in Rust.**
+**Take your AI memory home.**
 
-Four-tier bi-temporal memory · Multi-model hot-switching · Kernel Landlock sandbox · ~10–12 MiB Linux RSS
+Import years of ChatGPT or Claude history · Switch 7+ flagship models without starting over · Live self-correcting memory & candid pushback · One 11 MiB private app
 
-[**Interactive Live Demo**](https://zealxz.github.io/nova/) · [**Quick Start**](#-quick-start) · [**Architecture**](docs/ARCHITECTURE.md) · [**简体中文**](README_ZH.md)
+[**Try Live Memory Awakening**](https://zealxz.github.io/nova/) · [**Quick Start**](#-quick-start) · [**Architecture**](docs/ARCHITECTURE.md) · [**简体中文**](README_ZH.md)
 
 [![CI](https://github.com/zealxz/nova/actions/workflows/ci.yml/badge.svg)](https://github.com/zealxz/nova/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zealxz/nova?color=14b8a6)](https://github.com/zealxz/nova/releases)
@@ -16,9 +16,13 @@ Four-tier bi-temporal memory · Multi-model hot-switching · Kernel Landlock san
 
 ---
 
-**Nova** packs a complete four-tier bi-temporal memory engine (**SQLite FTS5 + statically linked `sqlite-vec`**), a multi-provider LLM router with zero-restart hot reload, OS-level **Linux Landlock** filesystem isolation, a two-phase lazy MCP pool, multi-channel delivery (Web Studio PWA, Telegram, WeChat iLink), and an embedded **React 19 + Framer Motion** interactive workbench into **one ~10–12 MiB standalone executable** — requiring zero Python, zero Node.js, and zero external database daemons at runtime.
+Frontier AI models shuffle every quarter—yet your memories, lessons, and personal rules stay locked inside whoever's cloud app you used last month.
 
-Designed to live comfortably alongside your existing services on a modest **2 vCPU / 4 GiB VPS** while giving you full visual ownership over what your AI remembers, why it recalled it, and which model thinks for each turn.
+**Nova** gives your personal memory its own local home:
+- **1-Click History Import (`ChatGPT` / `Claude` / `Markdown`)**: Drop your official `conversations.json` or notes right into Nova Studio (or run `nova import conversations.json`). Parsed 100% locally—extracting durable habits, guardrails, and automatically retiring outdated beliefs as `SUPERSEDED`.
+- **Switch Any Model, Keep Your Soul**: Swap between **GPT-6.3**, **Claude 5.5**, **Gemini 4**, **Z.AI GLM-5.4**, **DeepSeek V4.1**, **OpenRouter**, or **local Ollama** per turn—your Living Memory Graph carries across seamlessly.
+- **Updates Live & Pushes Back Candidly**: Change your mind mid-chat and watch old nodes dim with `SUPERSEDED` arcs in real time. Propose something that clashes with a past lesson you saved, and Nova cites your dated rule and pushes back instead of blindly cheering you on.
+- **Double-Click Ready, Built Like a Vault**: One standalone executable (~10–12 MiB, **11.1 MiB live Linux RSS**), zero Python/Node/Docker required—double-click to open Nova Studio in your browser, with OS-kernel **Linux Landlock** protection on Linux servers.
 
 <p align="center">
   <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio v0.3.0 — Live Chat x Memory Pulse, Hero Neural Glass Graph, and Warm Paper Light Editorial Reader" width="100%" />
@@ -38,18 +42,18 @@ Designed to live comfortably alongside your existing services on a modest **2 vC
 
 ---
 
-## Measured Benchmarks (v0.3.1)
+## Measured Benchmarks (v0.4.0)
 
 Every figure below is measured directly on release builds (`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`) and live single-VPS deployment (`Ubuntu 24.04`, `2 vCPU / 3.6 GiB RAM`, `Linux 6.8`):
 
 | Metric | Measured Result | Verification Method |
 | :--- | :--- | :--- |
-| **Linux Runtime Memory (RSS)** | **10.3 MiB idle / 11.2–11.8 MiB active** | `ps -o rss` on live `systemd --user` deployment (`nova.service`) |
-| **Single Executable Size** (incl. embedded Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`) | **10.03 MiB** (Windows x86_64) / **11.77 MiB** (Linux x86_64) | `cargo build --release -p nova-cli` |
+| **Linux Runtime Memory (RSS)** | **10.3 MiB idle / 11.1 MiB active** | `ps -o rss` on live `systemd --user` deployment (`nova.service`) |
+| **Single Executable Size** (incl. embedded Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`) | **~10.1 MiB** (Windows x86_64) / **~11.8 MiB** (Linux x86_64) | `cargo build --release -p nova-cli` |
 | **Four-Way Memory Recall Accuracy & Latency** | **6 / 6 (100.0%)**, **p50 < 1 ms**, **p95 < 1 ms** | `nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict` |
 | **Idle MCP Daemon Overhead** | **0 processes / 0 MiB** | Two-phase lazy MCP pool (`LazyMcpPool`) with automatic idle reaping |
 | **Kernel Filesystem Sandbox** | **`kernel_enforced: true`** (`linux_landlock`) | Verified via `nova doctor` on Linux 6.8 with `PR_SET_NO_NEW_PRIVS` |
-| **Automated Test Suite** | **38 / 38 passing**, zero Clippy / fmt warnings | `cargo test --workspace` (real SQLite + loopback HTTP/SSE, zero mocks) |
+| **Automated Test Suite** | **40 / 40 passing**, zero Clippy / fmt warnings | `cargo test --workspace` (real SQLite, ChatGPT/Claude importer, loopback HTTP/SSE, zero mocks) |
 
 ---
 
@@ -85,12 +89,19 @@ Every figure below is measured directly on release builds (`opt-level = "z"`, `l
 
 ## Quick Start
 
-### Option 1: One-Line Installer (Linux x86_64 & macOS Apple Silicon)
+### Option 1: Double-Click Desktop Launch (Zero Terminal)
+
+1. Download the latest archive for your OS from [**GitHub Releases**](https://github.com/zealxz/nova/releases/latest) and extract `nova`.
+2. **Double-click `nova`** (or run `./nova` with no arguments): Nova auto-initializes `~/.nova`, starts on the first open local port, and opens **Nova Studio** in your browser automatically.
+3. Click **Import ChatGPT / Claude** inside Nova Studio to bring in your past `conversations.json` or test the built-in 2-year sample.
+
+### Option 2: One-Line Installer (Linux x86_64 & macOS Apple Silicon)
 
 Downloads the latest signed release archive, verifies its SHA-256 checksum, and installs `nova` into `~/.local/bin`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zealxz/nova/main/scripts/install.sh | sh
+nova import conversations.json   # optional: import ChatGPT/Claude history via CLI
 ```
 
 Initialize an isolated data directory (`~/.nova`) with the interactive showcase dataset and launch Nova Studio:

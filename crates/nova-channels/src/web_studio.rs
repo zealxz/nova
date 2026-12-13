@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use axum::extract::{OriginalUri, Path as AxumPath, Query, State};
+use axum::extract::{DefaultBodyLimit, OriginalUri, Path as AxumPath, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
@@ -17,7 +17,8 @@ use nova_core::{
     SecretString, TraceRecorder, builtin_provider_templates, upsert_env_vars,
 };
 use nova_memory::{
-    AtomKind, MemoryStore, NewAtomInput, RecallEngine, RecallQuery, Reflector, Visibility,
+    AtomKind, ImportRequest, MemoryStore, NewAtomInput, RecallEngine, RecallQuery, Reflector,
+    Visibility, detect_and_apply_live_mutation, detect_pushback_conflict, import_history,
 };
 use nova_sandbox::probe_sandbox_status;
 use nova_scheduler::NovaScheduler;
@@ -186,6 +187,11 @@ struct RecallTestRequest {
 }
 
 #[derive(Debug, Deserialize)]
+struct LiveCheckRequest {
+    message: String,
+}
+
+#[derive(Debug, Deserialize)]
 struct DecisionRequest {
     approved: bool,
 }
@@ -233,6 +239,11 @@ pub fn build_router(state: WebStudioState) -> Router {
         .route("/memory/graph", get(handle_memory_graph))
         .route("/memory/recall", post(handle_memory_recall))
         .route("/memory/reflect", post(handle_memory_reflect))
+        .route(
+            "/memory/import",
+            post(handle_memory_import).layer(DefaultBodyLimit::max(12 * 1024 * 1024)),
+        )
+        .route("/memory/live-check", post(handle_memory_live_check))
         .route(
             "/memory/atoms",
             get(handle_list_atoms).post(handle_create_atom),
@@ -959,6 +970,50 @@ async fn handle_delete_atom(
     require_auth(&state, &headers)?;
     let ok = state.store.delete_atom(&id).map_err(internal_err)?;
     Ok(Json(json!({ "ok": ok, "id": id })))
+}
+
+async fn handle_memory_import(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    Json(req): Json<ImportRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let report = import_history(&state.store, &req).map_err(|e| {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": e.to_string() })),
+        )
+    })?;
+    Ok(Json(serde_json::to_value(report).unwrap_or(Value::Null)))
+}
+
+async fn handle_memory_live_check(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    Json(req): Json<LiveCheckRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let msg = req.message.trim();
+    if msg.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "message is required" })),
+        ));
+    }
+    let mutation = detect_and_apply_live_mutation(&state.store, msg).map_err(internal_err)?;
+    let recall = state
+        .recall
+        .recall(&RecallQuery::new(msg))
+        .await
+        .map_err(internal_err)?;
+    let recalled_uris: Vec<String> = recall.hits.iter().map(|h| h.target_uri.clone()).collect();
+    let pushback =
+        detect_pushback_conflict(&state.store, msg, &recalled_uris).map_err(internal_err)?;
+    Ok(Json(json!({
+        "mutation": mutation,
+        "recall": recall,
+        "pushback": pushback,
+    })))
 }
 
 async fn handle_get_hot_files(
@@ -1719,5 +1774,40 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(good_hot.status(), StatusCode::OK);
+
+        // v0.4.0 ChatGPT sample import + live self-correction + candid pushback endpoint check
+        let imported = client
+            .post(format!("{base}/hub/api/memory/import"))
+            .header(header::COOKIE, &cookie_hdr)
+            .json(&json!({ "use_sample": true, "locale": "en" }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(imported.status(), StatusCode::OK);
+        let imp_json: Value = imported.json().await.unwrap();
+        assert_eq!(imp_json["detected_format"], "chatgpt_json");
+        assert!(imp_json["supersessions_applied"].as_u64().unwrap() >= 2);
+
+        let live_pb = client
+            .post(format!("{base}/hub/api/memory/live-check"))
+            .header(header::COOKIE, &cookie_hdr)
+            .json(&json!({ "message": "I am thinking of pulling an all-nighter to rewrite the backend before launch." }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(live_pb.status(), StatusCode::OK);
+        let pb_json: Value = live_pb.json().await.unwrap();
+        assert!(pb_json["pushback"].is_object());
+
+        let live_mut = client
+            .post(format!("{base}/hub/api/memory/live-check"))
+            .header(header::COOKIE, &cookie_hdr)
+            .json(&json!({ "message": "Actually scratch afternoon espresso — I switched strictly to green tea after 1 PM." }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(live_mut.status(), StatusCode::OK);
+        let mut_json: Value = live_mut.json().await.unwrap();
+        assert_eq!(mut_json["mutation"]["action"], "superseded");
     }
 }

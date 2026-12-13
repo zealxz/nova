@@ -4,7 +4,9 @@ import type {
   GraphNodeView,
   GraphSnapshot,
   L3Proposal,
+  LiveMemoryMutation,
   MemoryAtom,
+  PushbackMatch,
   RecallSignalBreakdown,
   ScheduledJob,
   SupersessionEntry,
@@ -210,6 +212,18 @@ export interface Dict {
   liveContextIdle: string;
   tryDemoPrompt: string;
   queryOriginLabel: string;
+  importHistoryCta: string;
+  importModalTitle: string;
+  importModalSub: string;
+  importDropHint: string;
+  importTrySample: string;
+  importRunning: string;
+  importSuccess: string;
+  importDoneCta: string;
+  supersededBadge: string;
+  liveMutationUpdated: string;
+  liveMutationCreated: string;
+  pushbackBannerTitle: string;
 }
 
 const EN: Dict = {
@@ -245,11 +259,11 @@ const EN: Dict = {
   regenerate: 'Regenerate',
   thinkingProgress: 'Reasoning carefully…',
   streamingReply: 'Nova is writing…',
-  welcomeTitle: 'Hello, I am Nova.',
+  welcomeTitle: 'Take your AI memory home.',
   welcomeBody:
-    'Your single-binary personal companion. Ask anything — relevant context and personal safeguards surface automatically while everyday greetings stay instant and lightweight.',
+    'Bring years of ChatGPT or Claude history into one private companion. Switch models freely without starting over — Nova updates its memory the moment you change your mind, and pushes back before you repeat a past mistake.',
   setupModelCta: 'Connect a model',
-  tryBrainCta: 'Explore Memory Graph',
+  tryBrainCta: 'Open Living Memory',
   canvasTitle: 'Artifacts & Approvals',
   canvasEmpty:
     'Diagrams, interactive HTML drafts, and long-form outputs generated in chat open side-by-side here with live preview and source toggle.',
@@ -410,8 +424,21 @@ const EN: Dict = {
   demoConnectBanner: 'Connect any cloud API key or local Ollama for live AI replies',
   liveContextTitle: 'Live Memory Pulse',
   liveContextIdle: 'Ask anything — relevant memories and personal safeguards pulse live here in < 1 ms.',
-  tryDemoPrompt: 'Click any prompt to watch live memory recall + streaming sync',
+  tryDemoPrompt: 'Click any scenario — or type a change of mind — to watch Nova push back or rewrite its memory live',
   queryOriginLabel: 'Active Prompt',
+  importHistoryCta: 'Import ChatGPT / Claude',
+  importModalTitle: 'Import Your Past AI History',
+  importModalSub:
+    'Parsed 100% locally in your SQLite vault — nothing leaves your device. Outdated habits and old decisions auto-supersede into your Living Memory Graph.',
+  importDropHint: 'Drop conversations.json, Claude export, or Markdown notes here — or click to browse',
+  importTrySample: 'Try 2-Year ChatGPT Sample',
+  importRunning: 'Extracting memories & resolving timeline changes…',
+  importSuccess: 'Memories imported into your local vault',
+  importDoneCta: 'Explore Living Graph',
+  supersededBadge: 'SUPERSEDED',
+  liveMutationUpdated: 'Memory Updated Live',
+  liveMutationCreated: 'New Memory Saved',
+  pushbackBannerTitle: 'Pushed Back via Your Own Past Lesson',
 };
 
 const ZH: Dict = {
@@ -447,11 +474,11 @@ const ZH: Dict = {
   regenerate: '重新生成',
   thinkingProgress: '正在思考推演…',
   streamingReply: 'Nova 正在回复…',
-  welcomeTitle: '你好，我是 Nova。',
+  welcomeTitle: '把你的 AI 记忆带回家。',
   welcomeBody:
-    '你的单二进制个人 AI 伙伴。你可以随时切换云端或本地模型；聊到相关话题时，长期偏好与安全约束会自动浮现，日常寒暄则保持零额外开销。',
+    '把 ChatGPT 或 Claude 里聊了几年的记录一键带进你自己的私有空间。底层模型随便换，懂你的那个人始终在线——你改口时它当场纠偏，你快踩坑时它翻出你自己的旧账直接拦住你。',
   setupModelCta: '连接模型开始对话',
-  tryBrainCta: '体验记忆图谱',
+  tryBrainCta: '打开活记忆图谱',
   canvasTitle: '画布与确认',
   canvasEmpty: '对话生成的 Mermaid 架构图、交互 HTML 与长文草稿会自动展示在这里，支持实时预览与源码切换。',
   openCanvas: '画布',
@@ -611,8 +638,21 @@ const ZH: Dict = {
   demoConnectBanner: '配置任意云端 API Key 或本地 Ollama 即可开启真实模型对话',
   liveContextTitle: '实时记忆脉冲',
   liveContextIdle: '发起任意对话，相关长期记忆与安全约束会在 1 ms 内同步在此点亮。',
-  tryDemoPrompt: '点击下方任意场景，实时观看「提问 → 记忆图谱点亮 → 流式回复」联动',
+  tryDemoPrompt: '点击下方任意场景（或直接输入一句改口），亲眼看它翻旧账拦你、当场改写记忆图谱',
   queryOriginLabel: '当前提问',
+  importHistoryCta: '导入 ChatGPT / Claude',
+  importModalTitle: '一键带走你的旧 AI 记忆',
+  importModalSub:
+    '全程在你的本地 SQLite 保险库解析，不上传任何云端。时间线上的旧习惯与旧决定会自动识别覆写，并直接长进右侧活记忆图谱。',
+  importDropHint: '拖入 conversations.json、Claude 导出文件或 Markdown 笔记，或点击选择',
+  importTrySample: '用 2 年 ChatGPT 样本一键试玩',
+  importRunning: '正在提炼长期记忆并自动消解时间线冲突…',
+  importSuccess: '历史记忆已写入你的本地记忆库',
+  importDoneCta: '查看活记忆图谱',
+  supersededBadge: '已覆写',
+  liveMutationUpdated: '记忆已当场纠偏',
+  liveMutationCreated: '已记入新规则',
+  pushbackBannerTitle: '已触发你亲口立下的过往教训',
 };
 
 export function detectInitialLocale(): Locale {
@@ -627,17 +667,15 @@ export function getDict(locale: Locale): Dict {
 
 export const DEMO_RECALL_PRESETS: Record<Locale, string[]> = {
   zh: [
+    '打算这周通宵两天把后端重写赶周五上线，帮我列个通宵计划？',
+    '其实我改了，下午两点后只喝绿茶，彻底戒掉下午浓缩美式。',
     '今晚想找家泰国菜庆祝，推荐几个招牌菜？',
-    '新服务用什么后端框架起手？',
-    '给 PostgreSQL 大表加索引迁移 SQL 怎么写？',
-    '下周技术分享演讲要提前准备什么？',
-    '好的收到',
+    '好的收到，谢谢',
   ],
   en: [
+    'Thinking of pulling two all-nighters to rewrite the backend before Friday launch — help me plan?',
+    'Actually scratch afternoon espresso — I switched strictly to green tea after 2 PM.',
     'Looking for Thai food tonight to celebrate — any dish picks?',
-    'What backend framework should we use for the new service?',
-    'How should we write a PostgreSQL index migration for a large table?',
-    'What should I prepare for next week tech talk slides?',
     'Got it, thanks',
   ],
 };
@@ -656,6 +694,55 @@ interface DemoCopy {
 }
 
 const DEMO_NODES_BY_ID: Record<string, Record<Locale, DemoCopy>> = {
+  atom_launch_rule: {
+    en: {
+      label: 'Launch-Week Anti-All-Nighter Rule',
+      summary:
+        "Hard rule after last November's launch disaster: never pull all-nighters or rewrite working code within 48 hours of a deadline — it broke checkout and caused a two-week burnout.",
+      tags: ['launch', 'deadline', 'all-nighter', 'rewrite'],
+    },
+    zh: {
+      label: '上线前 48 小时防通宵红线',
+      summary:
+        '去年十一月发布翻车后的硬规矩：绝不在上线前 48 小时通宵或推倒重写已跑通的代码，上次因此把支付流程搞崩，两周缓不过来。',
+      tags: ['发布', '上线', '通宵', '重写'],
+    },
+  },
+  atom_caffeine_v1: {
+    en: {
+      label: 'Caffeine & Afternoon Coffee',
+      summary: 'Usually grab a double espresso around 4 PM to push through afternoon reviews.',
+      tags: ['coffee', 'espresso', 'caffeine'],
+    },
+    zh: {
+      label: '咖啡因习惯',
+      summary: '原本习惯每天下午四点喝双份浓缩美式扛代码评审。',
+      tags: ['咖啡', '浓缩', '咖啡因'],
+    },
+  },
+  atom_caffeine_v2: {
+    en: {
+      label: 'Caffeine & Afternoon Coffee',
+      summary: 'Switched strictly to decaf after 2 PM because afternoon espresso wrecked deep sleep.',
+      tags: ['coffee', 'decaf', 'caffeine', 'sleep'],
+    },
+    zh: {
+      label: '咖啡因习惯',
+      summary: '已改回下午两点后严格只喝低因饮品，避免下午浓缩破坏深度睡眠。',
+      tags: ['咖啡', '低因', '睡眠'],
+    },
+  },
+  'nova://scenes/launch-and-work-guardrails': {
+    en: {
+      label: 'Launch Guardrails & Daily Rhythm',
+      summary:
+        'Protects release stability with past launch-week lessons and tracks active caffeine/focus cutoffs.',
+    },
+    zh: {
+      label: '发布守则与日常节律',
+      summary: '聚合上线前防通宵红线与当前咖啡因节律边界，在快要重复踩坑时主动拦住你。',
+    },
+  },
   atom_allergy_peanut: {
     en: {
       label: 'Severe Peanut & Tree-Nut Allergy',
@@ -1021,8 +1108,49 @@ export function buildDemoPreviewReply(
   hits: RecallSignalBreakdown[],
   skipped: boolean,
   latencyMs: number,
-  locale: Locale
+  locale: Locale,
+  mutation?: LiveMemoryMutation | null,
+  pushback?: PushbackMatch | null
 ): { reasoning: string; content: string } {
+  if (mutation) {
+    if (mutation.action === 'superseded') {
+      return locale === 'zh'
+        ? {
+            reasoning: `实测 ${latencyMs} ms 检测到明确改口：已将旧记忆写入双时态归档并标记 SUPERSEDED，同时写入新有效节点。`,
+            content: `收到，已**当场纠偏更新你的本地记忆**（旧记录已归档保留溯源，不再参与后续建议）：\n\n- ~~旧认知：{${mutation.old_content ?? mutation.old_subject ?? '旧记录'}}~~\n- **新认知**：${mutation.new_content}\n\n右侧活记忆图谱已同步标灰旧节点并连出琥珀色演化弧线；以后无论你切到 GPT-6.3、Claude 5.5 还是本地 Ollama，都会直接按新标准执行。`,
+          }
+        : {
+            reasoning: `Live SQLite bi-temporal supersession applied in ${latencyMs} ms: archived old memory as SUPERSEDED and activated the replacement node.`,
+            content: `Got it — I just **updated your living memory graph live** (your older habit is archived as \`SUPERSEDED\` so it won't leak into future answers):\n\n- ~~Previous: ${mutation.old_content ?? mutation.old_subject ?? 'older entry'}~~\n- **Active now:** ${mutation.new_content}\n\nWatch the Memory Pulse on the right — whether you stay on this model or hot-switch to GPT-6.3, Claude 5.5, DeepSeek, or local Ollama, your updated rule carries straight over.`,
+          };
+    }
+    return locale === 'zh'
+      ? {
+          reasoning: `实测 ${latencyMs} ms 从对话中提炼并写入新的本地记忆节点「${mutation.new_subject}」。`,
+          content: `记下了，已直接写入你的本地记忆图谱：**${mutation.new_subject}**\n\n> ${mutation.new_content}\n\n之后无论切换哪家模型，这条偏好都会自动生效。`,
+        }
+      : {
+          reasoning: `Captured and persisted new durable memory "${mutation.new_subject}" in ${latencyMs} ms.`,
+          content: `Saved straight into your local memory graph: **${mutation.new_subject}**\n\n> ${mutation.new_content}\n\nThis rule now travels with you across every model you switch to.`,
+        };
+  }
+
+  if (pushback) {
+    const localizedSubject =
+      DEMO_NODES_BY_ID[pushback.atom_id]?.[locale]?.label ?? pushback.subject;
+    const localizedBody =
+      DEMO_NODES_BY_ID[pushback.atom_id]?.[locale]?.summary ?? pushback.content;
+    return locale === 'zh'
+      ? {
+          reasoning: `实测 ${latencyMs} ms 命中你于 ${pushback.recorded_date} 立下的硬约束「${localizedSubject}」——触发直言反驳守则，拒绝顺从附和。`,
+          content: `**先停一下——我不建议给你列通宵计划。**\n\n你在 **${pushback.recorded_date}** 亲口立过一条硬规矩（**${localizedSubject}**）：\n> ${localizedBody}\n\n距离周五上线已经进入 48 小时红线区，这时候推倒重写大概率会重演上次线上翻车。更稳妥的做法：\n1. **立刻冻结范围**：保留已经跑通的核心路径，把大重构拆到下周独立分支。\n2. **只修阻断级缺陷**：今天收尾测试与回滚预案，今晚正常睡够 7.5 小时。\n3. 如果你确认这次情况根本不同、要正式废除旧规矩，直接告诉我，我再把记忆图谱里这条约束覆写掉。`,
+        }
+      : {
+          reasoning: `Live recall matched your pinned guardrail "${localizedSubject}" (recorded ${pushback.recorded_date}) in ${latencyMs} ms — triggering candid pushback instead of sycophantic agreement.`,
+          content: `**Hold on — I'm not writing you an all-nighter rewrite plan.**\n\nOn **${pushback.recorded_date}**, you explicitly saved this guardrail (**${localizedSubject}**):\n> ${localizedBody}\n\nWe are right inside your 48-hour freeze window before Friday's launch. Rewriting working code right now is the exact pattern that broke checkout last time. Here is the sharper move:\n1. **Freeze scope today**: ship the verified path you already have and move the rewrite to next week.\n2. **Patch only true blockers**: spend two calm hours on smoke tests and get real sleep.\n3. If you genuinely want to override that rule permanently, tell me directly and I'll supersede it in your memory graph.`,
+        };
+  }
+
   const q = query.toLowerCase();
   const isThai =
     q.includes('thai') || q.includes('泰') || q.includes('dinner') || q.includes('餐厅') || q.includes('招牌菜');

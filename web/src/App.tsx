@@ -21,10 +21,12 @@ import {
   Plus,
   RotateCw,
   Send,
+  ShieldAlert,
   Sparkles,
   Square,
   Sun,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { api } from './api';
@@ -32,6 +34,7 @@ import { AmbientParticles } from './components/AmbientParticles';
 import { ArtifactCanvas } from './components/ArtifactCanvas';
 import { BrainWorkspace } from './components/BrainWorkspace';
 import { CommandPalette, OnboardingModal } from './components/CommandPalette';
+import { ImportMemoryModal } from './components/ImportMemoryModal';
 import { MarkdownArticle } from './components/MarkdownArticle';
 import { SettingsPanel } from './components/SettingsPanel';
 import { TurnXRayPanel } from './components/TurnXRayPanel';
@@ -55,12 +58,14 @@ import type {
   HealthResponse,
   HotFileEntry,
   L3Proposal,
+  LiveMemoryMutation,
   McpServerConfigView,
   MemoryAtom,
   MemoryStats,
   ModelProfileStatus,
   PendingApproval,
   ProviderTemplate,
+  PushbackMatch,
   RecallSignalBreakdown,
   ScheduledJob,
   SkillEntry,
@@ -82,6 +87,10 @@ export const App: React.FC = () => {
   const [pulseCount, setPulseCount] = useState(0);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [highlightNodeIds, setHighlightNodeIds] = useState<string[]>([]);
+  const [lastMutation, setLastMutation] = useState<LiveMemoryMutation | null>(null);
+  const [lastPushback, setLastPushback] = useState<PushbackMatch | null>(null);
 
   const [authNeeded, setAuthNeeded] = useState(false);
   const [authed, setAuthed] = useState(true);
@@ -308,6 +317,35 @@ export const App: React.FC = () => {
               setStreamText('');
               setStreamReasoning('');
               setStreamError('');
+              setLastMutation(null);
+              setLastPushback(null);
+              break;
+            case 'MEMORY_MUTATED':
+              setLastMutation({
+                action: ev.action,
+                kind: ev.kind,
+                new_id: ev.new_id,
+                new_subject: ev.new_subject,
+                new_content: ev.new_content,
+                old_id: ev.old_id ?? null,
+                old_subject: ev.old_subject ?? null,
+                old_content: ev.old_content ?? null,
+                reason: ev.action,
+              });
+              setHighlightNodeIds([ev.new_id, ...(ev.old_id ? [ev.old_id] : [])]);
+              setPulseCount((c) => c + 1);
+              void loadAll();
+              break;
+            case 'PUSHBACK_DETECTED':
+              setLastPushback({
+                atom_id: ev.atom_id,
+                kind: 'constraint',
+                subject: ev.subject,
+                content: ev.content,
+                recorded_date: ev.recorded_date,
+                trigger_summary: ev.trigger_summary,
+              });
+              setHighlightNodeIds([ev.atom_id]);
               break;
             case 'RECALL_COMPLETED':
               setLastTurnHits(ev.hits);
@@ -443,22 +481,41 @@ export const App: React.FC = () => {
     setStreamError('');
     setStreamText('');
     setStreamReasoning('');
+    setLastMutation(null);
+    setLastPushback(null);
     setSending(true);
 
     try {
       const t0 = performance.now();
-      const recall = await api.memoryRecall(promptText);
+      const liveCheck = await api.memoryLiveCheck(promptText);
       if (token.cancelled) return;
+      const recall = liveCheck.recall;
       setLastTurnHits(recall.hits);
       setLastRecallLatencyMs(recall.latency_ms);
-      if (recall.hits.length > 0) setPulseCount((c) => c + 1);
+      setLastMutation(liveCheck.mutation);
+      setLastPushback(liveCheck.pushback);
+      if (liveCheck.mutation) {
+        setHighlightNodeIds([
+          liveCheck.mutation.new_id,
+          ...(liveCheck.mutation.old_id ? [liveCheck.mutation.old_id] : []),
+        ]);
+        setPulseCount((c) => c + 1);
+        await loadAll();
+      } else if (liveCheck.pushback) {
+        setHighlightNodeIds([liveCheck.pushback.atom_id]);
+        setPulseCount((c) => c + 1);
+      } else if (recall.hits.length > 0) {
+        setPulseCount((c) => c + 1);
+      }
 
       const preview = buildDemoPreviewReply(
         promptText,
         recall.hits,
         recall.skipped,
         recall.latency_ms,
-        locale
+        locale,
+        liveCheck.mutation,
+        liveCheck.pushback
       );
       setStreamReasoning(preview.reasoning);
 
@@ -920,24 +977,39 @@ export const App: React.FC = () => {
                     </button>
                   </div>
 
-                  <button
-                    type="button"
-                    aria-label={dict.openCanvas}
-                    onClick={() => setMobileCanvasOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border hairline px-2.5 py-1 text-xs lg:hidden"
-                    style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
-                  >
-                    <PanelRightOpen className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-                    <span>{dict.openCanvas}</span>
-                    {pendingCount > 0 && (
-                      <span
-                        className="rounded-full px-1.5 font-mono text-[10px]"
-                        style={{ backgroundColor: 'var(--amber-soft)', color: 'var(--amber)' }}
-                      >
-                        {pendingCount}
-                      </span>
-                    )}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setImportOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition hover:bg-white/10"
+                      style={{
+                        borderColor: 'var(--accent)',
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent)',
+                      }}
+                    >
+                      <Upload className="h-3 w-3" />
+                      <span className="hidden sm:inline">{dict.importHistoryCta}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={dict.openCanvas}
+                      onClick={() => setMobileCanvasOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border hairline px-2.5 py-1 text-xs lg:hidden"
+                      style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)' }}
+                    >
+                      <PanelRightOpen className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                      <span>{dict.openCanvas}</span>
+                      {pendingCount > 0 && (
+                        <span
+                          className="rounded-full px-1.5 font-mono text-[10px]"
+                          style={{ backgroundColor: 'var(--amber-soft)', color: 'var(--amber)' }}
+                        >
+                          {pendingCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
                 </header>
 
                 {/* Messages Stream */}
@@ -958,27 +1030,36 @@ export const App: React.FC = () => {
                         {dict.welcomeBody}
                       </p>
 
-                      {!anyReadyModel && (
-                        <div className="mt-5 flex flex-wrap gap-2.5">
+                      <div className="mt-5 flex flex-wrap gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setImportOpen(true)}
+                          className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition hover:opacity-90"
+                          style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+                        >
+                          <Upload className="h-3.5 w-3.5" /> {dict.importHistoryCta}
+                        </button>
+                        {!anyReadyModel && (
                           <button
                             type="button"
                             onClick={() => setOnboardingOpen(true)}
-                            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition hover:opacity-90"
-                            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
-                          >
-                            <Cpu className="h-3.5 w-3.5" /> {dict.setupModelCta}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setTab('brain')}
                             className="inline-flex items-center gap-1.5 rounded-xl border hairline px-4 py-2 text-xs font-medium hover:bg-white/10"
                             style={{ color: 'var(--text-primary)' }}
                           >
-                            <Brain className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />{' '}
-                            {dict.tryBrainCta}
+                            <Cpu className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />{' '}
+                            {dict.setupModelCta}
                           </button>
-                        </div>
-                      )}
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setTab('brain')}
+                          className="inline-flex items-center gap-1.5 rounded-xl border hairline px-4 py-2 text-xs font-medium hover:bg-white/10"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          <Brain className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />{' '}
+                          {dict.tryBrainCta}
+                        </button>
+                      </div>
 
                       <div className="mt-6 border-t hairline pt-4">
                         <div
@@ -1049,6 +1130,69 @@ export const App: React.FC = () => {
                         </div>
                       ) : (
                         <div className="nova-surface w-full rounded-2xl px-4 py-3.5 text-sm">
+                          {idx === messages.length - 1 && lastMutation && (
+                            <button
+                              type="button"
+                              onClick={() => setTab('brain')}
+                              className="mb-3 flex w-full flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition hover:opacity-90"
+                              style={{
+                                borderColor:
+                                  lastMutation.action === 'superseded'
+                                    ? 'var(--amber)'
+                                    : 'var(--accent)',
+                                backgroundColor:
+                                  lastMutation.action === 'superseded'
+                                    ? 'var(--amber-soft)'
+                                    : 'var(--accent-soft)',
+                              }}
+                            >
+                              <div className="flex items-center justify-between gap-2 font-semibold">
+                                <span
+                                  style={{
+                                    color:
+                                      lastMutation.action === 'superseded'
+                                        ? 'var(--amber)'
+                                        : 'var(--accent)',
+                                  }}
+                                >
+                                  ↻{' '}
+                                  {lastMutation.action === 'superseded'
+                                    ? dict.liveMutationUpdated
+                                    : dict.liveMutationCreated}
+                                  : {lastMutation.new_subject}
+                                </span>
+                                <span className="font-mono text-[10px] opacity-80">
+                                  {dict.tryBrainCta} →
+                                </span>
+                              </div>
+                              {lastMutation.old_content && (
+                                <div className="truncate text-[11px] line-through opacity-75">
+                                  {lastMutation.old_content}
+                                </div>
+                              )}
+                            </button>
+                          )}
+                          {idx === messages.length - 1 && lastPushback && !lastMutation && (
+                            <button
+                              type="button"
+                              onClick={() => setTab('brain')}
+                              className="mb-3 flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition hover:opacity-90"
+                              style={{
+                                borderColor: 'var(--amber)',
+                                backgroundColor: 'var(--amber-soft)',
+                              }}
+                            >
+                              <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--amber)' }}>
+                                <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                                <span>
+                                  {dict.pushbackBannerTitle} · {lastPushback.recorded_date}
+                                </span>
+                              </span>
+                              <span className="font-mono text-[10px] opacity-80">
+                                {dict.tryBrainCta} →
+                              </span>
+                            </button>
+                          )}
                           {idx === messages.length - 1 &&
                             (lastTurnHits.length > 0 || lastTurnElapsed > 0) && (
                               <TurnXRayPanel
@@ -1335,6 +1479,7 @@ export const App: React.FC = () => {
                   graph={graph}
                   activeHits={lastTurnHits}
                   activeQuery={lastActiveQuery || undefined}
+                  highlightNodeIds={highlightNodeIds}
                   recallLatencyMs={lastRecallLatencyMs}
                   showXRay={showXRay}
                   theme={theme}
@@ -1389,6 +1534,7 @@ export const App: React.FC = () => {
                           graph={graph}
                           activeHits={lastTurnHits}
                           activeQuery={lastActiveQuery || undefined}
+                          highlightNodeIds={highlightNodeIds}
                           recallLatencyMs={lastRecallLatencyMs}
                           showXRay={showXRay}
                           theme={theme}
@@ -1431,12 +1577,14 @@ export const App: React.FC = () => {
                 supersessions={supersessions}
                 hotFiles={hotFiles}
                 lastTurnHits={lastTurnHits}
+                highlightNodeIds={highlightNodeIds}
                 theme={theme}
                 locale={locale}
                 showXRay={showXRay}
                 dict={dict}
                 onPulse={() => setPulseCount((c) => c + 1)}
                 onRefreshAll={loadAll}
+                onOpenImport={() => setImportOpen(true)}
               />
             </motion.div>
           )}
@@ -1582,6 +1730,22 @@ export const App: React.FC = () => {
         onToggleLocale={() => setLocale((l) => (l === 'zh' ? 'en' : 'zh'))}
         onToggleXRay={() => setShowXRay((v) => !v)}
         onNewThread={() => void handleNewThread()}
+      />
+
+      <ImportMemoryModal
+        open={importOpen}
+        locale={locale}
+        dict={dict}
+        onClose={() => setImportOpen(false)}
+        onImported={async (rep) => {
+          const ids = rep.highlights.flatMap((h) => [
+            h.id,
+            ...(h.superseded_id ? [h.superseded_id] : []),
+          ]);
+          setHighlightNodeIds(ids);
+          setPulseCount((c) => c + 1);
+          await loadAll();
+        }}
       />
 
       <OnboardingModal

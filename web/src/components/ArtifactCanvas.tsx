@@ -36,6 +36,7 @@ interface ArtifactCanvasProps {
   graph: GraphSnapshot;
   activeHits: RecallSignalBreakdown[];
   activeQuery?: string;
+  highlightNodeIds?: string[];
   recallLatencyMs?: number | null;
   showXRay: boolean;
   theme: 'dark' | 'light';
@@ -53,6 +54,7 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
   graph,
   activeHits,
   activeQuery,
+  highlightNodeIds = [],
   recallLatencyMs = null,
   showXRay,
   theme,
@@ -150,6 +152,7 @@ export const ArtifactCanvas: React.FC<ArtifactCanvasProps> = ({
               graph={localizedGraph}
               activeHits={activeHits}
               activeQuery={activeQuery}
+              highlightNodeIds={highlightNodeIds}
               theme={theme}
               locale={locale}
               showXRay={showXRay}

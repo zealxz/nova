@@ -107,6 +107,57 @@ export interface GraphNodeView {
   summary: string;
   salience: number;
   decay_exempt: boolean;
+  superseded?: boolean;
+  superseded_by?: string | null;
+}
+
+export interface ImportedHighlight {
+  id: string;
+  kind: string;
+  subject: string;
+  content: string;
+  action: 'inserted' | 'superseded' | 'duplicate' | string;
+  superseded_id?: string | null;
+  superseded_subject?: string | null;
+  superseded_content?: string | null;
+}
+
+export interface ImportReport {
+  detected_format: string;
+  conversations_parsed: number;
+  messages_scanned: number;
+  atoms_created: number;
+  supersessions_applied: number;
+  duplicates_skipped: number;
+  scenes_created: number;
+  highlights: ImportedHighlight[];
+}
+
+export interface LiveMemoryMutation {
+  action: 'superseded' | 'created' | string;
+  kind: string;
+  new_id: string;
+  new_subject: string;
+  new_content: string;
+  old_id?: string | null;
+  old_subject?: string | null;
+  old_content?: string | null;
+  reason: string;
+}
+
+export interface PushbackMatch {
+  atom_id: string;
+  kind: string;
+  subject: string;
+  content: string;
+  recorded_date: string;
+  trigger_summary: string;
+}
+
+export interface LiveCheckResponse {
+  mutation: LiveMemoryMutation | null;
+  recall: RecallOutcome;
+  pushback: PushbackMatch | null;
 }
 
 export interface GraphEdgeView {
@@ -291,6 +342,27 @@ export type AgUiEvent =
       latency_ms: number;
       token_budget_used: number;
       hits: RecallSignalBreakdown[];
+    }
+  | {
+      type: 'MEMORY_MUTATED';
+      run_id: string;
+      action: string;
+      kind: string;
+      new_id: string;
+      new_subject: string;
+      new_content: string;
+      old_id?: string | null;
+      old_subject?: string | null;
+      old_content?: string | null;
+    }
+  | {
+      type: 'PUSHBACK_DETECTED';
+      run_id: string;
+      atom_id: string;
+      subject: string;
+      content: string;
+      recorded_date: string;
+      trigger_summary: string;
     }
   | { type: 'REASONING_DELTA'; run_id: string; delta: string }
   | {

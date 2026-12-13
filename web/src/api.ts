@@ -6,7 +6,9 @@ import type {
   GraphSnapshot,
   HealthResponse,
   HotFileEntry,
+  ImportReport,
   L3Proposal,
+  LiveCheckResponse,
   McpServerConfigView,
   MemoryAtom,
   MemoryStats,
@@ -170,6 +172,22 @@ export const api = {
       scenes_updated: number;
       proposals_created: number;
     }>('/memory/reflect', { method: 'POST', body: '{}' }),
+  memoryImport: (payload: {
+    content?: string;
+    filename?: string;
+    format?: 'auto' | 'chatgpt_json' | 'claude_json' | 'markdown' | 'plain_text';
+    use_sample?: boolean;
+    locale?: string;
+  }) =>
+    reqJson<ImportReport>('/memory/import', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  memoryLiveCheck: (message: string) =>
+    reqJson<LiveCheckResponse>('/memory/live-check', {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
   listAtoms: () => reqJson<{ atoms: MemoryAtom[] }>('/memory/atoms'),
   createAtom: (payload: {
     kind: string;

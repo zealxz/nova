@@ -10,7 +10,10 @@ use nova_core::{
     StreamChunk, TieredModelRouter, TokenAuditRecord, TraceRecorder, assemble_turn_messages,
     build_static_system_prompt,
 };
-use nova_memory::{MemoryStore, RecallEngine, RecallQuery};
+use nova_memory::{
+    MemoryStore, RecallEngine, RecallQuery, detect_and_apply_live_mutation,
+    detect_pushback_conflict,
+};
 use nova_sandbox::TaintContext;
 use nova_tools::ToolRegistry;
 use serde::{Deserialize, Serialize};
@@ -304,9 +307,45 @@ impl AgentOrchestrator {
             self.store.append_message(&user_msg)?;
         }
 
+        // 0. Live self-correction detection (updates/supersedes active memory atoms immediately)
+        let live_mutation = detect_and_apply_live_mutation(&self.store, user_text)?;
+        if let Some(ref m) = live_mutation {
+            self.events
+                .emit(AgUiEvent::MemoryMutated {
+                    run_id: run_id.clone(),
+                    action: m.action.clone(),
+                    kind: m.kind.clone(),
+                    new_id: m.new_id.clone(),
+                    new_subject: m.new_subject.clone(),
+                    new_content: m.new_content.clone(),
+                    old_id: m.old_id.clone(),
+                    old_subject: m.old_subject.clone(),
+                    old_content: m.old_content.clone(),
+                })
+                .await;
+        }
+
         // 1. Pre-turn 4-signal hybrid recall (keeps Hot System Prompt static & cache-warm)
         let recall_start = Utc::now();
         let recall_res = self.recall.recall(&RecallQuery::new(user_text)).await?;
+        let recalled_uris: Vec<String> = recall_res
+            .hits
+            .iter()
+            .map(|h| h.target_uri.clone())
+            .collect();
+        let pushback = detect_pushback_conflict(&self.store, user_text, &recalled_uris)?;
+        if let Some(ref pb) = pushback {
+            self.events
+                .emit(AgUiEvent::PushbackDetected {
+                    run_id: run_id.clone(),
+                    atom_id: pb.atom_id.clone(),
+                    subject: pb.subject.clone(),
+                    content: pb.content.clone(),
+                    recorded_date: pb.recorded_date.clone(),
+                    trigger_summary: pb.trigger_summary.clone(),
+                })
+                .await;
+        }
         self.store.with_conn(|conn| {
             TraceRecorder::record_span(
                 conn,
@@ -405,10 +444,33 @@ impl AgentOrchestrator {
             build_static_system_prompt(&hot)
         };
 
-        let recalled_opt = if recall_res.context_block.is_empty() {
+        let mut dynamic_context = recall_res.context_block.clone();
+        if let Some(ref m) = live_mutation {
+            if !dynamic_context.is_empty() {
+                dynamic_context.push_str("\n\n");
+            }
+            dynamic_context.push_str(&format!(
+                "[LIVE MEMORY UPDATE APPLIED]\nAction: {} ({})\nSubject: {}\nNew Value: {}\nPrevious Value: {}\nAcknowledge this update concisely and apply the new truth immediately.",
+                m.action,
+                m.kind,
+                m.new_subject,
+                m.new_content,
+                m.old_content.as_deref().unwrap_or("none")
+            ));
+        }
+        if let Some(ref pb) = pushback {
+            if !dynamic_context.is_empty() {
+                dynamic_context.push_str("\n\n");
+            }
+            dynamic_context.push_str(&format!(
+                "[CANDID PUSHBACK GUARDRAIL TRIGGERED]\nUser's current proposal conflicts with saved {} '{}' (recorded {}): {}\nDo not agree sycophantically. Cite this exact past rule/lesson candidly and push back directly before offering alternatives.",
+                pb.kind, pb.subject, pb.recorded_date, pb.content
+            ));
+        }
+        let recalled_opt = if dynamic_context.is_empty() {
             None
         } else {
-            Some(recall_res.context_block.as_str())
+            Some(dynamic_context.as_str())
         };
         let mut working_msgs =
             assemble_turn_messages(&static_sys, &history, recalled_opt, &user_msg);

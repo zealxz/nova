@@ -18,6 +18,7 @@ interface MemoryGraphProps {
   graph: GraphSnapshot;
   activeHits: RecallSignalBreakdown[];
   activeQuery?: string;
+  highlightNodeIds?: string[];
   onSelectNode?: (node: GraphNodeView) => void;
   selectedNodeId?: string | null;
   theme: 'dark' | 'light';
@@ -55,6 +56,7 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
   graph,
   activeHits,
   activeQuery,
+  highlightNodeIds = [],
   onSelectNode,
   selectedNodeId = null,
   theme,
@@ -82,6 +84,7 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
   const [fitScale, setFitScale] = useState(1);
 
   const hitUris = useMemo(() => new Set(activeHits.map((h) => h.target_uri)), [activeHits]);
+  const highlightSet = useMemo(() => new Set(highlightNodeIds), [highlightNodeIds]);
 
   // Measure container width so the 920x500 coordinate stage scales crisply to any viewport
   useEffect(() => {
@@ -136,42 +139,106 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
     return grouped;
   }, [graph, hitUris]);
 
+  // Dynamic vertical stage height so 4+ scenes and imported + superseded rows never collide
+  const stageH = useMemo(() => {
+    const activeCount = graph.nodes.filter((n) => n.layer !== 'L2' && !n.superseded).length;
+    const supersededCount = graph.nodes.filter((n) => n.layer !== 'L2' && n.superseded).length;
+    const activeRows = Math.max(1, Math.ceil(activeCount / 4));
+    const supRows = Math.ceil(supersededCount / 4);
+    return Math.max(VIEW_H, 270 + activeRows * 124 + supRows * 116 + 44);
+  }, [graph.nodes]);
+
   // Physics spring relaxation with real neighbor coupling when dragging
   const triggerPhysicsWake = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const prev = new Map(simRef.current.map((s) => [s.id, s]));
     const scenes = graph.nodes.filter((n) => n.layer === 'L2');
-    const atoms = graph.nodes.filter((n) => n.layer !== 'L2');
+    const activeAtoms = graph.nodes.filter((n) => n.layer !== 'L2' && !n.superseded);
+    const supersededAtoms = graph.nodes.filter((n) => n.layer !== 'L2' && n.superseded);
 
     // Order atoms beneath their synthesizing parent scene for natural minimal edge crossings
     const parentByAtom = new Map<string, string>();
     for (const e of synthEdges) {
-      parentByAtom.set(e.target_id, e.source_key);
+      if (e.relation !== 'superseded_by') {
+        parentByAtom.set(e.target_id, e.source_key);
+      }
     }
     const sceneOrder = new Map(scenes.map((s, idx) => [s.id, idx]));
-    const sortedAtoms = [...atoms].sort((a, b) => {
+    const sortedActive = [...activeAtoms].sort((a, b) => {
       const pa = sceneOrder.get(parentByAtom.get(a.id) ?? '') ?? 99;
       const pb = sceneOrder.get(parentByAtom.get(b.id) ?? '') ?? 99;
       return pa - pb;
     });
 
+    const sceneW = scenes.length >= 4 ? 204 : scenes.length === 3 ? 250 : 266;
+    const targetPos = new Map<string, { x: number; y: number }>();
+
     const next: SimNode[] = [];
     scenes.forEach((node, idx) => {
+      const span = VIEW_W - 24;
+      const stepX = span / Math.max(1, scenes.length);
+      const tx = 12 + stepX * (idx + 0.5);
+      const ty = 158;
+      targetPos.set(node.id, { x: tx, y: ty });
       const old = prev.get(node.id);
-      const x = old?.x ?? ((idx + 1) / (scenes.length + 1)) * (VIEW_W - 140) + 70;
-      const y = old?.y ?? 162;
-      next.push({ id: node.id, node, x, y, vx: 0, vy: 0, w: 266, h: 92 });
+      next.push({
+        id: node.id,
+        node,
+        x: old?.x ?? tx,
+        y: old?.y ?? ty,
+        vx: 0,
+        vy: 0,
+        w: sceneW,
+        h: 92,
+      });
     });
-    sortedAtoms.forEach((node, idx) => {
-      const old = prev.get(node.id);
+
+    const activeRowCount = Math.max(1, Math.ceil(sortedActive.length / 4));
+    sortedActive.forEach((node, idx) => {
       const row = Math.floor(idx / 4);
       const col = idx % 4;
-      const cols = Math.min(4, sortedAtoms.length - row * 4);
-      const x = old?.x ?? ((col + 1) / (cols + 1)) * (VIEW_W - 80) + 40;
-      const y = old?.y ?? 356 + row * 116;
-      next.push({ id: node.id, node, x, y, vx: 0, vy: 0, w: 204, h: 96 });
+      const cols = Math.min(4, sortedActive.length - row * 4);
+      const span = VIEW_W - 24;
+      const stepX = span / Math.max(1, cols);
+      const tx = 12 + stepX * (col + 0.5);
+      const ty = 320 + row * 124;
+      targetPos.set(node.id, { x: tx, y: ty });
+      const old = prev.get(node.id);
+      next.push({
+        id: node.id,
+        node,
+        x: old?.x ?? tx,
+        y: old?.y ?? ty,
+        vx: 0,
+        vy: 0,
+        w: 204,
+        h: 96,
+      });
     });
+
+    supersededAtoms.forEach((node, idx) => {
+      const row = Math.floor(idx / 4);
+      const col = idx % 4;
+      const cols = Math.min(4, supersededAtoms.length - row * 4);
+      const span = VIEW_W - 24;
+      const stepX = span / Math.max(1, cols);
+      const tx = 12 + stepX * (col + 0.5);
+      const ty = 320 + activeRowCount * 124 + row * 114;
+      targetPos.set(node.id, { x: tx, y: ty });
+      const old = prev.get(node.id);
+      next.push({
+        id: node.id,
+        node,
+        x: old?.x ?? tx,
+        y: old?.y ?? ty,
+        vx: 0,
+        vy: 0,
+        w: 204,
+        h: 88,
+      });
+    });
+
     simRef.current = next;
     setRenderNodes([...next]);
 
@@ -184,27 +251,30 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
       const byId = new Map(nodes.map((n) => [n.id, n]));
       let totalMotion = 0;
 
-      // Pairwise soft repulsion so glass cards never overlap
+      // Pairwise axis-aware separation so glass cards never overlap even at 16+ nodes
       for (let i = 0; i < nodes.length; i++) {
         for (let j = i + 1; j < nodes.length; j++) {
           const a = nodes[i];
           const b = nodes[j];
           const dx = b.x - a.x;
           const dy = b.y - a.y;
-          const minDx = (a.w + b.w) * 0.54;
-          const minDy = (a.h + b.h) * 0.66;
-          const dist = Math.hypot(dx, dy) || 1;
-          if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
-            const push = 1.9;
-            const nx = dx / dist;
-            const ny = dy / dist;
-            if (!(dragRef.current?.type === 'node' && dragRef.current.nodeId === a.id)) {
-              a.vx -= nx * push;
-              a.vy -= ny * push;
-            }
-            if (!(dragRef.current?.type === 'node' && dragRef.current.nodeId === b.id)) {
-              b.vx += nx * push;
-              b.vy += ny * push;
+          const minDx = (a.w + b.w) * 0.5 + 14;
+          const minDy = (a.h + b.h) * 0.5 + 18;
+          const ox = minDx - Math.abs(dx);
+          const oy = minDy - Math.abs(dy);
+          if (ox > 0 && oy > 0) {
+            const aDragged = dragRef.current?.type === 'node' && dragRef.current.nodeId === a.id;
+            const bDragged = dragRef.current?.type === 'node' && dragRef.current.nodeId === b.id;
+            if (ox < oy) {
+              const s = dx >= 0 ? 1 : -1;
+              const push = Math.min(10, ox * 0.42);
+              if (!aDragged) a.vx -= s * push;
+              if (!bDragged) b.vx += s * push;
+            } else {
+              const s = dy >= 0 ? 1 : -1;
+              const push = Math.min(10, oy * 0.42);
+              if (!aDragged) a.vy -= s * push;
+              if (!bDragged) b.vy += s * push;
             }
           }
         }
@@ -218,37 +288,36 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
         const dx = dst.x - src.x;
         const dy = dst.y - src.y;
         const dist = Math.hypot(dx, dy) || 1;
-        const target = 200;
-        const k = (dist - target) * 0.011;
+        const target = e.relation === 'superseded_by' ? 140 : 190;
+        const k = (dist - target) * 0.008;
         const fx = (dx / dist) * k;
         const fy = (dy / dist) * k;
         if (!(dragRef.current?.type === 'node' && dragRef.current.nodeId === src.id)) {
-          src.vx += fx * 0.4;
-          src.vy += fy * 0.4;
+          src.vx += fx * 0.35;
+          src.vy += fy * 0.35;
         }
         if (!(dragRef.current?.type === 'node' && dragRef.current.nodeId === dst.id)) {
-          dst.vx -= fx * 0.65;
-          dst.vy -= fy * 0.65;
+          dst.vx -= fx * 0.55;
+          dst.vy -= fy * 0.55;
         }
       }
 
-      // Tier gravity keeps L2 Scenes in the upper band and L1 Atoms cleanly spaced below
-      let atomIdx = 0;
+      // Row anchor gravity keeps Scenes, Active Atoms, and Superseded Atoms cleanly stratified
       for (const n of nodes) {
-        const currentAtomIdx = n.node.layer === 'L2' ? -1 : atomIdx++;
         if (dragRef.current?.type === 'node' && dragRef.current.nodeId === n.id) {
           n.vx = 0;
           n.vy = 0;
           continue;
         }
-        const targetY =
-          n.node.layer === 'L2' ? 164 : 358 + Math.floor(currentAtomIdx / 4) * 112;
-        n.vy += (targetY - n.y) * 0.019;
-        n.vx += (VIEW_W * 0.5 - n.x) * 0.0014;
-        n.vx *= 0.81;
-        n.vy *= 0.81;
-        n.x = Math.max(n.w / 2 + 14, Math.min(VIEW_W - n.w / 2 - 14, n.x + n.vx));
-        n.y = Math.max(110, Math.min(VIEW_H - n.h / 2 - 16, n.y + n.vy));
+        const anchor = targetPos.get(n.id);
+        if (anchor) {
+          n.vy += (anchor.y - n.y) * 0.055;
+          n.vx += (anchor.x - n.x) * 0.028;
+        }
+        n.vx *= 0.76;
+        n.vy *= 0.76;
+        n.x = Math.max(n.w / 2 + 10, Math.min(VIEW_W - n.w / 2 - 10, n.x + n.vx));
+        n.y = Math.max(108, Math.min(stageH - n.h / 2 - 12, n.y + n.vy));
         totalMotion += Math.abs(n.vx) + Math.abs(n.vy);
       }
 
@@ -276,7 +345,7 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
       cancelAnimationFrame(raf);
       triggerPhysicsWake.current = null;
     };
-  }, [graph.nodes, synthEdges]);
+  }, [graph.nodes, synthEdges, stageH]);
 
   // Non-passive wheel zoom listener so Chromium logs 0 passive-listener warnings
   const hasNodes = graph.nodes.length > 0;
@@ -338,7 +407,7 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
       const target = simRef.current.find((n) => n.id === d.nodeId);
       if (target) {
         target.x = Math.max(target.w / 2 + 12, Math.min(VIEW_W - target.w / 2 - 12, pt.x));
-        target.y = Math.max(104, Math.min(VIEW_H - target.h / 2 - 12, pt.y));
+        target.y = Math.max(104, Math.min(stageH - target.h / 2 - 12, pt.y));
         setRenderNodes(simRef.current.map((n) => ({ ...n })));
         triggerPhysicsWake.current?.();
       }
@@ -412,7 +481,7 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
     }
   }
 
-  const stageHeightPx = Math.max(compact ? 195 : 320, Math.round(VIEW_H * fitScale));
+  const stageHeightPx = Math.max(compact ? 195 : 320, Math.round(stageH * fitScale));
 
   return (
     <div
@@ -489,15 +558,15 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
           className="origin-top-left"
           style={{
             width: `${VIEW_W}px`,
-            height: `${VIEW_H}px`,
+            height: `${stageH}px`,
             transform: `scale(${fitScale})`,
           }}
         >
           {/* Layer 1: Vector Bezier Filaments & Animated Glowing Energy Pulses */}
           <svg
-            viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+            viewBox={`0 0 ${VIEW_W} ${stageH}`}
             width={VIEW_W}
-            height={VIEW_H}
+            height={stageH}
             className="pointer-events-none absolute inset-0 block"
             role="img"
             aria-label="Nova Living Memory Graph"
@@ -571,12 +640,14 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
                 );
               })}
 
-              {/* L2 Scene -> L1 Memory Atom Synthesis Filaments */}
+              {/* L2 Scene -> L1 Memory Atom Synthesis & Bi-Temporal Supersession Filaments */}
               {synthEdges.map((edge, i) => {
                 const src = byId.get(edge.source_key);
                 const dst = byId.get(edge.target_id);
                 if (!src || !dst) return null;
-                const active = hitUris.has(src.node.uri) && hitUris.has(dst.node.uri);
+                const isSupersede = edge.relation === 'superseded_by';
+                const active =
+                  !isSupersede && hitUris.has(src.node.uri) && hitUris.has(dst.node.uri);
                 const y1 = src.y < dst.y ? src.y + src.h / 2 : src.y - src.h / 2;
                 const y2 = src.y < dst.y ? dst.y - dst.h / 2 : dst.y + dst.h / 2;
                 const midY = (y1 + y2) / 2;
@@ -592,19 +663,26 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
                       d={d}
                       fill="none"
                       stroke={
-                        active
-                          ? accent
-                          : isDark
-                            ? 'rgba(255,255,255,0.16)'
-                            : 'rgba(24,25,31,0.16)'
+                        isSupersede
+                          ? '#f59e0b'
+                          : active
+                            ? accent
+                            : isDark
+                              ? 'rgba(255,255,255,0.16)'
+                              : 'rgba(24,25,31,0.16)'
                       }
-                      strokeWidth={active ? 2.4 : 1.15}
-                      strokeDasharray={active ? 'none' : '4 5'}
+                      strokeOpacity={isSupersede ? 0.72 : 1}
+                      strokeWidth={isSupersede ? 1.85 : active ? 2.4 : 1.15}
+                      strokeDasharray={isSupersede ? '5 4' : active ? 'none' : '4 5'}
                     />
-                    {active && (
-                      <circle r={4.2} fill={accent} filter="url(#nova-energy-glow)">
+                    {(active || isSupersede) && (
+                      <circle
+                        r={isSupersede ? 3.2 : 4.2}
+                        fill={isSupersede ? '#f59e0b' : accent}
+                        filter="url(#nova-energy-glow)"
+                      >
                         <animateMotion
-                          dur={`${1.35 + (i % 3) * 0.22}s`}
+                          dur={`${isSupersede ? 2.1 : 1.35 + (i % 3) * 0.22}s`}
                           repeatCount="indefinite"
                           path={d}
                         />
@@ -661,25 +739,29 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
             {/* Draggable Frosted Neural Glass Scene & Atom Cards */}
             {renderNodes.map((sn) => {
               const { node, x, y, w, h } = sn;
-              const isRecalled = hitUris.has(node.uri);
+              const isRecalled = hitUris.has(node.uri) || highlightSet.has(node.id);
               const isSelected = selectedNodeId === node.id;
               const isL2 = node.layer === 'L2';
+              const isSuperseded = Boolean(node.superseded);
               const dimmed =
                 (hoveredId !== null && !neighbors.get(hoveredId)?.has(node.id)) ||
                 (activeHits.length > 0 && !isRecalled && !isSelected && hoveredId === null);
 
               const kindLabel = localizeKindBadge(node.kind, dict);
-              const badgeText = isL2
-                ? dict.graphBadgeScene
-                : node.decay_exempt
-                  ? `${dict.graphBadgeSafeguard} · ${kindLabel}`
-                  : kindLabel;
+              const badgeText = isSuperseded
+                ? dict.supersededBadge
+                : isL2
+                  ? dict.graphBadgeScene
+                  : node.decay_exempt
+                    ? `${dict.graphBadgeSafeguard} · ${kindLabel}`
+                    : kindLabel;
 
               return (
                 <div
                   key={node.id}
                   data-recalled={isRecalled ? 'true' : 'false'}
                   data-safeguard={node.decay_exempt ? 'true' : 'false'}
+                  data-superseded={isSuperseded ? 'true' : 'false'}
                   data-selected={isSelected ? 'true' : 'false'}
                   onPointerDown={(e) => handleNodePointerDown(e, node.id)}
                   onClick={(e) => {
@@ -694,10 +776,12 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
                     top: `${y - h / 2}px`,
                     width: `${w}px`,
                     minHeight: `${h}px`,
-                    opacity: dimmed ? 0.48 : 1,
+                    opacity: dimmed ? 0.42 : isSuperseded ? 0.72 : 1,
+                    borderStyle: isSuperseded ? 'dashed' : undefined,
+                    borderColor: isSuperseded ? 'var(--amber)' : undefined,
                   }}
                 >
-                  {isRecalled && (
+                  {isRecalled && !isSuperseded && (
                     <span
                       className="sonar-ring-card pointer-events-none absolute -inset-1 rounded-[18px] border"
                       style={{ borderColor: 'var(--accent)' }}
@@ -708,23 +792,27 @@ export const MemoryGraph: React.FC<MemoryGraphProps> = ({
                     <span
                       className="inline-flex items-center gap-1 text-[9.5px] font-bold tracking-wider uppercase"
                       style={{
-                        color: isRecalled
-                          ? 'var(--accent)'
-                          : node.decay_exempt
-                            ? 'var(--amber)'
-                            : 'var(--text-muted)',
+                        color: isSuperseded
+                          ? 'var(--amber)'
+                          : isRecalled
+                            ? 'var(--accent)'
+                            : node.decay_exempt
+                              ? 'var(--amber)'
+                              : 'var(--text-muted)',
                       }}
                     >
                       {nodeIcon(node)}
                       <span>{badgeText}</span>
                     </span>
-                    {node.decay_exempt && (
+                    {node.decay_exempt && !isSuperseded && (
                       <Pin className="h-3 w-3 shrink-0" style={{ color: 'var(--amber)' }} />
                     )}
                   </div>
 
                   <div
-                    className="mt-1 line-clamp-2 text-[13px] font-semibold leading-snug"
+                    className={`mt-1 line-clamp-2 text-[13px] font-semibold leading-snug ${
+                      isSuperseded ? 'line-through opacity-80' : ''
+                    }`}
                     style={{ color: 'var(--text-primary)' }}
                   >
                     {node.label}

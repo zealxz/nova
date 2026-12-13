@@ -9,9 +9,9 @@ use nova_channels::{
 };
 use nova_core::{HotContext, NovaConfig, NovaHome, Result, TieredModelRouter};
 use nova_memory::{
-    AtomKind, EmbeddingProvider, MemoryStore, NewAtomInput, NoopEmbeddingProvider,
-    OpenAiEmbeddingProvider, RecallEngine, RecallQuery, Reflector, Visibility,
-    migrate_from_hermes_readonly, run_memory_benchmark,
+    AtomKind, EmbeddingProvider, ImportFormat, ImportRequest, MemoryStore, NewAtomInput,
+    NoopEmbeddingProvider, OpenAiEmbeddingProvider, RecallEngine, RecallQuery, Reflector,
+    Visibility, import_history, migrate_from_hermes_readonly, run_memory_benchmark,
 };
 use nova_sandbox::{PolicyEngine, build_default_driver, probe_sandbox_status};
 use nova_scheduler::NovaScheduler;
@@ -30,7 +30,7 @@ struct Cli {
     home: Option<PathBuf>,
 
     #[command(subcommand)]
-    command: Commands,
+    command: Option<Commands>,
 }
 
 #[derive(Subcommand)]
@@ -51,6 +51,20 @@ enum Commands {
         /// Seed anonymized showcase data if database is empty
         #[arg(long)]
         seed_demo: bool,
+        /// Automatically open Nova Studio in the default system browser
+        #[arg(long)]
+        open: bool,
+    },
+    /// Import past AI chat history (ChatGPT conversations.json, Claude export, or Markdown notes)
+    Import {
+        /// Path to conversations.json, Claude export JSON, or Markdown/text notes (omit with --sample)
+        file: Option<PathBuf>,
+        /// Import format override: auto | chatgpt_json | claude_json | markdown | plain_text
+        #[arg(long, default_value = "auto")]
+        format: String,
+        /// Import the built-in 2-year sample export for instant exploration
+        #[arg(long)]
+        sample: bool,
     },
     /// Strictly read-only migration from an existing ~/.hermes directory into NOVA_HOME
     Migrate {
@@ -123,10 +137,26 @@ async fn run() -> Result<()> {
     let home = NovaHome::resolve(cli.home)?;
 
     match cli.command {
-        Commands::Init { seed_demo } => cmd_init(&home, seed_demo),
-        Commands::Doctor => cmd_doctor(&home).await,
-        Commands::Serve { bind, seed_demo } => cmd_serve(&home, bind, seed_demo).await,
-        Commands::Migrate { from_hermes } => {
+        None => {
+            // Zero-CLI double-click mode: auto-initialize layout, start on first open localhost port, and open browser
+            if !home.config_path().exists() {
+                let _ = cmd_init(&home, false);
+            }
+            cmd_serve(&home, None, false, true, true).await
+        }
+        Some(Commands::Init { seed_demo }) => cmd_init(&home, seed_demo),
+        Some(Commands::Doctor) => cmd_doctor(&home).await,
+        Some(Commands::Serve {
+            bind,
+            seed_demo,
+            open,
+        }) => cmd_serve(&home, bind, seed_demo, open, false).await,
+        Some(Commands::Import {
+            file,
+            format,
+            sample,
+        }) => cmd_import(&home, file, &format, sample),
+        Some(Commands::Migrate { from_hermes }) => {
             home.ensure_layout()?;
             let (cfg, _) = NovaConfig::load_from_home(&home)?;
             let store = MemoryStore::open(&home.db_path(&cfg.memory.db_filename))?;
@@ -134,9 +164,9 @@ async fn run() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
-        Commands::Bench {
+        Some(Commands::Bench {
             kind: BenchCommands::Memory { dataset, strict },
-        } => {
+        }) => {
             let report = run_memory_benchmark(&dataset).await?;
             println!("{}", serde_json::to_string_pretty(&report)?);
             if strict && report.passed_cases != report.total_cases {
@@ -144,8 +174,54 @@ async fn run() -> Result<()> {
             }
             Ok(())
         }
-        Commands::Memory { action } => cmd_memory(&home, action).await,
+        Some(Commands::Memory { action }) => cmd_memory(&home, action).await,
     }
+}
+
+fn cmd_import(
+    home: &NovaHome,
+    file: Option<PathBuf>,
+    format_str: &str,
+    sample: bool,
+) -> Result<()> {
+    home.ensure_layout()?;
+    let (cfg, _) = NovaConfig::load_from_home(home)?;
+    let store = MemoryStore::open(&home.db_path(&cfg.memory.db_filename))?;
+    let parsed_fmt = match format_str.trim().to_ascii_lowercase().as_str() {
+        "chatgpt" | "chatgpt_json" => ImportFormat::ChatgptJson,
+        "claude" | "claude_json" => ImportFormat::ClaudeJson,
+        "md" | "markdown" => ImportFormat::Markdown,
+        "txt" | "plain_text" => ImportFormat::PlainText,
+        _ => ImportFormat::Auto,
+    };
+    let (content, filename) = if sample {
+        (None, Some("sample_conversations.json".to_string()))
+    } else {
+        let path = file.ok_or_else(|| {
+            nova_core::NovaError::Validation(
+                "provide a file path (e.g. `nova import conversations.json`) or pass `--sample`"
+                    .into(),
+            )
+        })?;
+        let text = std::fs::read_to_string(&path)?;
+        let fname = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .map(ToString::to_string);
+        (Some(text), fname)
+    };
+    let rep = import_history(
+        &store,
+        &ImportRequest {
+            content,
+            filename,
+            format: Some(parsed_fmt),
+            use_sample: sample,
+            locale: Some(cfg.identity.language.clone()),
+        },
+    )?;
+    println!("{}", serde_json::to_string_pretty(&rep)?);
+    Ok(())
 }
 
 fn cmd_init(home: &NovaHome, seed_demo: bool) -> Result<()> {
@@ -290,7 +366,13 @@ async fn cmd_memory(home: &NovaHome, action: MemoryCommands) -> Result<()> {
     Ok(())
 }
 
-async fn cmd_serve(home: &NovaHome, bind_override: Option<String>, seed_demo: bool) -> Result<()> {
+async fn cmd_serve(
+    home: &NovaHome,
+    bind_override: Option<String>,
+    seed_demo: bool,
+    open_browser: bool,
+    auto_port_fallback: bool,
+) -> Result<()> {
     home.ensure_layout()?;
     let (mut cfg, env_map) = NovaConfig::load_from_home(home)?;
     if let Some(b) = bind_override {
@@ -421,10 +503,50 @@ async fn cmd_serve(home: &NovaHome, bind_override: Option<String>, seed_demo: bo
     let app = build_router(state);
     let bind_addr = cfg.channels.web_studio.bind.clone();
     let base_path = cfg.channels.web_studio.base_path.clone();
-    let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
-    tracing::info!("Nova Studio listening on http://{bind_addr}{base_path}/");
+    let listener = match tokio::net::TcpListener::bind(&bind_addr).await {
+        Ok(l) => l,
+        Err(err) if auto_port_fallback => {
+            let mut found = None;
+            for port in 18781..=18799 {
+                let candidate = format!("127.0.0.1:{port}");
+                if let Ok(l) = tokio::net::TcpListener::bind(&candidate).await {
+                    found = Some(l);
+                    break;
+                }
+            }
+            found.ok_or(err)?
+        }
+        Err(err) => return Err(err.into()),
+    };
+    let actual_addr = listener.local_addr()?;
+    let url = format!("http://{actual_addr}{base_path}/");
+    tracing::info!("Nova Studio listening on {url}");
+    if open_browser && std::env::var("NOVA_NO_OPEN").as_deref() != Ok("1") {
+        let open_url = url.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(350)).await;
+            launch_system_browser(&open_url);
+        });
+    }
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+fn launch_system_browser(url: &str) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", "", url])
+            .spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open").arg(url).spawn();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+    }
 }
 
 fn build_embedding_provider(
@@ -448,6 +570,79 @@ fn build_embedding_provider(
 /// Seeds universal anonymized developer + everyday showcase data for `--seed-demo` evaluation & live UI preview.
 /// Uses English as the canonical open-source default while indexing bilingual trigger keywords so both EN and ZH queries hit in < 1 ms.
 fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
+    store.retain_atom(NewAtomInput {
+        id: Some("atom_launch_rule".to_string()),
+        kind: AtomKind::Constraint,
+        subject: "Launch-Week Anti-All-Nighter Rule".to_string(),
+        content: "Hard rule after last November's launch disaster: never pull all-nighters or rewrite working code within 48 hours of a deadline — it broke checkout and caused a two-week burnout.".to_string(),
+        tags: vec![
+            "launch".to_string(),
+            "deadline".to_string(),
+            "all-nighter".to_string(),
+            "rewrite".to_string(),
+            "发布".to_string(),
+            "上线".to_string(),
+            "通宵".to_string(),
+            "重写".to_string(),
+        ],
+        confidence: 1.0,
+        decay_exempt: true,
+        visibility: Visibility::Private,
+        valid_from: Some("2025-11-18T00:00:00+00:00".to_string()),
+        valid_to: None,
+        supersedes_id: None,
+        supersede_reason: None,
+        provenance: json!({"source": "demo_seed"}),
+    })?;
+    store.retain_atom(NewAtomInput {
+        id: Some("atom_caffeine_v1".to_string()),
+        kind: AtomKind::Preference,
+        subject: "Caffeine & Afternoon Coffee".to_string(),
+        content: "Usually grab a double espresso around 4 PM to push through afternoon reviews."
+            .to_string(),
+        tags: vec![
+            "coffee".to_string(),
+            "espresso".to_string(),
+            "caffeine".to_string(),
+            "咖啡".to_string(),
+            "浓缩".to_string(),
+        ],
+        confidence: 0.9,
+        decay_exempt: false,
+        visibility: Visibility::Private,
+        valid_from: Some("2025-03-10T00:00:00+00:00".to_string()),
+        valid_to: None,
+        supersedes_id: None,
+        supersede_reason: None,
+        provenance: json!({"source": "demo_seed"}),
+    })?;
+    store.retain_atom(NewAtomInput {
+        id: Some("atom_caffeine_v2".to_string()),
+        kind: AtomKind::Preference,
+        subject: "Caffeine & Afternoon Coffee".to_string(),
+        content:
+            "Switched strictly to decaf after 2 PM because afternoon espresso wrecked deep sleep."
+                .to_string(),
+        tags: vec![
+            "coffee".to_string(),
+            "decaf".to_string(),
+            "caffeine".to_string(),
+            "sleep".to_string(),
+            "咖啡".to_string(),
+            "低因".to_string(),
+            "睡眠".to_string(),
+        ],
+        confidence: 1.0,
+        decay_exempt: false,
+        visibility: Visibility::Private,
+        valid_from: Some("2026-02-14T00:00:00+00:00".to_string()),
+        valid_to: None,
+        supersedes_id: Some("atom_caffeine_v1".to_string()),
+        supersede_reason: Some(
+            "Switched strictly to decaf after 2 PM to protect sleep quality.".to_string(),
+        ),
+        provenance: json!({"source": "demo_seed"}),
+    })?;
     store.retain_atom(NewAtomInput {
         id: Some("atom_allergy_peanut".to_string()),
         kind: AtomKind::Constraint,
@@ -573,6 +768,27 @@ fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
         provenance: json!({"source": "demo_seed"}),
     })?;
 
+    store.upsert_scene(
+        "nova://scenes/launch-and-work-guardrails",
+        "Launch Guardrails & Daily Rhythm",
+        "Protects release stability with past launch-week lessons and tracks active caffeine/focus cutoffs.",
+        "1) Pinned Lesson (Nov 2025): never pull all-nighters or rewrite working code within 48h of launch;\n2) Active Habit (Feb 2026, superseded afternoon espresso): strictly decaf after 2 PM.",
+        &[
+            "atom_launch_rule".to_string(),
+            "atom_caffeine_v2".to_string(),
+        ],
+        &[
+            "launch".to_string(),
+            "all-nighter".to_string(),
+            "rewrite".to_string(),
+            "coffee".to_string(),
+            "espresso".to_string(),
+            "发布".to_string(),
+            "通宵".to_string(),
+            "咖啡".to_string(),
+        ],
+        Visibility::Private,
+    )?;
     store.upsert_scene(
         "nova://scenes/dining-safety",
         "Dining & Allergy Safety",

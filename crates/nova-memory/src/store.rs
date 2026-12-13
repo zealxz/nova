@@ -185,6 +185,10 @@ pub struct GraphNodeView {
     pub decay_exempt: bool,
     pub salience: f64,
     pub summary: String,
+    #[serde(default)]
+    pub superseded: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub superseded_by: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -676,6 +680,13 @@ impl MemoryStore {
                             .unwrap_or_else(|| "canonical slot updated".to_string()),
                     ],
                 )?;
+                let _ = conn.execute(
+                    "INSERT INTO memory_edges(source_key, target_type, target_id, relation, weight, created_at, updated_at)
+                     VALUES (?1, 'atom', ?2, 'superseded_by', 0.95, ?3, ?3)
+                     ON CONFLICT(source_key, target_type, target_id, relation)
+                     DO UPDATE SET updated_at = excluded.updated_at",
+                    params![new_id, old_id, now],
+                );
                 return Ok(RetainOutcome::Superseded { old_id, new_id });
             }
 
@@ -1345,8 +1356,12 @@ impl MemoryStore {
                 decay_exempt: false,
                 salience: 1.5,
                 summary: s.abstract_text.clone(),
+                superseded: false,
+                superseded_by: None,
             });
         }
+        let active_ids: std::collections::HashSet<&str> =
+            atoms.iter().map(|a| a.id.as_str()).collect();
         for a in &atoms {
             nodes.push(GraphNodeView {
                 id: a.id.clone(),
@@ -1357,10 +1372,56 @@ impl MemoryStore {
                 decay_exempt: a.decay_exempt,
                 salience: a.salience,
                 summary: a.content.chars().take(160).collect(),
+                superseded: false,
+                superseded_by: None,
             });
         }
 
-        let edges = self.with_conn(|conn| {
+        let superseded_atoms = self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, kind, subject, content, tags_json, confidence, salience, decay_exempt, visibility,
+                        valid_from, valid_to, recorded_at, updated_at, last_referenced_at, superseded_by,
+                        provenance_json, access_count
+                 FROM memory_atoms
+                 WHERE superseded_by IS NOT NULL
+                 ORDER BY updated_at DESC LIMIT 8",
+            )?;
+            let rows = stmt.query_map([], row_to_atom)?;
+            let mut out = Vec::new();
+            for r in rows {
+                out.push(r?);
+            }
+            Ok(out)
+        })?;
+
+        let mut extra_edges = Vec::new();
+        for old in superseded_atoms {
+            if let Some(ref replacement) = old.superseded_by
+                && active_ids.contains(replacement.as_str())
+            {
+                nodes.push(GraphNodeView {
+                    id: old.id.clone(),
+                    label: old.subject.clone(),
+                    layer: "L1".to_string(),
+                    kind: old.kind.as_str().to_string(),
+                    uri: format!("nova://atoms/{}", old.id),
+                    decay_exempt: old.decay_exempt,
+                    salience: 0.45,
+                    summary: old.content.chars().take(160).collect(),
+                    superseded: true,
+                    superseded_by: Some(replacement.clone()),
+                });
+                extra_edges.push(GraphEdge {
+                    source_key: replacement.clone(),
+                    target_type: "atom".to_string(),
+                    target_id: old.id,
+                    relation: "superseded_by".to_string(),
+                    weight: 0.95,
+                });
+            }
+        }
+
+        let mut edges = self.with_conn(|conn| {
             let mut stmt = conn.prepare(
                 "SELECT source_key, target_type, target_id, relation, weight
                  FROM memory_edges ORDER BY weight DESC LIMIT 300",
@@ -1380,6 +1441,15 @@ impl MemoryStore {
             }
             Ok(out)
         })?;
+        for ee in extra_edges {
+            if !edges.iter().any(|e| {
+                e.relation == "superseded_by"
+                    && e.source_key == ee.source_key
+                    && e.target_id == ee.target_id
+            }) {
+                edges.push(ee);
+            }
+        }
 
         Ok(GraphSnapshot { nodes, edges })
     }

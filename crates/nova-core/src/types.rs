@@ -249,6 +249,28 @@ pub enum AgUiEvent {
         token_budget_used: usize,
         hits: Vec<RecallSignalBreakdown>,
     },
+    MemoryMutated {
+        run_id: String,
+        action: String,
+        kind: String,
+        new_id: String,
+        new_subject: String,
+        new_content: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        old_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        old_subject: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        old_content: Option<String>,
+    },
+    PushbackDetected {
+        run_id: String,
+        atom_id: String,
+        subject: String,
+        content: String,
+        recorded_date: String,
+        trigger_summary: String,
+    },
     ReasoningDelta {
         run_id: String,
         delta: String,

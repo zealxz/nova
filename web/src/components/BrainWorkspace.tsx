@@ -11,6 +11,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { api } from '../api';
@@ -40,12 +41,14 @@ interface BrainWorkspaceProps {
   supersessions: SupersessionEntry[];
   hotFiles: HotFileEntry[];
   lastTurnHits: RecallSignalBreakdown[];
+  highlightNodeIds?: string[];
   theme: 'dark' | 'light';
   locale: Locale;
   showXRay: boolean;
   dict: Dict;
   onPulse: () => void;
   onRefreshAll: () => Promise<void>;
+  onOpenImport?: () => void;
 }
 
 type BrainSubView = 'canvas' | 'evolution' | 'persona';
@@ -57,12 +60,14 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
   supersessions,
   hotFiles,
   lastTurnHits,
+  highlightNodeIds = [],
   theme,
   locale,
   showXRay,
   dict,
   onPulse,
   onRefreshAll,
+  onOpenImport,
 }) => {
   const presets = DEMO_RECALL_PRESETS[locale];
   const [subView, setSubView] = useState<BrainSubView>('canvas');
@@ -273,6 +278,20 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
             </span>
           </div>
 
+          {onOpenImport && (
+            <button
+              type="button"
+              onClick={onOpenImport}
+              className="inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition hover:bg-white/10"
+              style={{
+                borderColor: 'var(--accent)',
+                backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent)',
+              }}
+            >
+              <Upload className="h-3.5 w-3.5" /> {dict.importHistoryCta}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -463,6 +482,7 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
               graph={localizedGraph}
               activeHits={recallOutcome?.hits ?? lastTurnHits}
               activeQuery={activeQuery || undefined}
+              highlightNodeIds={highlightNodeIds}
               selectedNodeId={selectedNode?.id ?? null}
               onSelectNode={(n) => {
                 setSelectedNodeId((prev) => (prev === n.id ? null : n.id));

@@ -2,11 +2,11 @@
 
 # Nova
 
-**使用 Rust 构建的独立、轻量、单二进制个人 AI 伙伴运行时与可视化工作台。**
+**把你在 ChatGPT 和 Claude 里养了几年的记忆带回家。**
 
-四层双时态记忆 · 多模型热切换 · Linux Landlock 内核沙箱 · ~10–12 MiB Linux 常驻内存
+一键导入旧 AI 聊天记录 · 7+ 家前沿模型随切不失忆 · 当场自我纠偏与翻旧账拦截 · 11 MiB 私有单文件应用
 
-[**在线交互体验页**](https://zealxz.github.io/nova/) · [**快速开始**](#-快速开始) · [**架构说明**](docs/ARCHITECTURE.md) · [**English**](README.md)
+[**在线体验 3 秒记忆唤醒**](https://zealxz.github.io/nova/) · [**快速开始**](#-快速开始) · [**架构说明**](docs/ARCHITECTURE.md) · [**English**](README.md)
 
 [![CI](https://github.com/zealxz/nova/actions/workflows/ci.yml/badge.svg)](https://github.com/zealxz/nova/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zealxz/nova?color=14b8a6)](https://github.com/zealxz/nova/releases)
@@ -16,9 +16,13 @@
 
 ---
 
-**Nova** 将四层双时态记忆引擎（**SQLite FTS5 + 静态链接 `sqlite-vec`**）、支持零重启热重载的多供应商模型路由、**Linux Landlock** 内核级文件系统隔离、两阶段懒加载 MCP 进程池、多端投递状态机（Web Studio PWA、Telegram、微信 iLink）以及内嵌 **React 19 + Framer Motion** 交互工作台打包进**单个约 10–12 MiB 的独立可执行文件**中，运行期零 Python、零 Node.js、零外部数据库进程依赖。
+大模型每季度洗一次牌，但你攒了几年的偏好、教训和生活上下文却一直被锁在各家云端 App 里——每换一家模型，都要从头自我介绍一遍。
 
-面向 **2 vCPU / 4 GiB** 低配单机 VPS 长期自用与开源展示设计，让你清晰看见 AI 记住了什么、为什么召回它，并在每一轮对话中自由切换最合适的模型。
+**Nova** 给你的长期个人记忆建一座只属于你自己的本地保险库：
+- **一键带走旧 AI 记忆（ChatGPT / Claude / Markdown）**：把官方导出的 `conversations.json` 或个人笔记直接拖进 Nova Studio（或执行 `nova import conversations.json`），全程本地解析不上传云端，自动提炼长期习惯与底线，并把过时旧结论自动标记为 `SUPERSEDED` 归档。
+- **大模型只是可更换芯片，懂你的灵魂始终不变**：每轮对话随时零重启切换 **GPT-6.3**、**Claude 5.5**、**Gemini 4**、**Z.AI GLM-5.4**、**DeepSeek V4.1**、**OpenRouter** 或 **本地 Ollama**，同一份活记忆星图 100% 延续。
+- **当场改口纠偏 + 敢翻旧账拦住你**：对话里改口推翻旧习惯时，右侧图谱肉眼可见标灰旧节点并连出琥珀色演化弧线；当你快要重复踩坑时，Nova 直接亮出你带日期的过往教训反驳你，拒绝盲目迎合。
+- **双击即用，保险库级安全**：单个约 10–12 MiB 可执行文件（Linux 实测 **11.1 MiB 常驻内存**），零 Python、零 Node、零 Docker；下载后直接双击即可自动打开浏览器工作台，Linux 服务器默认启用内核级 **Landlock** 只读隔离。
 
 <p align="center">
   <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio v0.3.0 — 对话实时记忆脉冲、主角神经玻璃图谱与暖纸编辑级阅读器" width="100%" />
@@ -38,18 +42,18 @@
 
 ---
 
-## 实测工程指标（v0.3.1）
+## 实测工程指标（v0.4.0）
 
 以下数据均采集自 `release` 编译产物（`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`）与单机 VPS 真实运行环境（`Ubuntu 24.04`，`2 vCPU / 3.6 GiB RAM`，`Linux 6.8`）：
 
 | 指标 | 实测结果 | 验证方法 |
 | :--- | :--- | :--- |
-| **Linux 运行态常驻内存（RSS）** | **10.3 MiB 空闲 / 11.2–11.8 MiB 活跃** | `systemd --user` 实跑 `nova.service` 后通过 `ps -o rss` 采集 |
-| **单文件可执行体大小**（含内置 Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`） | **10.03 MiB**（Windows x86_64）/ **11.77 MiB**（Linux x86_64） | `cargo build --release -p nova-cli` |
+| **Linux 运行态常驻内存（RSS）** | **10.3 MiB 空闲 / 11.1 MiB 活跃** | `systemd --user` 实跑 `nova.service` 后通过 `ps -o rss` 采集 |
+| **单文件可执行体大小**（含内置 Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`） | **~10.1 MiB**（Windows x86_64）/ **~11.8 MiB**（Linux x86_64） | `cargo build --release -p nova-cli` |
 | **四路并行记忆召回精度与延迟** | **6 / 6（100.0%）**，**p50 < 1 ms**，**p95 < 1 ms** | `nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict` |
 | **闲置 MCP 常驻开销** | **0 进程 / 0 MiB** | 两阶段懒加载 MCP 进程池（`LazyMcpPool`）+ 空闲自动回收 |
 | **内核文件系统沙箱** | **`kernel_enforced: true`**（`linux_landlock`） | Linux 6.8 下通过 `nova doctor` 验证，启用 `PR_SET_NO_NEW_PRIVS` |
-| **工作区自动化测试与静态检查** | **38 / 38 通过**，Clippy 与 `cargo fmt` 零告警 | `cargo test --workspace`（全真实 SQLite 与回环 HTTP/SSE，零 Mock） |
+| **工作区自动化测试与静态检查** | **40 / 40 通过**，Clippy 与 `cargo fmt` 零告警 | `cargo test --workspace`（全真实 SQLite、导入器与回环 HTTP/SSE，零 Mock） |
 
 ---
 
@@ -85,12 +89,19 @@
 
 ## 快速开始
 
-### 方式一：一键安装脚本（Linux x86_64 与 macOS Apple Silicon）
+### 方式一：下载后直接双击启动（零命令行）
+
+1. 前往 [**GitHub Releases**](https://github.com/zealxz/nova/releases/latest) 下载对应系统的预编译包并解压出 `nova`。
+2. **直接双击 `nova`**（或无参数运行 `./nova`）：Nova 会自动初始化 `~/.nova`、自动选择本机空闲端口并拉起默认浏览器进入 **Nova Studio**。
+3. 在界面点击 **导入 ChatGPT / Claude**，直接拖入旧聊天记录或运行内置 2 年样本体验活记忆星图。
+
+### 方式二：一键安装脚本（Linux x86_64 与 macOS Apple Silicon）
 
 自动拉取最新 Release 预编译包并校验 SHA-256 哈希，安装至 `~/.local/bin/nova`：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zealxz/nova/main/scripts/install.sh | sh
+nova import conversations.json   # 可选：通过命令行直接导入 ChatGPT / Claude 历史记录
 ```
 
 初始化独立数据目录（`~/.nova`）并启动内置交互演示数据：
