@@ -6,6 +6,7 @@ import type {
   GraphSnapshot,
   HealthResponse,
   HotFileEntry,
+  ImportEstimate,
   ImportReport,
   L3Proposal,
   LiveCheckResponse,
@@ -17,6 +18,7 @@ import type {
   ProviderKind,
   ProviderTemplate,
   ProviderTestResult,
+  PurgeDemoReport,
   RecallOutcome,
   ScheduledJob,
   SkillEntry,
@@ -178,10 +180,28 @@ export const api = {
     format?: 'auto' | 'chatgpt_json' | 'claude_json' | 'markdown' | 'plain_text';
     use_sample?: boolean;
     locale?: string;
+    use_llm?: boolean;
+    recent_days?: number;
   }) =>
     reqJson<ImportReport>('/memory/import', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+  memoryImportEstimate: (payload: {
+    content?: string;
+    filename?: string;
+    format?: 'auto' | 'chatgpt_json' | 'claude_json' | 'markdown' | 'plain_text';
+    use_sample?: boolean;
+    recent_days?: number;
+  }) =>
+    reqJson<ImportEstimate>('/memory/import/estimate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  purgeDemo: () =>
+    reqJson<PurgeDemoReport>('/memory/purge-demo', {
+      method: 'POST',
+      body: '{}',
     }),
   memoryLiveCheck: (message: string) =>
     reqJson<LiveCheckResponse>('/memory/live-check', {
@@ -203,7 +223,13 @@ export const api = {
     }),
   updateAtom: (
     id: string,
-    payload: { subject: string; content: string; tags: string[]; decay_exempt: boolean }
+    payload: {
+      subject: string;
+      content: string;
+      tags: string[];
+      decay_exempt: boolean;
+      visibility?: 'private' | 'shared';
+    }
   ) =>
     reqJson<{ ok: boolean }>(`/memory/atoms/${encodeURIComponent(id)}`, {
       method: 'PATCH',

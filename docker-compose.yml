@@ -9,6 +9,10 @@ services:
       - nova_data:/data
     environment:
       - NOVA_HOME=/data
+      # Required when binding 0.0.0.0 inside Docker (set a strong password before exposing):
+      - NOVA_WEB_PASSWORD=${NOVA_WEB_PASSWORD:-}
+      - NOVA_WEB_PASSWORD_HASH=${NOVA_WEB_PASSWORD_HASH:-}
+      - NOVA_WEB_SESSION_SECRET=${NOVA_WEB_SESSION_SECRET:-}
       # Optional: pass provider key directly or configure via Nova Studio Settings UI
       - NOVA_PRIMARY_API_KEY=${NOVA_PRIMARY_API_KEY:-}
       - NOVA_OPENAI_API_KEY=${NOVA_OPENAI_API_KEY:-}

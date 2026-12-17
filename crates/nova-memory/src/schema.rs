@@ -52,6 +52,21 @@ CREATE TABLE IF NOT EXISTS messages (
 
 CREATE INDEX IF NOT EXISTS idx_messages_thread_time ON messages(thread_id, created_at ASC);
 
+-- Lossless L0 archive for imported external AI chat logs (indexed into kb_fts without polluting live threads)
+CREATE TABLE IF NOT EXISTS archived_turns (
+    id TEXT PRIMARY KEY,
+    source_format TEXT NOT NULL,
+    conversation_title TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'user',
+    content TEXT NOT NULL,
+    content_hash TEXT NOT NULL UNIQUE,
+    turn_timestamp TEXT,
+    imported_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_archived_turns_time ON archived_turns(turn_timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_archived_turns_source ON archived_turns(source_format);
+
 CREATE TABLE IF NOT EXISTS context_dag_nodes (
     id TEXT PRIMARY KEY,
     thread_id TEXT NOT NULL,

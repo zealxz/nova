@@ -114,6 +114,7 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
   const [newContent, setNewContent] = useState('');
   const [newTags, setNewTags] = useState('');
   const [newPin, setNewPin] = useState(true);
+  const [newVisibility, setNewVisibility] = useState<'private' | 'shared'>('private');
 
   // Edit Selected Atom
   const [editing, setEditing] = useState(false);
@@ -121,6 +122,7 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
   const [editContent, setEditContent] = useState('');
   const [editTags, setEditTags] = useState('');
   const [editPin, setEditPin] = useState(false);
+  const [editVisibility, setEditVisibility] = useState<'private' | 'shared'>('private');
 
   // L3 Hot File Editor
   const [activeHotName, setActiveHotName] = useState<'SOUL.md' | 'USER.md' | 'MEMORY.md'>('SOUL.md');
@@ -157,6 +159,33 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
     }
   };
 
+  const hasDemoData = useMemo(
+    () =>
+      atoms.some(
+        (a) =>
+          a.id === 'atom_launch_rule' ||
+          a.id === 'atom_allergy_peanut' ||
+          a.id === 'atom_backend_v2'
+      ) || graph.nodes.some((n) => n.uri === 'nova://scenes/sample-import-context'),
+    [atoms, graph.nodes]
+  );
+
+  const handlePurgeDemo = async () => {
+    try {
+      const rep = await api.purgeDemo();
+      setSelectedNodeId(null);
+      setEditing(false);
+      setReflectNotice(
+        locale === 'zh'
+          ? `已清除演示数据：${rep.atoms_removed} 条演示记忆、${rep.archived_turns_removed} 条样本归档、${rep.scenes_removed} 个演示场景（个人真实记忆已完整保留）。`
+          : `Cleared demo data: ${rep.atoms_removed} demo atoms, ${rep.archived_turns_removed} sample archive turns, ${rep.scenes_removed} demo scenes (your personal memories remain untouched).`
+      );
+      await onRefreshAll();
+    } catch (err) {
+      setReflectNotice(err instanceof Error ? err.message : 'Purge demo failed');
+    }
+  };
+
   const handleCreateAtom = async (e: React.FormEvent) => {
     e.preventDefault();
     await api.createAtom({
@@ -168,10 +197,12 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
         .map((s) => s.trim())
         .filter(Boolean),
       decay_exempt: newPin || newKind === 'constraint',
+      visibility: newVisibility,
     });
     setNewSubject('');
     setNewContent('');
     setNewTags('');
+    setNewVisibility('private');
     setShowCreate(false);
     await onRefreshAll();
   };
@@ -186,6 +217,7 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
     setEditContent(selectedAtom?.content ?? selectedNode.summary);
     setEditTags(selectedAtom?.tags.join(', ') ?? '');
     setEditPin(selectedAtom?.decay_exempt ?? selectedNode.decay_exempt);
+    setEditVisibility(selectedAtom?.visibility ?? 'private');
     setEditing(true);
   };
 
@@ -199,6 +231,7 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
         .map((s) => s.trim())
         .filter(Boolean),
       decay_exempt: editPin,
+      visibility: editVisibility,
     });
     setEditing(false);
     await onRefreshAll();
@@ -311,6 +344,16 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
           >
             <RefreshCw className="h-3 w-3" /> {dict.runConsolidate}
           </button>
+          {hasDemoData && (
+            <button
+              type="button"
+              onClick={() => void handlePurgeDemo()}
+              className="inline-flex items-center gap-1 rounded-xl border hairline px-2.5 py-1.5 text-xs transition hover:bg-rose-500/10"
+              style={{ color: 'var(--amber)' }}
+            >
+              <Trash2 className="h-3 w-3" /> {locale === 'zh' ? '清除演示数据' : 'Clear Demo'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -386,6 +429,20 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
                     />
                     <Pin className="h-3 w-3" /> {dict.pinnedSafeguard}
                   </label>
+                  <select
+                    value={newVisibility}
+                    onChange={(e) => setNewVisibility(e.target.value as 'private' | 'shared')}
+                    aria-label={locale === 'zh' ? '可见范围' : 'Visibility'}
+                    className="rounded-xl border hairline px-2.5 py-1.5 text-xs outline-none"
+                    style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                  >
+                    <option value="private">
+                      {locale === 'zh' ? '仅私密 (Private)' : 'Private (Vault Only)'}
+                    </option>
+                    <option value="shared">
+                      {locale === 'zh' ? '共享 (MCP 可读)' : 'Shared (nova mcp-memory)'}
+                    </option>
+                  </select>
                   <button
                     type="submit"
                     className="rounded-xl px-4 py-1.5 text-xs font-semibold"
@@ -573,6 +630,20 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
                         />
                         {dict.pinnedSafeguard}
                       </label>
+                      <select
+                        value={editVisibility}
+                        onChange={(e) => setEditVisibility(e.target.value as 'private' | 'shared')}
+                        aria-label={locale === 'zh' ? '可见范围' : 'Visibility'}
+                        className="w-full rounded-lg border hairline px-2.5 py-1.5 text-xs outline-none"
+                        style={{ backgroundColor: 'var(--bg-input)', color: 'var(--text-primary)' }}
+                      >
+                        <option value="private">
+                          {locale === 'zh' ? '仅私密 (Private)' : 'Private (Vault Only)'}
+                        </option>
+                        <option value="shared">
+                          {locale === 'zh' ? '共享 (允许 nova mcp-memory 只读)' : 'Shared (Exposed via nova mcp-memory)'}
+                        </option>
+                      </select>
                       <div className="flex gap-2">
                         <button
                           type="button"
@@ -597,14 +668,33 @@ export const BrainWorkspace: React.FC<BrainWorkspaceProps> = ({
                       <div className="font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>
                         {selectedNode.label}
                       </div>
-                      {selectedNode.decay_exempt && (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-medium"
-                          style={{ backgroundColor: 'var(--amber-soft)', color: 'var(--amber)' }}
-                        >
-                          <Pin className="h-2.5 w-2.5" /> {dict.pinnedSafeguard}
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {selectedNode.decay_exempt && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-medium"
+                            style={{ backgroundColor: 'var(--amber-soft)', color: 'var(--amber)' }}
+                          >
+                            <Pin className="h-2.5 w-2.5" /> {dict.pinnedSafeguard}
+                          </span>
+                        )}
+                        {selectedAtom && (
+                          <span
+                            className="inline-flex items-center rounded-full border hairline px-2 py-0.5 font-mono text-[10px]"
+                            style={{
+                              color:
+                                selectedAtom.visibility === 'shared'
+                                  ? 'var(--accent)'
+                                  : 'var(--text-muted)',
+                            }}
+                          >
+                            {selectedAtom.visibility === 'shared'
+                              ? locale === 'zh'
+                                ? 'SHARED · MCP'
+                                : 'SHARED · MCP'
+                              : 'PRIVATE'}
+                          </span>
+                        )}
+                      </div>
                       <p className="break-words leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                         {selectedAtom?.content ?? selectedNode.summary}
                       </p>

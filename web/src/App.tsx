@@ -44,6 +44,7 @@ import {
   getDict,
   localizeArticle,
   localizeArticleCategory,
+  localizeMutation,
   type Locale,
 } from './i18n';
 import type {
@@ -188,6 +189,10 @@ export const App: React.FC = () => {
   const localizedActiveArticle = useMemo(
     () => (activeArticle ? localizeArticle(activeArticle, locale) : null),
     [activeArticle, locale]
+  );
+  const localizedLastMutation = useMemo(
+    () => (lastMutation ? localizeMutation(lastMutation, locale) : null),
+    [lastMutation, locale]
   );
 
   useEffect(() => {
@@ -546,7 +551,8 @@ export const App: React.FC = () => {
         recall.latency_ms,
         locale,
         liveCheck.mutation,
-        liveCheck.pushback
+        liveCheck.pushback,
+        atoms
       );
       setStreamReasoning(preview.reasoning);
 
@@ -663,6 +669,8 @@ export const App: React.FC = () => {
     const label = locale === 'zh' ? `分支 ${threads.length + 1}` : `Branch ${threads.length + 1}`;
     const created = await api.createThread(label);
     setActiveThreadId(created.id);
+    setLastMutation(null);
+    setLastPushback(null);
     await loadAll();
     await loadMessages(created.id);
   };
@@ -679,6 +687,8 @@ export const App: React.FC = () => {
     await api.deleteThread(id);
     if (activeThreadId === id) {
       setActiveThreadId('main');
+      setLastMutation(null);
+      setLastPushback(null);
       await loadMessages('main');
     }
     await loadAll();
@@ -781,7 +791,7 @@ export const App: React.FC = () => {
                   className="hidden text-[10px] md:block"
                   style={{ color: 'var(--text-muted)' }}
                 >
-                  {dict.brandSub} · v{health?.version ?? '0.4.1'}
+                  {dict.brandSub} · v{health?.version ?? '0.5.0'}
                 </div>
               </div>
             </div>
@@ -963,6 +973,8 @@ export const App: React.FC = () => {
                               type="button"
                               onClick={() => {
                                 setActiveThreadId(th.id);
+                                setLastMutation(null);
+                                setLastPushback(null);
                                 void loadMessages(th.id);
                               }}
                               className="inline-flex items-center gap-1.5"
@@ -1160,18 +1172,18 @@ export const App: React.FC = () => {
                         </div>
                       ) : (
                         <div className="nova-surface w-full rounded-2xl px-4 py-3.5 text-sm">
-                          {idx === messages.length - 1 && lastMutation && (
+                          {idx === messages.length - 1 && localizedLastMutation && (
                             <button
                               type="button"
                               onClick={() => setTab('brain')}
                               className="mb-3 flex w-full flex-col gap-1 rounded-xl border px-3 py-2 text-left text-xs transition hover:opacity-90"
                               style={{
                                 borderColor:
-                                  lastMutation.action === 'superseded'
+                                  localizedLastMutation.action === 'superseded'
                                     ? 'var(--amber)'
                                     : 'var(--accent)',
                                 backgroundColor:
-                                  lastMutation.action === 'superseded'
+                                  localizedLastMutation.action === 'superseded'
                                     ? 'var(--amber-soft)'
                                     : 'var(--accent-soft)',
                               }}
@@ -1180,24 +1192,24 @@ export const App: React.FC = () => {
                                 <span
                                   style={{
                                     color:
-                                      lastMutation.action === 'superseded'
+                                      localizedLastMutation.action === 'superseded'
                                         ? 'var(--amber)'
                                         : 'var(--accent)',
                                   }}
                                 >
                                   ↻{' '}
-                                  {lastMutation.action === 'superseded'
+                                  {localizedLastMutation.action === 'superseded'
                                     ? dict.liveMutationUpdated
                                     : dict.liveMutationCreated}
-                                  : {lastMutation.new_subject}
+                                  : {localizedLastMutation.new_subject}
                                 </span>
                                 <span className="font-mono text-[10px] opacity-80">
                                   {dict.tryBrainCta} →
                                 </span>
                               </div>
-                              {lastMutation.old_content && (
+                              {localizedLastMutation.old_content && (
                                 <div className="truncate text-[11px] line-through opacity-75">
-                                  {lastMutation.old_content}
+                                  {localizedLastMutation.old_content}
                                 </div>
                               )}
                             </button>

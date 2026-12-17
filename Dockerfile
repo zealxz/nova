@@ -31,4 +31,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD curl -fsS http://127.0.0.1:18780/health || exit 1
 
 ENTRYPOINT ["/usr/local/bin/nova"]
-CMD ["--home", "/data", "serve", "--bind", "0.0.0.0:18780", "--seed-demo"]
+CMD ["--home", "/data", "serve", "--bind", "0.0.0.0:18780"]

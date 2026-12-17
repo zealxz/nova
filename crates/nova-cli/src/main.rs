@@ -5,13 +5,17 @@ use std::time::{Duration, Instant};
 use clap::{Parser, Subcommand};
 use nova_channels::{
     AgentOrchestrator, ApprovalHub, DeliveryRouter, EventStreamHub, TelegramBotClient,
-    WebStudioState, WeixinIlinkClient, build_router,
+    WebStudioState, build_router, hash_password_sha256,
 };
-use nova_core::{HotContext, NovaConfig, NovaHome, Result, TieredModelRouter};
+use nova_core::{
+    ChannelKind, ChatMessage, HotContext, LlmRequest, ModelTier, NovaConfig, NovaHome, Result,
+    Role, TieredModelRouter,
+};
 use nova_memory::{
     AtomKind, EmbeddingProvider, ImportFormat, ImportRequest, MemoryStore, NewAtomInput,
     NoopEmbeddingProvider, OpenAiEmbeddingProvider, RecallEngine, RecallQuery, Reflector,
-    Visibility, import_history, migrate_from_hermes_readonly, run_memory_benchmark,
+    SharedMemoryMcpHandler, Visibility, apply_llm_extracted_atoms, extract_turns_for_llm,
+    import_history, migrate_from_hermes_readonly, parse_llm_extracted_atoms, run_memory_benchmark,
 };
 use nova_sandbox::{PolicyEngine, build_default_driver, probe_sandbox_status};
 use nova_scheduler::NovaScheduler;
@@ -62,16 +66,27 @@ enum Commands {
         /// Import format override: auto | chatgpt_json | claude_json | markdown | plain_text
         #[arg(long, default_value = "auto")]
         format: String,
-        /// Import the built-in 2-year sample export for instant exploration
+        /// Import the built-in 6-conversation sample export for exploration
         #[arg(long)]
         sample: bool,
+        /// Stage 2 opt-in: run configured LLM/Ollama extraction over recent user turns after Stage 1 lossless archiving
+        #[arg(long)]
+        llm_extract: bool,
+        /// Lookback window in days when --llm-extract is enabled (default: 90)
+        #[arg(long, default_value_t = 90)]
+        recent_days: u32,
     },
     /// Strictly read-only migration from an existing ~/.hermes directory into NOVA_HOME
     Migrate {
         /// Source ~/.hermes directory (opened read-only)
         #[arg(long)]
         from_hermes: PathBuf,
+        /// Scan source assets and print the migration report without writing to NOVA_HOME
+        #[arg(long)]
+        dry_run: bool,
     },
+    /// Run the read-only shared-memory MCP server over JSON-RPC stdio (exposes only visibility="shared")
+    McpMemory,
     /// Run reproducible benchmarks
     Bench {
         #[command(subcommand)]
@@ -113,13 +128,19 @@ enum MemoryCommands {
         tags: Option<String>,
         #[arg(long)]
         decay_exempt: bool,
+        /// Visibility scope: private (default) or shared (exposed by `nova mcp-memory`)
+        #[arg(long, default_value = "private")]
+        visibility: String,
     },
     Reflect,
+    /// Remove seeded showcase or sample import data while preserving real user memories
+    PurgeDemo,
 }
 
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
@@ -155,15 +176,25 @@ async fn run() -> Result<()> {
             file,
             format,
             sample,
-        }) => cmd_import(&home, file, &format, sample),
-        Some(Commands::Migrate { from_hermes }) => {
-            home.ensure_layout()?;
-            let (cfg, _) = NovaConfig::load_from_home(&home)?;
-            let store = MemoryStore::open(&home.db_path(&cfg.memory.db_filename))?;
-            let rep = migrate_from_hermes_readonly(&from_hermes, &home, &store)?;
+            llm_extract,
+            recent_days,
+        }) => cmd_import(&home, file, &format, sample, llm_extract, recent_days).await,
+        Some(Commands::Migrate {
+            from_hermes,
+            dry_run,
+        }) => {
+            let rep = if dry_run {
+                migrate_from_hermes_readonly(&from_hermes, &home, None, true)?
+            } else {
+                home.ensure_layout()?;
+                let (cfg, _) = NovaConfig::load_from_home(&home)?;
+                let store = MemoryStore::open(&home.db_path(&cfg.memory.db_filename))?;
+                migrate_from_hermes_readonly(&from_hermes, &home, Some(&store), false)?
+            };
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
+        Some(Commands::McpMemory) => cmd_mcp_memory(&home).await,
         Some(Commands::Bench {
             kind: BenchCommands::Memory { dataset, strict },
         }) => {
@@ -178,14 +209,25 @@ async fn run() -> Result<()> {
     }
 }
 
-fn cmd_import(
+async fn cmd_mcp_memory(home: &NovaHome) -> Result<()> {
+    home.ensure_layout()?;
+    let (cfg, env_map) = NovaConfig::load_from_home(home)?;
+    let store = MemoryStore::open(&home.db_path(&cfg.memory.db_filename))?;
+    let emb = build_embedding_provider(&cfg, &env_map)?;
+    let handler = SharedMemoryMcpHandler::new(store, emb, cfg.memory.clone());
+    handler.serve_stdio().await
+}
+
+async fn cmd_import(
     home: &NovaHome,
     file: Option<PathBuf>,
     format_str: &str,
     sample: bool,
+    llm_extract: bool,
+    recent_days: u32,
 ) -> Result<()> {
     home.ensure_layout()?;
-    let (cfg, _) = NovaConfig::load_from_home(home)?;
+    let (cfg, env_map) = NovaConfig::load_from_home(home)?;
     let store = MemoryStore::open(&home.db_path(&cfg.memory.db_filename))?;
     let parsed_fmt = match format_str.trim().to_ascii_lowercase().as_str() {
         "chatgpt" | "chatgpt_json" => ImportFormat::ChatgptJson,
@@ -210,16 +252,68 @@ fn cmd_import(
             .map(ToString::to_string);
         (Some(text), fname)
     };
-    let rep = import_history(
-        &store,
-        &ImportRequest {
-            content,
-            filename,
-            format: Some(parsed_fmt),
-            use_sample: sample,
-            locale: Some(cfg.identity.language.clone()),
-        },
-    )?;
+    let req = ImportRequest {
+        content,
+        filename,
+        format: Some(parsed_fmt),
+        use_sample: sample,
+        locale: Some(cfg.identity.language.clone()),
+        use_llm: llm_extract,
+        recent_days: Some(recent_days),
+    };
+    let mut rep = import_history(&store, &req)?;
+
+    if llm_extract {
+        let router = TieredModelRouter::from_config(&cfg.providers, &env_map)?;
+        if !router.has_key_for_profile(None).await {
+            return Err(nova_core::NovaError::Config(
+                "--llm-extract requires a configured API key or local Ollama model in ~/.nova/config.toml & ~/.nova/.env (Stage 1 L0 archive already succeeded)".into(),
+            ));
+        }
+        let (fmt, recent_turns) = extract_turns_for_llm(&req)?;
+        let mut all_extracted = Vec::new();
+        for chunk in recent_turns.chunks(20).take(8) {
+            let mut transcript = String::new();
+            for (idx, t) in chunk.iter().enumerate() {
+                let date = t
+                    .timestamp
+                    .map(|dt| dt.format("%Y-%m-%d").to_string())
+                    .unwrap_or_else(|| "unknown".to_string());
+                let clipped: String = t.text.chars().take(600).collect();
+                transcript.push_str(&format!(
+                    "[{idx}] ({date}) {}: {clipped}\n",
+                    t.conversation_title
+                ));
+            }
+            let sys = ChatMessage {
+                id: "cli-imp-sys".to_string(),
+                thread_id: "import".to_string(),
+                role: Role::System,
+                content: "Extract durable personal facts, preferences, constraints, or revisions from the user turns below. Return ONLY a JSON array of objects: [{\"kind\":\"fact|constraint|preference|experience|foresight\",\"subject\":\"short specific title\",\"content\":\"clear statement\",\"tags\":[\"tag1\"],\"decay_exempt\":false,\"supersedes_subject\":null,\"valid_from\":\"YYYY-MM-DDT00:00:00Z\"}]. Skip transient coding questions and small talk. Never merge unrelated allergies or constraints under one subject.".to_string(),
+                reasoning_content: None,
+                tool_calls: Vec::new(),
+                tool_call_id: None,
+                channel: None,
+                attachments: Vec::new(),
+                model: None,
+                created_at: chrono::Utc::now(),
+            };
+            let user_m = ChatMessage::user("import", transcript, ChannelKind::Cli);
+            let llm_req = LlmRequest {
+                messages: vec![sys, user_m],
+                tools: Vec::new(),
+                temperature: Some(0.1),
+                max_tokens: Some(1500),
+                reasoning_effort_override: None,
+                json_mode: false,
+            };
+            if let Ok(resp) = router.complete(ModelTier::Fast, llm_req).await {
+                all_extracted.extend(parse_llm_extracted_atoms(&resp.content));
+            }
+        }
+        apply_llm_extracted_atoms(&store, &all_extracted, fmt.as_str(), &mut rep)?;
+    }
+
     println!("{}", serde_json::to_string_pretty(&rep)?);
     Ok(())
 }
@@ -331,6 +425,7 @@ async fn cmd_memory(home: &NovaHome, action: MemoryCommands) -> Result<()> {
             content,
             tags,
             decay_exempt,
+            visibility,
         } => {
             let tag_vec = tags
                 .unwrap_or_default()
@@ -348,7 +443,7 @@ async fn cmd_memory(home: &NovaHome, action: MemoryCommands) -> Result<()> {
                 tags: tag_vec,
                 confidence: 1.0,
                 decay_exempt: decay_exempt || parsed_kind == AtomKind::Constraint,
-                visibility: Visibility::Private,
+                visibility: Visibility::parse(&visibility),
                 valid_from: None,
                 valid_to: None,
                 supersedes_id: None,
@@ -360,6 +455,10 @@ async fn cmd_memory(home: &NovaHome, action: MemoryCommands) -> Result<()> {
         MemoryCommands::Reflect => {
             let reflector = Reflector::new(store, cfg.memory.decay_half_life_days);
             let rep = reflector.run_sleep_cycle(chrono::Utc::now())?;
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        MemoryCommands::PurgeDemo => {
+            let rep = store.purge_demo_data()?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
         }
     }
@@ -393,7 +492,8 @@ async fn cmd_serve(
     let has_primary_key =
         NovaConfig::resolve_secret(&cfg.providers.primary.api_key_env, &env_map).is_some();
 
-    let policy = PolicyEngine::from_config(&cfg.sandbox);
+    let policy = PolicyEngine::from_config(&cfg.sandbox)
+        .with_protected_home(home.root(), &cfg.memory.db_filename);
     let sandbox = build_default_driver(&cfg.sandbox.driver);
     let skills = SkillLoader::scan_dir(&home.skills_dir())?;
     let exa_key = NovaConfig::resolve_secret(&cfg.web.exa_api_key_env, &env_map);
@@ -408,7 +508,7 @@ async fn cmd_serve(
         skills,
         web_cascade,
         mcp_pool.clone(),
-        home.root().to_path_buf(),
+        home.workspace_dir(),
         home.artifacts_dir(),
         cfg.compaction.tool_output_inline_max_chars,
     ));
@@ -439,19 +539,11 @@ async fn cmd_serve(
         None
     };
 
-    let wx_base = NovaConfig::resolve_secret(&cfg.channels.weixin.base_url_env, &env_map)
-        .map(|s| s.expose().to_string());
+    // Outbound IM delivery adapters are initialized only when credentials exist;
+    // live WeChat/Telegram inbound polling loops are planned for the next release.
     let wx_acc = NovaConfig::resolve_secret(&cfg.channels.weixin.account_id_env, &env_map)
         .map(|s| s.expose().to_string());
-    let wx_client = if cfg.channels.weixin.enabled {
-        if let (Some(base), Some(acc)) = (wx_base, wx_acc.clone()) {
-            WeixinIlinkClient::new(base, "", acc).ok()
-        } else {
-            None
-        }
-    } else {
-        None
-    };
+    let wx_client = None;
 
     let delivery = DeliveryRouter::new(
         store.clone(),
@@ -477,13 +569,31 @@ async fn cmd_serve(
         }
     });
 
-    let pw_hash = NovaConfig::resolve_secret(&cfg.channels.web_studio.password_hash_env, &env_map)
-        .map(|s| s.expose().to_string())
-        .unwrap_or_default();
-    let sess_secret =
+    let mut pw_hash =
+        NovaConfig::resolve_secret(&cfg.channels.web_studio.password_hash_env, &env_map)
+            .map(|s| s.expose().to_string())
+            .unwrap_or_default();
+    if pw_hash.trim().is_empty()
+        && let Some(raw_pw) = NovaConfig::resolve_secret("NOVA_WEB_PASSWORD", &env_map)
+    {
+        let salt = uuid::Uuid::new_v4().simple().to_string();
+        pw_hash = hash_password_sha256(raw_pw.expose(), &salt);
+    }
+    let mut sess_secret =
         NovaConfig::resolve_secret(&cfg.channels.web_studio.session_secret_env, &env_map)
             .map(|s| s.expose().to_string())
             .unwrap_or_default();
+    // Ensure setting a password never silently falls back to unauthenticated mode when session secret is omitted.
+    if !pw_hash.trim().is_empty() && sess_secret.len() < 16 {
+        sess_secret = format!(
+            "{}{}",
+            uuid::Uuid::new_v4().simple(),
+            uuid::Uuid::new_v4().simple()
+        );
+    }
+
+    let bind_addr = cfg.channels.web_studio.bind.clone();
+    validate_serve_bind_security(&bind_addr, &pw_hash)?;
 
     let state = WebStudioState {
         cfg: cfg.clone(),
@@ -501,7 +611,6 @@ async fn cmd_serve(
     };
 
     let app = build_router(state);
-    let bind_addr = cfg.channels.web_studio.bind.clone();
     let base_path = cfg.channels.web_studio.base_path.clone();
     let listener = match tokio::net::TcpListener::bind(&bind_addr).await {
         Ok(l) => l,
@@ -529,6 +638,32 @@ async fn cmd_serve(
         });
     }
     axum::serve(listener, app).await?;
+    Ok(())
+}
+
+fn is_loopback_bind(bind_addr: &str) -> bool {
+    let trimmed = bind_addr.trim();
+    if let Ok(sock) = trimmed.parse::<std::net::SocketAddr>() {
+        return sock.ip().is_loopback();
+    }
+    if let Some((host, _)) = trimmed.rsplit_once(':') {
+        let clean = host.trim_matches(|c| c == '[' || c == ']');
+        if clean.eq_ignore_ascii_case("localhost") {
+            return true;
+        }
+        if let Ok(ip) = clean.parse::<std::net::IpAddr>() {
+            return ip.is_loopback();
+        }
+    }
+    false
+}
+
+fn validate_serve_bind_security(bind_addr: &str, pw_hash: &str) -> Result<()> {
+    if !is_loopback_bind(bind_addr) && pw_hash.trim().is_empty() {
+        return Err(nova_core::NovaError::Config(format!(
+            "refusing to bind Web Studio to non-loopback address '{bind_addr}' without authentication; set NOVA_WEB_PASSWORD (or NOVA_WEB_PASSWORD_HASH) in environment / ~/.nova/.env, or bind to 127.0.0.1:18780"
+        )));
+    }
     Ok(())
 }
 
@@ -627,9 +762,13 @@ fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
             "coffee".to_string(),
             "decaf".to_string(),
             "caffeine".to_string(),
+            "tea".to_string(),
             "sleep".to_string(),
             "咖啡".to_string(),
             "低因".to_string(),
+            "浓缩".to_string(),
+            "美式".to_string(),
+            "绿茶".to_string(),
             "睡眠".to_string(),
         ],
         confidence: 1.0,
@@ -783,9 +922,13 @@ fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
             "rewrite".to_string(),
             "coffee".to_string(),
             "espresso".to_string(),
+            "tea".to_string(),
             "发布".to_string(),
             "通宵".to_string(),
             "咖啡".to_string(),
+            "浓缩".to_string(),
+            "绿茶".to_string(),
+            "茶".to_string(),
         ],
         Visibility::Private,
     )?;
@@ -800,7 +943,10 @@ fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
             "dinner".to_string(),
             "restaurant".to_string(),
             "menu".to_string(),
+            "泰餐".to_string(),
             "泰国菜".to_string(),
+            "泰式".to_string(),
+            "沙嗲".to_string(),
             "餐厅".to_string(),
             "点餐".to_string(),
             "聚餐".to_string(),
@@ -861,4 +1007,122 @@ fn seed_showcase_data(store: &MemoryStore, cfg: &NovaConfig) -> Result<()> {
         "# The Glass Pendulum\n\nTo reward his most punctual apprentice, the town clockmaker announced he would pay daily wages strictly by counting how many times each pendulum swung. Within a month, every apprentice had stripped out the gears, leaving only hollow glass pendulums whipping back and forth at dazzling speed.\n\n> When a measure becomes a target, it ceases to be a good measure.\n\n```mermaid\nflowchart LR\n    Metric[\"Proxy Metric\"] --> Target[\"Sole Incentive\"]\n    Target --> Gaming[\"Strip Gears to Farm Score\"]\n    Gaming --> Drift[\"True System Goal Lost\"]\n```\n",
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nova_memory::detect_and_apply_live_mutation;
+
+    #[test]
+    fn cli_parses_mcp_memory_and_migrate_dry_run() {
+        let mcp = Cli::try_parse_from(["nova", "mcp-memory"]).unwrap();
+        assert!(matches!(mcp.command, Some(Commands::McpMemory)));
+
+        let mig = Cli::try_parse_from([
+            "nova",
+            "migrate",
+            "--from-hermes",
+            "/tmp/hermes",
+            "--dry-run",
+        ])
+        .unwrap();
+        match mig.command {
+            Some(Commands::Migrate {
+                from_hermes,
+                dry_run,
+            }) => {
+                assert_eq!(from_hermes, PathBuf::from("/tmp/hermes"));
+                assert!(dry_run);
+            }
+            _ => panic!("expected Migrate subcommand"),
+        }
+    }
+
+    #[test]
+    fn non_loopback_bind_requires_password_and_loopback_is_allowed() {
+        assert!(validate_serve_bind_security("127.0.0.1:18780", "").is_ok());
+        assert!(validate_serve_bind_security("[::1]:18780", "").is_ok());
+        assert!(validate_serve_bind_security("localhost:18780", "").is_ok());
+        assert!(validate_serve_bind_security("0.0.0.0:18780", "").is_err());
+        assert!(validate_serve_bind_security("[::]:18780", "").is_err());
+        assert!(validate_serve_bind_security("192.168.1.20:18780", "").is_err());
+        assert!(validate_serve_bind_security("0.0.0.0:18780", "sha256$salt$deadbeef").is_ok());
+    }
+
+    #[test]
+    fn cli_parses_purge_demo_and_llm_extract_flags() {
+        let purge = Cli::try_parse_from(["nova", "memory", "purge-demo"]).unwrap();
+        assert!(matches!(
+            purge.command,
+            Some(Commands::Memory {
+                action: MemoryCommands::PurgeDemo
+            })
+        ));
+
+        let imp = Cli::try_parse_from([
+            "nova",
+            "import",
+            "conversations.json",
+            "--llm-extract",
+            "--recent-days",
+            "60",
+        ])
+        .unwrap();
+        match imp.command {
+            Some(Commands::Import {
+                llm_extract,
+                recent_days,
+                ..
+            }) => {
+                assert!(llm_extract);
+                assert_eq!(recent_days, 60);
+            }
+            _ => panic!("expected Import subcommand"),
+        }
+    }
+
+    #[tokio::test]
+    async fn seed_showcase_data_supports_zh_preset2_supersession_and_thai_recall() {
+        let store = MemoryStore::open_in_memory().unwrap();
+        let cfg = NovaConfig::default();
+        seed_showcase_data(&store, &cfg).unwrap();
+
+        let mutation = detect_and_apply_live_mutation(
+            &store,
+            "其实我改了，下午两点后只喝绿茶，彻底戒掉下午浓缩美式。",
+        )
+        .unwrap()
+        .expect("expected live supersession against seeded atom_caffeine_v2");
+        assert_eq!(mutation.action, "superseded");
+        assert!(!mutation.new_subject.is_empty());
+        assert_eq!(mutation.old_id.as_deref(), Some("atom_caffeine_v2"));
+
+        let engine = RecallEngine::new(store, Arc::new(NoopEmbeddingProvider), cfg.memory.clone());
+        let res = engine
+            .recall(&RecallQuery::new("今晚吃泰餐，打算点泰式炒河粉和沙嗲？"))
+            .await
+            .unwrap();
+        let uris: Vec<&str> = res.hits.iter().map(|h| h.target_uri.as_str()).collect();
+        assert!(uris.contains(&"nova://scenes/dining-safety"));
+        assert!(uris.contains(&"nova://atoms/atom_allergy_peanut"));
+
+        // Follow-up multi-intent query (afternoon drink + launch all-nighter) recalls both updated green tea and launch guardrail
+        let multi = engine
+            .recall(&RecallQuery::new(
+                "我下午喝什么？顺便帮我安排今晚通宵重写后端赶周五发布。",
+            ))
+            .await
+            .unwrap();
+        let multi_uris: Vec<&str> = multi.hits.iter().map(|h| h.target_uri.as_str()).collect();
+        let expected_new_uri = format!("nova://atoms/{}", mutation.new_id);
+        assert!(
+            multi_uris.contains(&expected_new_uri.as_str()),
+            "expected updated green-tea atom {expected_new_uri} in recall hits, got {multi_uris:?}"
+        );
+        assert!(
+            multi_uris.contains(&"nova://atoms/atom_launch_rule"),
+            "expected atom_launch_rule in recall hits, got {multi_uris:?}"
+        );
+    }
 }

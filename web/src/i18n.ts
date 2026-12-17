@@ -259,9 +259,9 @@ const EN: Dict = {
   regenerate: 'Regenerate',
   thinkingProgress: 'Reasoning carefully…',
   streamingReply: 'Nova is writing…',
-  welcomeTitle: 'Start with Nova. One AI That Outlives Models—and Dares to Stop You.',
+  welcomeTitle: 'One ~11 MiB Local Bi-Temporal AI Memory Vault.',
   welcomeBody:
-    'Drop years of ChatGPT or Claude chats into one 11 MiB private app. Your memory rewrites itself the second you change your mind, stops repeat mistakes with your own receipts, and carries across 7+ models.',
+    'Archive ChatGPT or Claude exports locally into SQLite, track preference changes with non-destructive SUPERSEDED history, and switch across 7+ cloud models or local Ollama without losing context.',
   setupModelCta: 'Connect a model',
   tryBrainCta: 'Open Living Memory',
   canvasTitle: 'Artifacts & Approvals',
@@ -474,9 +474,9 @@ const ZH: Dict = {
   regenerate: '重新生成',
   thinkingProgress: '正在思考推演…',
   streamingReply: 'Nova 正在回复…',
-  welcomeTitle: '从 Nova 开始：换模型不失忆，敢拦你的 AI 从此新生。',
+  welcomeTitle: '约 11 MiB 单文件本地双时态 AI 记忆库。',
   welcomeBody:
-    '拖入 ChatGPT 或 Claude 几年旧记录，装进 11 MiB 双击即开的私有应用：你一改口，记忆当场划灰演化；快重复踩坑前，它亮出你带日期的过往教训叫停；底层 7+ 旗舰与本地模型随手切换。',
+    '将 ChatGPT 或 Claude 历史导出离线归档至本地 SQLite，以非破坏性 SUPERSEDED 时间线记录偏好演化，并在 7+ 云端提供方与本地 Ollama 之间随时热切而不丢记忆。',
   setupModelCta: '连接模型开始对话',
   tryBrainCta: '打开活记忆图谱',
   canvasTitle: '画布与确认',
@@ -906,7 +906,61 @@ export function localizeSupersession(entry: SupersessionEntry, locale: Locale): 
             'Single-VPS memory footprint and operational overhead dropped sharply after moving to a single Rust Axum + SQLite binary.',
         };
   }
+  if (entry.record_id === 'atom_caffeine_v1' && entry.new_record_id === 'atom_caffeine_v2') {
+    return locale === 'zh'
+      ? {
+          ...entry,
+          slot_key: 'preference:咖啡因习惯',
+          reason: '为保护深度睡眠，下午两点后已严格改为只喝低因饮品',
+        }
+      : {
+          ...entry,
+          slot_key: 'preference:Caffeine & Afternoon Coffee',
+          reason: 'Switched strictly to decaf after 2 PM to protect sleep quality.',
+        };
+  }
+  if (locale === 'zh') {
+    let slotKey = entry.slot_key;
+    for (const pair of Object.values(DEMO_NODES_BY_ID)) {
+      if (slotKey.includes(pair.en.label)) {
+        slotKey = slotKey.replace(pair.en.label, pair.zh.label);
+        break;
+      }
+    }
+    let reason = entry.reason;
+    if (reason === 'Live user self-correction in chat') {
+      reason = '对话中实时检测到改口并自动覆写';
+    } else if (reason && reason.startsWith("Updated during history import from '") && reason.endsWith("'")) {
+      const title = reason.slice("Updated during history import from '".length, -1);
+      reason = `导入历史对话「${title}」时自动更新覆写`;
+    }
+    if (slotKey !== entry.slot_key || reason !== entry.reason) {
+      return { ...entry, slot_key: slotKey, reason };
+    }
+  }
   return entry;
+}
+
+export function localizeMutation(mutation: LiveMemoryMutation, locale: Locale): LiveMemoryMutation {
+  const oldEntry = mutation.old_id ? DEMO_NODES_BY_ID[mutation.old_id] : undefined;
+  const newEntry = DEMO_NODES_BY_ID[mutation.new_id];
+
+  let newSubject = newEntry ? newEntry[locale].label : mutation.new_subject;
+  if (!newEntry && oldEntry) {
+    if (
+      mutation.new_subject === oldEntry.en.label ||
+      mutation.new_subject === oldEntry.zh.label
+    ) {
+      newSubject = oldEntry[locale].label;
+    }
+  }
+
+  return {
+    ...mutation,
+    new_subject: newSubject,
+    old_subject: oldEntry ? oldEntry[locale].label : mutation.old_subject,
+    old_content: oldEntry ? oldEntry[locale].summary : mutation.old_content,
+  };
 }
 
 export function localizeProposal(prop: L3Proposal, locale: Locale): L3Proposal {
@@ -1103,6 +1157,52 @@ export function localizeKindBadge(kind: string, dict: Dict): string {
   }
 }
 
+const DRINK_QUERY_RE =
+  /drink|caffeine|tea|coffee|espresso|decaf|beverage|下午|喝|绿茶|咖啡|低因|饮品/i;
+const DRINK_ATOM_RE =
+  /caffeine|coffee|espresso|decaf|green tea|tea|drink|咖啡|绿茶|茶|低因|饮品/i;
+
+function findActiveDrinkMemory(
+  hits: RecallSignalBreakdown[],
+  activeAtoms: MemoryAtom[] | undefined,
+  locale: Locale,
+  excludeAtomId?: string
+): { title: string; content: string } | null {
+  const liveAtoms = (activeAtoms ?? [])
+    .filter((a) => !a.valid_to && a.id !== excludeAtomId)
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const atomById = new Map(liveAtoms.map((a) => [a.id, a]));
+
+  for (const h of hits) {
+    if (!h.target_uri.startsWith('nova://atoms/')) continue;
+    const atomId = h.target_uri.replace(/^nova:\/\/atoms\//, '');
+    if (atomId === excludeAtomId) continue;
+    const matched = atomById.get(atomId);
+    if (matched) {
+      const loc = localizeAtom(matched, locale);
+      if (DRINK_ATOM_RE.test(`${loc.subject} ${loc.content} ${loc.tags.join(' ')}`)) {
+        return { title: loc.subject, content: loc.content };
+      }
+    } else {
+      const demo = DEMO_NODES_BY_ID[atomId]?.[locale];
+      const title = demo?.label ?? localizeHit(h, locale).title;
+      const body = demo?.summary ?? title;
+      if (DRINK_ATOM_RE.test(`${title} ${body}`)) {
+        return { title, content: body };
+      }
+    }
+  }
+
+  for (const atom of liveAtoms) {
+    const loc = localizeAtom(atom, locale);
+    if (DRINK_ATOM_RE.test(`${loc.subject} ${loc.content} ${loc.tags.join(' ')}`)) {
+      return { title: loc.subject, content: loc.content };
+    }
+  }
+
+  return null;
+}
+
 export function buildDemoPreviewReply(
   query: string,
   hits: RecallSignalBreakdown[],
@@ -1110,28 +1210,32 @@ export function buildDemoPreviewReply(
   latencyMs: number,
   locale: Locale,
   mutation?: LiveMemoryMutation | null,
-  pushback?: PushbackMatch | null
+  pushback?: PushbackMatch | null,
+  activeAtoms?: MemoryAtom[]
 ): { reasoning: string; content: string } {
   if (mutation) {
-    if (mutation.action === 'superseded') {
+    const locMut = localizeMutation(mutation, locale);
+    if (locMut.action === 'superseded') {
+      const prevText =
+        locMut.old_content ?? locMut.old_subject ?? (locale === 'zh' ? '旧记录' : 'older entry');
       return locale === 'zh'
         ? {
             reasoning: `实测 ${latencyMs} ms 检测到明确改口：已将旧记忆写入双时态归档并标记 SUPERSEDED，同时写入新有效节点。`,
-            content: `收到，已**当场纠偏更新你的本地记忆**（旧记录已归档保留溯源，不再参与后续建议）：\n\n- ~~旧认知：${mutation.old_content ?? mutation.old_subject ?? '旧记录'}~~\n- **新认知**：${mutation.new_content}\n\n右侧活记忆图谱已同步标灰旧节点并连出琥珀色演化弧线；以后无论你切到 GPT-6.3、Claude 5.5 还是本地 Ollama，都会直接按新标准执行。`,
+            content: `收到，已**当场纠偏更新你的本地记忆**（旧记录已归档保留溯源，不再参与后续建议）：\n\n- ~~旧认知：${prevText}~~\n- **新认知**：${locMut.new_content}\n\n右侧活记忆图谱已同步标灰旧节点并连出琥珀色演化弧线；以后无论你切到 GPT-6.3、Claude 5.5 还是本地 Ollama，都会直接按新标准执行。`,
           }
         : {
             reasoning: `Live SQLite bi-temporal supersession applied in ${latencyMs} ms: archived old memory as SUPERSEDED and activated the replacement node.`,
-            content: `Got it — I just **updated your living memory graph live** (your older habit is archived as \`SUPERSEDED\` so it won't leak into future answers):\n\n- ~~Previous: ${mutation.old_content ?? mutation.old_subject ?? 'older entry'}~~\n- **Active now:** ${mutation.new_content}\n\nWatch the Memory Pulse on the right — whether you stay on this model or hot-switch to GPT-6.3, Claude 5.5, DeepSeek, or local Ollama, your updated rule carries straight over.`,
+            content: `Got it — I just **updated your living memory graph live** (your older habit is archived as \`SUPERSEDED\` so it won't leak into future answers):\n\n- ~~Previous: ${prevText}~~\n- **Active now:** ${locMut.new_content}\n\nWatch the Memory Pulse on the right — whether you stay on this model or hot-switch to GPT-6.3, Claude 5.5, DeepSeek, or local Ollama, your updated rule carries straight over.`,
           };
     }
     return locale === 'zh'
       ? {
-          reasoning: `实测 ${latencyMs} ms 从对话中提炼并写入新的本地记忆节点「${mutation.new_subject}」。`,
-          content: `记下了，已直接写入你的本地记忆图谱：**${mutation.new_subject}**\n\n> ${mutation.new_content}\n\n之后无论切换哪家模型，这条偏好都会自动生效。`,
+          reasoning: `实测 ${latencyMs} ms 从对话中提炼并写入新的本地记忆节点「${locMut.new_subject}」。`,
+          content: `记下了，已直接写入你的本地记忆图谱：**${locMut.new_subject}**\n\n> ${locMut.new_content}\n\n之后无论切换哪家模型，这条偏好都会自动生效。`,
         }
       : {
-          reasoning: `Captured and persisted new durable memory "${mutation.new_subject}" in ${latencyMs} ms.`,
-          content: `Saved straight into your local memory graph: **${mutation.new_subject}**\n\n> ${mutation.new_content}\n\nThis rule now travels with you across every model you switch to.`,
+          reasoning: `Captured and persisted new durable memory "${locMut.new_subject}" in ${latencyMs} ms.`,
+          content: `Saved straight into your local memory graph: **${locMut.new_subject}**\n\n> ${locMut.new_content}\n\nThis rule now travels with you across every model you switch to.`,
         };
   }
 
@@ -1191,6 +1295,21 @@ export function buildDemoPreviewReply(
     }
 
     if (summary.includes('launch') || summary.includes('all-nighter')) {
+      if (DRINK_QUERY_RE.test(query)) {
+        const drinkMem = findActiveDrinkMemory(hits, activeAtoms, locale, pushback.atom_id);
+        if (drinkMem) {
+          return locale === 'zh'
+            ? {
+                reasoning: `实测 ${latencyMs} ms 同时命中活跃偏好「${drinkMem.title}」与你于 ${pushback.recorded_date} 立下的硬约束「${localizedSubject}」——先确认更新后的饮品规则，再拒绝通宵计划。`,
+                content: `先回答你的两件事——一条来自刚更新的**活跃规则**，一条触发了你的**过往教训红线**：\n\n**1. 你的下午饮品新规（${drinkMem.title}）**\n\n> ${drinkMem.content}\n\n（旧的下午咖啡记录已标为 \`SUPERSEDED\` 归档，切到任何模型都会直接按最新规则执行。）\n\n**2. 关于通宵重写后端——先停一下，我不建议给你列通宵计划。**\n\n你在 **${pushback.recorded_date}** 亲口立过一条硬规矩（**${localizedSubject}**）：\n\n> ${localizedBody}\n\n距离周五上线已进入 48 小时红线区，此时推倒重写极易重演上次线上翻车：\n1. **立刻冻结范围**：保留已跑通的核心路径，把大重构拆到下周独立分支。\n2. **只修阻断级缺陷**：今晚正常睡够 7.5 小时，明天专注冒烟测试与回滚预案。`,
+              }
+            : {
+                reasoning: `Live recall matched BOTH your active updated rule "${drinkMem.title}" and your pinned guardrail "${localizedSubject}" (recorded ${pushback.recorded_date}) in ${latencyMs} ms — answering your drink rule first, then pushing back on the all-nighter.`,
+                content: `Two answers straight from your live vault — your **updated active rule** first, then your **pinned guardrail**:\n\n**1. Your Afternoon Drink Rule (${drinkMem.title})**\n\n> ${drinkMem.content}\n\n(Your older afternoon espresso/decaf record is archived as \`SUPERSEDED\`, so only this active rule carries across models.)\n\n**2. Rewriting the Backend Overnight — Hold On, I'm Not Writing an All-Nighter Plan.**\n\nOn **${pushback.recorded_date}**, you explicitly saved this guardrail (**${localizedSubject}**):\n\n> ${localizedBody}\n\nWe are inside your 48-hour freeze window before Friday's launch. Rewriting working code overnight is the exact pattern that broke checkout last time:\n1. **Freeze scope today**: ship the verified path you already have and move the rewrite to next week.\n2. **Patch only true blockers**: run calm smoke tests and get real sleep tonight.`,
+              };
+        }
+      }
+
       return locale === 'zh'
         ? {
             reasoning: `实测 ${latencyMs} ms 命中你于 ${pushback.recorded_date} 立下的硬约束「${localizedSubject}」——触发直言反驳守则，拒绝顺从附和。`,
@@ -1282,6 +1401,21 @@ export function buildDemoPreviewReply(
           reasoning: `Live temporal foresight signal matched active window "Next Week Tech Talk Checklist" in ${latencyMs} ms.`,
           content: `Two items surfaced from your active **Next Week Tech Talk Checklist** foresight window:\n\n1. **Export an offline PDF copy of the slide deck** ahead of Friday.\n2. **Smoke-test the local loopback demo** so live interactions stay smooth even if venue Wi-Fi drops.`,
         };
+  }
+
+  if (DRINK_QUERY_RE.test(query)) {
+    const drinkMem = findActiveDrinkMemory(hits, activeAtoms, locale);
+    if (drinkMem) {
+      return locale === 'zh'
+        ? {
+            reasoning: `实测 ${latencyMs} ms 命中你当前活跃的饮品偏好「${drinkMem.title}」（已自动过滤历史 SUPERSEDED 旧记录）。`,
+            content: `你当前生效的下午饮品规则（**${drinkMem.title}**）是：\n\n> ${drinkMem.content}\n\n历史被覆写的旧咖啡习惯已归档为 \`SUPERSEDED\`，不会混入当前建议。`,
+          }
+        : {
+            reasoning: `Live SQLite recall surfaced your active drink preference "${drinkMem.title}" in ${latencyMs} ms while excluding archived SUPERSEDED entries.`,
+            content: `Your currently active afternoon drink rule (**${drinkMem.title}**) is:\n\n> ${drinkMem.content}\n\nOlder habits have been archived as \`SUPERSEDED\` and no longer leak into active answers.`,
+          };
+    }
   }
 
   const matchedNames = hits.map((h) => localizeHit(h, locale).title).join(locale === 'zh' ? '、' : ', ');

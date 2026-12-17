@@ -99,10 +99,15 @@ impl NovaHome {
         self.root.join("artifacts")
     }
 
+    pub fn workspace_dir(&self) -> PathBuf {
+        self.root.join("workspace")
+    }
+
     pub fn ensure_layout(&self) -> Result<()> {
         std::fs::create_dir_all(&self.root)?;
         std::fs::create_dir_all(self.skills_dir())?;
         std::fs::create_dir_all(self.artifacts_dir())?;
+        std::fs::create_dir_all(self.workspace_dir())?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -330,9 +335,9 @@ pub fn builtin_provider_templates() -> Vec<ProviderTemplate> {
             default_base_url: "https://generativelanguage.googleapis.com/v1beta/openai".into(),
             default_api_key_env: "NOVA_GEMINI_API_KEY".into(),
             suggested_models: vec![
-                "gemini-4-hydrogen".into(),
+                "gemini-4-carbon".into(),
                 "gemini-4-neon".into(),
-                "gemini-4-argon".into(),
+                "gemini-4-hydrogen".into(),
                 "gemini-3.8-flash".into(),
             ],
             requires_api_key: true,
@@ -358,8 +363,8 @@ pub fn builtin_provider_templates() -> Vec<ProviderTemplate> {
             default_api_key_env: "NOVA_OPENROUTER_API_KEY".into(),
             suggested_models: vec![
                 "anthropic/claude-sonnet-5.5".into(),
-                "openai/gpt-6-astra".into(),
-                "google/gemini-4-argon".into(),
+                "openai/gpt-6.3-astra".into(),
+                "google/gemini-4-neon".into(),
                 "deepseek/deepseek-flash".into(),
             ],
             requires_api_key: true,
@@ -566,7 +571,7 @@ fn default_timezone() -> String {
 }
 
 fn default_language() -> String {
-    "zh".to_string()
+    "en".to_string()
 }
 
 impl Default for IdentityConfig {

@@ -208,6 +208,26 @@ pub struct MemoryStats {
     pub domain_counts: serde_json::Map<String, Value>,
     pub fts_rows: i64,
     pub messages_l0: i64,
+    #[serde(default)]
+    pub archived_turns: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ArchivedTurnInput {
+    pub source_format: String,
+    pub conversation_title: String,
+    pub role: String,
+    pub content: String,
+    pub turn_timestamp: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct PurgeDemoReport {
+    pub atoms_removed: usize,
+    pub scenes_removed: usize,
+    pub archived_turns_removed: usize,
+    pub proposals_removed: usize,
+    pub supersessions_removed: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -269,6 +289,179 @@ impl MemoryStore {
             .lock()
             .map_err(|e| NovaError::Validation(format!("SQLite mutex poisoned: {e}")))?;
         f(&guard)
+    }
+
+    pub fn with_conn_mut<F, T>(&self, f: F) -> Result<T>
+    where
+        F: FnOnce(&mut Connection) -> Result<T>,
+    {
+        let mut guard = self
+            .conn
+            .lock()
+            .map_err(|e| NovaError::Validation(format!("SQLite mutex poisoned: {e}")))?;
+        f(&mut guard)
+    }
+
+    /// Archives imported external turns into L0 `archived_turns` + `kb_fts` inside one atomic transaction.
+    /// Deduplicates by content hash so repeated imports are strictly idempotent.
+    pub fn archive_imported_turns(&self, turns: &[ArchivedTurnInput]) -> Result<(usize, usize)> {
+        if turns.is_empty() {
+            return Ok((0, 0));
+        }
+        let now = Utc::now().to_rfc3339();
+        self.with_conn_mut(|conn| {
+            let tx = conn.transaction()?;
+            let mut inserted = 0usize;
+            let mut skipped = 0usize;
+            for turn in turns {
+                let clean = turn.content.trim();
+                if clean.is_empty() {
+                    continue;
+                }
+                let title = turn.conversation_title.trim();
+                let norm_key = format!(
+                    "{}\n{}\n{}",
+                    turn.source_format,
+                    title,
+                    clean
+                );
+                let hash = compute_content_hash(&norm_key);
+                let id = format!("arch_{}", &hash[..16]);
+                let changed = tx.execute(
+                    "INSERT OR IGNORE INTO archived_turns(
+                        id, source_format, conversation_title, role, content, content_hash, turn_timestamp, imported_at
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        id,
+                        turn.source_format,
+                        title,
+                        turn.role,
+                        clean,
+                        hash,
+                        turn.turn_timestamp,
+                        now,
+                    ],
+                )?;
+                if changed > 0 {
+                    inserted += 1;
+                    sync_fts(&tx, "archive", &id, title, clean, &turn.source_format)?;
+                } else {
+                    skipped += 1;
+                }
+            }
+            tx.commit()?;
+            Ok((inserted, skipped))
+        })
+    }
+
+    /// Removes seeded/sample demo atoms, demo archived turns, demo scenes, and demo L3 proposals
+    /// without affecting real user memories or conversations.
+    pub fn purge_demo_data(&self) -> Result<PurgeDemoReport> {
+        self.with_conn_mut(|conn| {
+            let tx = conn.transaction()?;
+            let mut rep = PurgeDemoReport::default();
+
+            // 1. Collect all demo atom IDs (seeded showcase or sample import)
+            let demo_atom_ids: Vec<String> = {
+                let mut stmt = tx.prepare(
+                    "SELECT id FROM memory_atoms
+                     WHERE json_extract(provenance_json, '$.source') IN ('demo_seed', 'import:sample')",
+                )?;
+                let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+                rows.flatten().collect()
+            };
+
+            for aid in &demo_atom_ids {
+                rep.atoms_removed +=
+                    tx.execute("DELETE FROM memory_atoms WHERE id = ?1", params![aid])?;
+                tx.execute(
+                    "DELETE FROM kb_fts WHERE entity_type = 'atom' AND entity_id = ?1",
+                    params![aid],
+                )?;
+                tx.execute(
+                    "DELETE FROM memory_edges WHERE (target_type = 'atom' AND target_id = ?1) OR source_key = ?1",
+                    params![aid],
+                )?;
+                rep.supersessions_removed += tx.execute(
+                    "DELETE FROM supersession_log WHERE record_id = ?1 OR new_record_id = ?1",
+                    params![aid],
+                )?;
+                if let Ok(rowid) = tx.query_row(
+                    "SELECT vec_rowid FROM vec_registry WHERE entity_type = 'atom' AND entity_id = ?1",
+                    params![aid],
+                    |r| r.get::<_, i64>(0),
+                ) {
+                    let _ = tx.execute("DELETE FROM memory_vec WHERE rowid = ?1", params![rowid]);
+                    let _ = tx.execute("DELETE FROM vec_registry WHERE vec_rowid = ?1", params![rowid]);
+                }
+            }
+
+            // 2. Remove sample archived turns
+            let sample_arch_ids: Vec<String> = {
+                let mut stmt = tx.prepare(
+                    "SELECT id FROM archived_turns WHERE source_format = 'sample'",
+                )?;
+                let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+                rows.flatten().collect()
+            };
+            for arch_id in &sample_arch_ids {
+                rep.archived_turns_removed +=
+                    tx.execute("DELETE FROM archived_turns WHERE id = ?1", params![arch_id])?;
+                tx.execute(
+                    "DELETE FROM kb_fts WHERE entity_type = 'archive' AND entity_id = ?1",
+                    params![arch_id],
+                )?;
+            }
+
+            // 3. Clean up scenes whose referenced atoms no longer exist after removing demo atoms
+            let demo_set: std::collections::HashSet<&str> =
+                demo_atom_ids.iter().map(String::as_str).collect();
+            let scenes_to_check: Vec<(String, String)> = {
+                let mut stmt = tx.prepare("SELECT id, atom_ids_json FROM memory_scenes")?;
+                let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+                rows.flatten().collect()
+            };
+            for (sid, raw_ids) in scenes_to_check {
+                let ids: Vec<String> = serde_json::from_str(&raw_ids).unwrap_or_default();
+                let had_demo = ids.iter().any(|id| demo_set.contains(id.as_str()));
+                if !had_demo {
+                    continue;
+                }
+                let remaining: Vec<String> = ids
+                    .into_iter()
+                    .filter(|id| !demo_set.contains(id.as_str()))
+                    .collect();
+                if remaining.is_empty() {
+                    rep.scenes_removed +=
+                        tx.execute("DELETE FROM memory_scenes WHERE id = ?1", params![sid])?;
+                    tx.execute(
+                        "DELETE FROM kb_fts WHERE entity_type = 'scene' AND entity_id = ?1",
+                        params![sid],
+                    )?;
+                    tx.execute(
+                        "DELETE FROM memory_edges WHERE (target_type = 'scene' AND target_id = ?1) OR source_key = ?1",
+                        params![sid],
+                    )?;
+                } else {
+                    let updated_json = serde_json::to_string(&remaining)?;
+                    tx.execute(
+                        "UPDATE memory_scenes SET atom_ids_json = ?1 WHERE id = ?2",
+                        params![updated_json, sid],
+                    )?;
+                }
+            }
+
+            // 4. Remove the seeded showcase L3 proposal if present
+            rep.proposals_removed += tx.execute(
+                "DELETE FROM l3_proposals
+                 WHERE target_file = 'USER.md'
+                   AND diff_summary = 'Add compact dining safety & engineering pointers to core profile'",
+                [],
+            )?;
+
+            tx.commit()?;
+            Ok(rep)
+        })
     }
 
     fn ensure_canonical_thread(&self) -> Result<()> {
@@ -592,9 +785,13 @@ impl MemoryStore {
                 return Ok(RetainOutcome::TouchedDuplicate { id: existing_id });
             }
 
-            // Stage 2: Explicit or canonical-slot supersession detection
+            // Stage 2: Explicit or canonical-slot supersession detection.
+            // Constraints are parallel additive safeguards and are NEVER auto-superseded by subject alone;
+            // they require an explicit `supersedes_id` to be replaced.
             let target_old_id: Option<String> = if let Some(explicit) = &input.supersedes_id {
                 Some(explicit.clone())
+            } else if input.kind == AtomKind::Constraint {
+                None
             } else {
                 conn.query_row(
                     "SELECT id FROM memory_atoms
@@ -746,6 +943,7 @@ impl MemoryStore {
         content: &str,
         tags: &[String],
         decay_exempt: bool,
+        visibility: Option<Visibility>,
     ) -> Result<bool> {
         let clean_subject = subject.trim();
         let clean_content = content.trim();
@@ -760,21 +958,40 @@ impl MemoryStore {
         let tags_str = clean_tags.join(" ");
         let hash = compute_content_hash(&format!("{clean_subject}\n{clean_content}"));
         self.with_conn(|conn| {
-            let n = conn.execute(
-                "UPDATE memory_atoms
-                 SET subject = ?1, content = ?2, content_hash = ?3, tags_json = ?4,
-                     decay_exempt = ?5, updated_at = ?6
-                 WHERE id = ?7",
-                params![
-                    clean_subject,
-                    clean_content,
-                    hash,
-                    tags_json,
-                    i32::from(decay_exempt),
-                    now,
-                    id,
-                ],
-            )?;
+            let n = if let Some(vis) = visibility {
+                conn.execute(
+                    "UPDATE memory_atoms
+                     SET subject = ?1, content = ?2, content_hash = ?3, tags_json = ?4,
+                         decay_exempt = ?5, visibility = ?6, updated_at = ?7
+                     WHERE id = ?8",
+                    params![
+                        clean_subject,
+                        clean_content,
+                        hash,
+                        tags_json,
+                        i32::from(decay_exempt),
+                        vis.as_str(),
+                        now,
+                        id,
+                    ],
+                )?
+            } else {
+                conn.execute(
+                    "UPDATE memory_atoms
+                     SET subject = ?1, content = ?2, content_hash = ?3, tags_json = ?4,
+                         decay_exempt = ?5, updated_at = ?6
+                     WHERE id = ?7",
+                    params![
+                        clean_subject,
+                        clean_content,
+                        hash,
+                        tags_json,
+                        i32::from(decay_exempt),
+                        now,
+                        id,
+                    ],
+                )?
+            };
             if n > 0 {
                 sync_fts(conn, "atom", id, clean_subject, clean_content, &tags_str)?;
                 conn.execute(
@@ -1480,6 +1697,8 @@ impl MemoryStore {
             let fts_rows: i64 = conn.query_row("SELECT COUNT(*) FROM kb_fts", [], |r| r.get(0))?;
             let messages_l0: i64 =
                 conn.query_row("SELECT COUNT(*) FROM messages", [], |r| r.get(0))?;
+            let archived_turns: i64 =
+                conn.query_row("SELECT COUNT(*) FROM archived_turns", [], |r| r.get(0))?;
             let mut domain_counts = serde_json::Map::new();
             for tbl in DOMAIN_TABLES {
                 let cnt: i64 =
@@ -1496,6 +1715,7 @@ impl MemoryStore {
                 domain_counts,
                 fts_rows,
                 messages_l0,
+                archived_turns,
             })
         })
     }

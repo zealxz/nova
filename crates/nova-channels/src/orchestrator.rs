@@ -11,8 +11,7 @@ use nova_core::{
     build_static_system_prompt,
 };
 use nova_memory::{
-    MemoryStore, RecallEngine, RecallQuery, detect_and_apply_live_mutation,
-    detect_pushback_conflict,
+    MemoryStore, RecallEngine, RecallQuery, RetainOutcome, detect_pushback_conflict,
 };
 use nova_sandbox::TaintContext;
 use nova_tools::ToolRegistry;
@@ -307,25 +306,9 @@ impl AgentOrchestrator {
             self.store.append_message(&user_msg)?;
         }
 
-        // 0. Live self-correction detection (updates/supersedes active memory atoms immediately)
-        let live_mutation = detect_and_apply_live_mutation(&self.store, user_text)?;
-        if let Some(ref m) = live_mutation {
-            self.events
-                .emit(AgUiEvent::MemoryMutated {
-                    run_id: run_id.clone(),
-                    action: m.action.clone(),
-                    kind: m.kind.clone(),
-                    new_id: m.new_id.clone(),
-                    new_subject: m.new_subject.clone(),
-                    new_content: m.new_content.clone(),
-                    old_id: m.old_id.clone(),
-                    old_subject: m.old_subject.clone(),
-                    old_content: m.old_content.clone(),
-                })
-                .await;
-        }
-
-        // 1. Pre-turn 4-signal hybrid recall (keeps Hot System Prompt static & cache-warm)
+        // 1. Pre-turn 4-signal hybrid recall (keeps Hot System Prompt static & cache-warm).
+        // Memory mutations happen exclusively through structured LLM `memory_retain` tool calls,
+        // never via brittle per-turn substring heuristics.
         let recall_start = Utc::now();
         let recall_res = self.recall.recall(&RecallQuery::new(user_text)).await?;
         let recalled_uris: Vec<String> = recall_res
@@ -445,25 +428,12 @@ impl AgentOrchestrator {
         };
 
         let mut dynamic_context = recall_res.context_block.clone();
-        if let Some(ref m) = live_mutation {
-            if !dynamic_context.is_empty() {
-                dynamic_context.push_str("\n\n");
-            }
-            dynamic_context.push_str(&format!(
-                "[LIVE MEMORY UPDATE APPLIED]\nAction: {} ({})\nSubject: {}\nNew Value: {}\nPrevious Value: {}\nAcknowledge this update concisely and apply the new truth immediately.",
-                m.action,
-                m.kind,
-                m.new_subject,
-                m.new_content,
-                m.old_content.as_deref().unwrap_or("none")
-            ));
-        }
         if let Some(ref pb) = pushback {
             if !dynamic_context.is_empty() {
                 dynamic_context.push_str("\n\n");
             }
             dynamic_context.push_str(&format!(
-                "[CANDID PUSHBACK GUARDRAIL TRIGGERED]\nUser's current proposal conflicts with saved {} '{}' (recorded {}): {}\nDo not agree sycophantically. Cite this exact past rule/lesson candidly and push back directly before offering alternatives.",
+                "[ACTIVE USER GUARDRAIL RECALLED]\nSaved {} '{}' (recorded {}): {}\nIf the user's request conflicts with this saved guardrail, cite it candidly and warn before proceeding.",
                 pb.kind, pb.subject, pb.recorded_date, pb.content
             ));
         }
@@ -711,6 +681,51 @@ impl AgentOrchestrator {
                         duration_ms: dur_ms,
                     })
                     .await;
+
+                // Emit live graph mutation event whenever the LLM explicitly calls `memory_retain`
+                if tc.name == "memory_retain"
+                    && outcome.ok
+                    && let Ok(retain_res) = serde_json::from_str::<RetainOutcome>(&outcome.output)
+                {
+                    match retain_res {
+                        RetainOutcome::Inserted { id } => {
+                            if let Ok(Some(atom)) = self.store.get_atom(&id) {
+                                self.events
+                                    .emit(AgUiEvent::MemoryMutated {
+                                        run_id: run_id.clone(),
+                                        action: "created".to_string(),
+                                        kind: atom.kind.as_str().to_string(),
+                                        new_id: atom.id,
+                                        new_subject: atom.subject,
+                                        new_content: atom.content,
+                                        old_id: None,
+                                        old_subject: None,
+                                        old_content: None,
+                                    })
+                                    .await;
+                            }
+                        }
+                        RetainOutcome::Superseded { old_id, new_id } => {
+                            if let Ok(Some(new_atom)) = self.store.get_atom(&new_id) {
+                                let old_atom = self.store.get_atom(&old_id).ok().flatten();
+                                self.events
+                                    .emit(AgUiEvent::MemoryMutated {
+                                        run_id: run_id.clone(),
+                                        action: "superseded".to_string(),
+                                        kind: new_atom.kind.as_str().to_string(),
+                                        new_id: new_atom.id,
+                                        new_subject: new_atom.subject,
+                                        new_content: new_atom.content,
+                                        old_id: Some(old_id),
+                                        old_subject: old_atom.as_ref().map(|a| a.subject.clone()),
+                                        old_content: old_atom.as_ref().map(|a| a.content.clone()),
+                                    })
+                                    .await;
+                            }
+                        }
+                        RetainOutcome::TouchedDuplicate { .. } => {}
+                    }
+                }
 
                 working_msgs.push(ChatMessage::tool_result(thread_id, &tc.id, &outcome.output));
             }

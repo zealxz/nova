@@ -81,6 +81,7 @@ export interface MemoryStats {
   domain_counts: Record<string, number>;
   fts_rows: number;
   messages_l0: number;
+  archived_turns?: number;
 }
 
 export interface MemoryAtom {
@@ -122,14 +123,34 @@ export interface ImportedHighlight {
   superseded_content?: string | null;
 }
 
+export interface ImportEstimate {
+  detected_format: string;
+  conversations_parsed: number;
+  total_user_turns: number;
+  recent_user_turns: number;
+  estimated_input_tokens: number;
+  recent_days: number;
+}
+
+export interface PurgeDemoReport {
+  atoms_removed: number;
+  scenes_removed: number;
+  archived_turns_removed: number;
+  proposals_removed: number;
+  supersessions_removed: number;
+}
+
 export interface ImportReport {
   detected_format: string;
   conversations_parsed: number;
   messages_scanned: number;
+  turns_archived?: number;
   atoms_created: number;
+  atoms_active?: number;
   supersessions_applied: number;
   duplicates_skipped: number;
   scenes_created: number;
+  extraction_mode?: string;
   highlights: ImportedHighlight[];
 }
 

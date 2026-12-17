@@ -67,6 +67,28 @@ impl PolicyEngine {
         }
     }
 
+    /// Appends non-bypassable Nova vault secret & database files (`.env`, SQLite DB + WAL/SHM)
+    /// into `denied_paths` so agent file/shell tools can never read or overwrite private credentials
+    /// or raw vault files directly even if user config clears `sandbox.denied_paths`.
+    pub fn with_protected_home(mut self, nova_home_root: &Path, db_filename: &str) -> Self {
+        let protected = [
+            nova_home_root.join(".env"),
+            nova_home_root.join(db_filename),
+            nova_home_root.join(format!("{db_filename}-wal")),
+            nova_home_root.join(format!("{db_filename}-shm")),
+            nova_home_root.join(format!("{db_filename}-journal")),
+        ];
+        for path in protected {
+            let norm = normalize_path(&path);
+            if !self.denied_paths.iter().any(|existing| {
+                path_starts_with_ci(&norm, existing) && path_starts_with_ci(existing, &norm)
+            }) {
+                self.denied_paths.push(norm);
+            }
+        }
+        self
+    }
+
     pub fn readonly_zones(&self) -> &[PathBuf] {
         &self.readonly_zones
     }
@@ -229,6 +251,23 @@ impl PolicyEngine {
                     denied.display()
                 ));
             }
+            if let Some(fname) = denied.file_name().and_then(|s| s.to_str()) {
+                let f = fname.to_lowercase();
+                if matches!(f.as_str(), ".env" | "nova_memory.sqlite")
+                    && (lower.contains(&format!("/{f}"))
+                        || lower.contains(&format!("\\{f}"))
+                        || lower.split_whitespace().any(|tok| {
+                            let clean = tok.trim_matches(|c| matches!(c, '"' | '\'' | ';' | '`'));
+                            clean == f
+                                || clean.ends_with(&format!("/{f}"))
+                                || clean.ends_with(&format!("\\{f}"))
+                        }))
+                {
+                    return Some(format!(
+                        "shell access referencing protected vault file '{fname}' blocked"
+                    ));
+                }
+            }
         }
 
         None
@@ -369,5 +408,52 @@ mod tests {
             ),
             PolicyDecision::AskApproval { .. }
         ));
+    }
+
+    #[test]
+    fn protected_home_blocks_env_and_sqlite_reads_even_with_empty_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let nova_home = dir.path().join("nova_home");
+        let workspace = nova_home.join("workspace");
+        std::fs::create_dir_all(&workspace).unwrap();
+        std::fs::write(nova_home.join(".env"), "NOVA_OPENAI_API_KEY=secret").unwrap();
+        std::fs::write(nova_home.join("nova_memory.sqlite"), "sqlite").unwrap();
+
+        let empty_cfg = SandboxConfig {
+            driver: "auto".to_string(),
+            readonly_zones: Vec::new(),
+            denied_paths: Vec::new(),
+            taint_escalation_enabled: true,
+            require_approval_for_external: true,
+        };
+        let engine = PolicyEngine::from_config(&empty_cfg)
+            .with_protected_home(&nova_home, "nova_memory.sqlite");
+        let clean = TaintContext::default();
+
+        assert!(matches!(
+            engine.evaluate_path_access(&nova_home.join(".env"), false, &clean),
+            PolicyDecision::Deny { .. }
+        ));
+        assert!(matches!(
+            engine.evaluate_path_access(&workspace.join("../.env"), false, &clean),
+            PolicyDecision::Deny { .. }
+        ));
+        assert!(matches!(
+            engine.evaluate_path_access(&nova_home.join("nova_memory.sqlite"), false, &clean),
+            PolicyDecision::Deny { .. }
+        ));
+        assert!(matches!(
+            engine.evaluate_tool_action(
+                "shell_exec",
+                ActionTier::LocalWrite,
+                &clean,
+                Some("cat ../.env")
+            ),
+            PolicyDecision::Deny { .. }
+        ));
+        assert_eq!(
+            engine.evaluate_path_access(&workspace.join("notes.md"), true, &clean),
+            PolicyDecision::Allow
+        );
     }
 }

@@ -181,7 +181,7 @@ impl NovaScheduler {
                 mode: "agent".to_string(),
                 payload: "Write a concise, vivid original fable illustrating a cross-disciplinary mental model; check memory_fables_check first to avoid recent repeats, record it in fables, and archive to Nova Studio.".to_string(),
                 urgency: "normal".to_string(),
-                enabled: true,
+                enabled: false,
                 last_run_at: None,
                 last_status: None,
                 next_run_at: None,

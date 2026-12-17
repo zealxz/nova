@@ -325,7 +325,7 @@
         border-color: var(--accent);
       }
 
-      /* Ritual I: One-Click Local History Drop Banner inside Studio */
+      /* Step 1: One-Click Local History Drop Banner inside Studio */
       .import-ribbon {
         display: flex;
         flex-wrap: wrap;
@@ -897,140 +897,6 @@
       }
       .bar-fill { height: 100%; border-radius: 999px; }
 
-      /* Ultra-Restrained Editorial Founding Access Section (Above Footer) */
-      .founding-section {
-        margin-top: 32px;
-        padding-top: 28px;
-        border-top: 1px solid var(--border);
-        scroll-margin-top: 76px;
-      }
-      .founding-head {
-        max-width: 780px;
-        margin-bottom: 18px;
-      }
-      .founding-head h2 {
-        margin: 0 0 8px;
-        font-size: clamp(20px, 2.3vw, 27px);
-        line-height: 1.2;
-        font-weight: 650;
-        color: var(--text);
-      }
-      .founding-head p {
-        margin: 0;
-        font-size: 13.5px;
-        line-height: 1.6;
-        color: var(--muted);
-      }
-      .founding-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-      }
-      @media (max-width: 820px) {
-        .founding-grid { grid-template-columns: 1fr; }
-      }
-      .founding-card {
-        min-width: 0;
-        border-radius: 20px;
-        border: 1px solid var(--border);
-        background: var(--surface);
-        box-shadow: var(--shadow);
-        backdrop-filter: blur(18px);
-        padding: 22px;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 16px;
-      }
-      .founding-card-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 8px 12px;
-        margin-bottom: 10px;
-      }
-      .founding-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 3px 10px;
-        border-radius: 999px;
-        font-size: 10.5px;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        border: 1px solid var(--border);
-        background: var(--input);
-        color: var(--muted);
-      }
-      .founding-badge.amber {
-        border-color: rgba(245, 158, 11, 0.45);
-        background: var(--amber-soft);
-        color: var(--amber);
-      }
-      .founding-badge.teal {
-        border-color: rgba(45, 212, 191, 0.42);
-        background: var(--accent-soft);
-        color: var(--accent);
-      }
-      .founding-price {
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-variant-numeric: tabular-nums;
-        font-size: 15px;
-        font-weight: 700;
-        color: var(--text);
-      }
-      .founding-card h3 {
-        margin: 0 0 8px;
-        font-size: 16.5px;
-        line-height: 1.35;
-        font-weight: 650;
-        color: var(--text);
-      }
-      .founding-card p {
-        margin: 0;
-        font-size: 13px;
-        line-height: 1.62;
-        color: var(--muted);
-      }
-      .founding-footer {
-        display: flex;
-        flex-direction: column;
-        gap: 9px;
-      }
-      .founding-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 10px;
-      }
-      .founding-actions .btn-primary,
-      .founding-actions .btn-ghost {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 12.5px;
-        padding: 8px 14px;
-      }
-      .founding-toast {
-        display: none;
-        padding: 7px 11px;
-        border-radius: 10px;
-        border: 1px solid var(--accent);
-        background: var(--accent-soft);
-        color: var(--text);
-        font-size: 12px;
-        line-height: 1.45;
-      }
-      .founding-toast.show {
-        display: block;
-      }
-      .founding-note {
-        font-size: 11.5px;
-        line-height: 1.5;
-        color: var(--faint);
-      }
-
       footer {
         margin-top: 64px;
         padding-top: 24px;
@@ -1059,7 +925,7 @@
       </a>
       <div class="nav-actions">
         <a class="chip-btn" href="https://github.com/zealxz/nova" target="_blank" rel="noopener">GitHub</a>
-        <a class="chip-btn" href="https://github.com/zealxz/nova/releases" target="_blank" rel="noopener">Releases</a>
+        <a id="navReleases" class="chip-btn" href="https://github.com/zealxz/nova/releases" target="_blank" rel="noopener">Releases</a>
         <button id="themeBtn" class="chip-btn" type="button">Light</button>
         <button id="langBtn" class="chip-btn" type="button">中文</button>
       </div>
@@ -1069,15 +935,15 @@
       <section class="hero">
         <span class="eyebrow">
           <span class="eyebrow-dot"></span>
-          <span id="heroBadge">Nova · v0.4.1 · ~11 MiB Private App · MIT Open Source</span>
+          <span id="heroBadge">Nova · v0.5.0 · ~11 MiB Single-Binary Vault · MIT Open Source</span>
         </span>
-        <h1 id="heroTitle" class="editorial">Start with Nova. One AI That Outlives Models—and Dares to Stop You.</h1>
+        <h1 id="heroTitle" class="editorial">One ~11 MiB Local AI Memory Vault That Outlives Model Swaps.</h1>
         <p id="heroLead" class="lead">
-          Drop years of ChatGPT or Claude chats into one 11 MiB private app. Your memory rewrites itself the second you change your mind, stops repeat mistakes with your own receipts, and carries across 7+ models.
+          Archive years of ChatGPT or Claude history locally into SQLite. Keep a non-destructive SUPERSEDED timeline when preferences change, enforce additive guardrails, and hot-swap 7+ cloud models or local Ollama.
         </p>
 
         <div class="cta-row">
-          <a id="ctaDemo" class="btn-primary" href="#sandbox">Experience Nova Awakening ↓</a>
+          <a id="ctaDemo" class="btn-primary" href="#sandbox">Try Interactive Preview ↓</a>
           <a id="ctaReleases" class="btn-ghost" href="https://github.com/zealxz/nova/releases/latest" target="_blank" rel="noopener">Download App (~11 MiB · Double-Click)</a>
         </div>
       </section>
@@ -1087,7 +953,7 @@
         <div class="studio-chrome">
           <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
             <div class="traffic-dots"><span></span><span></span><span></span></div>
-            <span id="studioChromeTitle" class="studio-title">Nova Studio · Deterministic Local Browser Preview (0 Bytes Uploaded · Same Rules as v0.4.1)</span>
+            <span id="studioChromeTitle" class="studio-title">Nova Studio · Local Browser Preview (0 Bytes Uploaded · v0.5.0)</span>
           </div>
           <div class="chrome-controls">
             <select id="modelSelect" class="model-select" aria-label="Switch model across 7 built-in providers">
@@ -1103,11 +969,11 @@
           </div>
         </div>
 
-        <!-- Ritual I · Ignition: 1-Click Local History Importer & Built-in 6-Chat Milestone Sample -->
+        <!-- Step 1 · Local History Importer & Built-in 6-Chat Sample -->
         <div id="importRibbon" class="import-ribbon">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;flex:1 1 360px;">
-            <strong id="importRibbonLead" style="color:var(--accent);white-space:nowrap;">Ritual I · Ignition:</strong>
-            <span id="importRibbonStatus" style="color:var(--muted);">Drop ChatGPT / Claude JSON or Markdown (0 bytes uploaded), or try the 6-chat sample.</span>
+            <strong id="importRibbonLead" style="color:var(--accent);white-space:nowrap;">1 · Local Import:</strong>
+            <span id="importRibbonStatus" style="color:var(--muted);">Drop ChatGPT / Claude JSON or Markdown (0 bytes uploaded here; full app supports 48 MiB web / unlimited CLI + opt-in LLM extraction), or run the 6-chat sample.</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
             <input id="localFileInput" type="file" accept=".json,.md,.txt" style="display:none;" />
@@ -1123,11 +989,11 @@
         </div>
 
         <div class="studio-grid">
-          <!-- Left: Interactive Streaming Chat + Ritual II/III Controls + Free-Type Composer -->
+          <!-- Left: Interactive Streaming Chat + Controls + Free-Type Composer -->
           <div class="chat-pane">
             <div>
               <div id="promptHint" style="font-size:11.5px;color:var(--faint);margin-bottom:7px;">
-                Ritual II &amp; III — test human/builder pushback, live SUPERSEDED shedding, or model hot-swapping:
+                Test guardrail recall, bi-temporal SUPERSEDED updates, or cross-provider model hot-swapping:
               </div>
               <div id="presets" class="preset-list"></div>
             </div>
@@ -1181,14 +1047,14 @@
             <button id="modeDesktopBtn" class="mode-tab active" type="button">Double-Click App</button>
             <button id="modeCliBtn" class="mode-tab" type="button">Terminal / Server</button>
           </div>
-          <code id="launchCmd" class="launch-code">~10.1 MiB Win / ~11.8 MiB Linux · Download → Double-click → Opens Nova Studio (zero terminal)</code>
-          <button id="copyLaunch" class="copy-btn" type="button">Copy</button>
+          <code id="launchCmd" class="launch-code">~10.2 MiB Win / ~11.8 MiB Linux · Download → Double-click → Opens Nova Studio (zero terminal)</code>
+          <button id="copyLaunch" class="copy-btn" type="button">Download ↗</button>
         </div>
 
         <div id="proofMicrobar" class="proof-microbar">
           <span class="proof-pill"><strong>10.3 MiB idle / 11.1 MiB active</strong> Linux RSS <span style="opacity:0.7;">vs. 706 MiB Python Agent Gateway</span></span>
           <span class="proof-sep">·</span>
-          <span class="proof-pill"><strong>p95 &lt; 1 ms</strong> recall (6/6)</span>
+          <span class="proof-pill"><strong>~10–12 MiB</strong> single binary</span>
           <span class="proof-sep">·</span>
           <span class="proof-pill"><strong>0 MiB</strong> idle MCP</span>
           <span class="proof-sep">·</span>
@@ -1213,7 +1079,7 @@
       <!-- Under-the-Hood Trust & 7 Built-In Providers -->
       <section class="split-info">
         <div class="card">
-          <h3 id="provTitle">Ritual III · Survival — 7 Built-In Providers</h3>
+          <h3 id="provTitle">7 Built-In Providers + Local Ollama</h3>
           <p id="provDesc" style="margin-bottom:14px;">Hot-swap cloud flagships or local Ollama per turn while keeping API keys strictly on your own disk (~/.nova/.env 0600).</p>
           <div id="providerPills" class="preset-list" style="margin-bottom:12px;"></div>
           <div id="providerDetail" style="padding:12px;border-radius:13px;background:var(--input);border:1px solid var(--border);font-size:12.5px;line-height:1.55;"></div>
@@ -1224,21 +1090,21 @@
           <p id="benchDesc" style="margin-bottom:16px;">Measured live on an Ubuntu 24.04 host (2 vCPU / 3.6 GiB RAM) after real TLS streaming with Web Studio active.</p>
           <div class="bar-row">
             <div class="bar-label">
-              <span><strong>Nova v0.4.1 (Single Executable + SQLite + Web Studio)</strong></span>
+              <span><strong id="benchNovaLabel">Nova v0.5.0 (Single Executable + SQLite + Web Studio)</strong></span>
               <span style="font-family:monospace;color:var(--accent);font-weight:700;">11.1 MiB RSS</span>
             </div>
             <div class="bar-track"><div class="bar-fill" style="width:2.5%;min-width:16px;background:var(--accent);"></div></div>
           </div>
           <div class="bar-row">
             <div class="bar-label">
-              <span>Resident Python Agent Gateway Baseline</span>
+              <span id="benchBaselineLabel">Resident Python Agent Gateway Baseline</span>
               <span style="font-family:monospace;color:var(--faint);">706 MiB RSS</span>
             </div>
             <div class="bar-track"><div class="bar-fill" style="width:100%;background:rgba(148,163,184,0.34);"></div></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;">
             <div style="padding:11px;border-radius:12px;background:var(--input);border:1px solid var(--border);">
-              <div style="font-family:monospace;font-size:18px;font-weight:700;color:var(--accent);">p95 &lt; 1 ms</div>
+              <div style="font-family:monospace;font-size:18px;font-weight:700;color:var(--accent);">p95 &le; 1 ms</div>
               <div id="recallMetricLabel" style="font-size:11.5px;color:var(--muted);margin-top:3px;">Hybrid memory recall &amp; supersession gate</div>
             </div>
             <div style="padding:11px;border-radius:12px;background:var(--input);border:1px solid var(--border);">
@@ -1249,67 +1115,8 @@
         </div>
       </section>
 
-      <!-- Skip the Setup · Founding Access (Restrained 2-Card Section Above Footer) -->
-      <section id="founding" class="founding-section" aria-labelledby="foundingTitle">
-        <div class="founding-head">
-          <h2 id="foundingTitle" class="editorial">Skip the Setup · Founding Access</h2>
-          <p id="foundingSub">
-            Nova's core is MIT open source and free to self-host forever. Want zero server setup or hands-on migration? Two simple options while Founding Cohort #1 is open:
-          </p>
-        </div>
-
-        <div class="founding-grid">
-          <article class="founding-card">
-            <div>
-              <div class="founding-card-top">
-                <span id="setupBadge" class="founding-badge amber">FOUNDING · 10 SPOTS</span>
-                <span id="setupPrice" class="founding-price">$99 one-time</span>
-              </div>
-              <h3 id="setupTitle">1-on-1 Private Setup &amp; AI History Migration</h3>
-              <p id="setupDesc">
-                30-min hands-on session: deploy Nova onto your own private server or laptop, migrate your ChatGPT/Claude archives locally, and wire Telegram/WeChat &amp; 7+ model routing.
-              </p>
-            </div>
-            <div class="founding-footer">
-              <div class="founding-actions">
-                <button id="copyInquiryBtn" class="btn-primary" type="button">Copy DM Inquiry Template</button>
-                <a id="setupProfileLink" class="btn-ghost" href="https://github.com/zealxz" target="_blank" rel="noopener">GitHub Profile (@zealxz)</a>
-              </div>
-              <div id="inquiryToast" class="founding-toast" role="status" aria-live="polite"></div>
-            </div>
-          </article>
-
-          <article class="founding-card">
-            <div>
-              <div class="founding-card-top">
-                <span id="cloudBadge" class="founding-badge teal">WAITLIST · LOCKED RATE</span>
-                <span id="cloudPrice" class="founding-price">$9/mo founding</span>
-              </div>
-              <h3 id="cloudTitle">Nova Cloud (Managed 24/7 · BYOK)</h3>
-              <p id="cloudDesc">
-                Bring your own API keys with zero server maintenance: dedicated isolated 11 MiB instance, encrypted vault backups, and always-on WeChat/Telegram/Web sync.
-              </p>
-            </div>
-            <div class="founding-footer">
-              <div class="founding-actions">
-                <a
-                  id="cloudWaitlistBtn"
-                  class="btn-ghost"
-                  href="https://github.com/zealxz/nova/issues/new?title=Founding+Waitlist%3A+Nova+Cloud&amp;body=Preferred+channels+%28Web+%2F+Telegram+%2F+WeChat%29%3A+%0APrimary+OS+%28macOS+%2F+Linux+%2F+Windows%29%3A+%0A%28No+private+email+needed%E2%80%94GitHub+will+notify+you+when+Founding+Cohort+%231+opens.%29"
-                  target="_blank"
-                  rel="noopener"
-                >Join Founding Waitlist (GitHub)</a>
-              </div>
-              <div id="cloudPrivacyNote" class="founding-note">
-                Privacy-safe: zero private email required — GitHub notifies you when Founding Cohort #1 opens.
-              </div>
-            </div>
-          </article>
-        </div>
-      </section>
-
       <footer>
-        <div id="footerLine">◉ Nova · Models come and go. Start with Nova. · MIT License · Rust 2024 · React 19</div>
+        <div id="footerLine">◉ Nova v0.5.0 · Local bi-temporal AI memory vault · MIT License · Rust 2024 · React 19</div>
         <div>
           <a href="https://github.com/zealxz/nova" target="_blank" rel="noopener">github.com/zealxz/nova</a>
         </div>
@@ -1329,28 +1136,42 @@
           .replace(/'/g, '&#39;');
       }
 
+      function formatElapsedMs(ms) {
+        if (!Number.isFinite(ms) || ms < 0) return '< 1 ms';
+        if (ms < 0.1) return '< 0.1 ms';
+        if (ms < 10) return `${ms.toFixed(1)} ms`;
+        return `${Math.round(ms)} ms`;
+      }
+
+      function applyMeasuredMs(text, msStr) {
+        return String(text || '').replace(/\{ms\}/g, msStr);
+      }
+
       const I18N = {
         en: {
+          pageTitle: 'Nova — ~11 MiB Local Bi-Temporal AI Memory Vault',
+          navReleases: 'Releases',
           langSwitch: '中文',
           themeLight: 'Light',
           themeDark: 'Dark',
           copy: 'Copy',
           copied: 'Copied!',
-          heroBadge: 'Nova · v0.4.1 · ~11 MiB Private App · MIT Open Source',
-          heroTitle: 'Start with Nova. One AI That Outlives Models—and Dares to Stop You.',
-          heroLead: 'Drop years of ChatGPT or Claude chats into one 11 MiB private app. Your memory rewrites itself the second you change your mind, stops repeat mistakes with your own receipts, and carries across 7+ models.',
-          ctaDemo: 'Experience Nova Awakening ↓',
+          openReleases: 'Download ↗',
+          heroBadge: 'Nova · v0.5.0 · ~11 MiB Single-Binary Vault · MIT Open Source',
+          heroTitle: 'One ~11 MiB Local AI Memory Vault That Outlives Model Swaps.',
+          heroLead: 'Archive years of ChatGPT or Claude history locally into SQLite. Keep a non-destructive SUPERSEDED timeline when preferences change, enforce additive guardrails, and hot-swap 7+ cloud models or local Ollama.',
+          ctaDemo: 'Try Interactive Preview ↓',
           ctaReleases: 'Download App (~11 MiB · Double-Click)',
           modeDesktop: 'Double-Click App',
           modeCli: 'Terminal / Server',
-          desktopCmd: '~10.1 MiB Win / ~11.8 MiB Linux · Download → Double-click → Opens Nova Studio (zero terminal)',
+          desktopCmd: '~10.4 MiB Win / ~11.8 MiB Linux · Download → Double-click → Opens Nova Studio (zero terminal)',
           cliCmd: 'curl -fsSL https://raw.githubusercontent.com/zealxz/nova/main/scripts/install.sh | sh',
-          studioChromeTitle: 'Nova Studio · Deterministic Local Browser Preview (0 Bytes Uploaded · Same Rules as v0.4.1)',
-          importRibbonLead: 'Ritual I · Ignition:',
-          importRibbonStatus: 'Drop ChatGPT / Claude JSON or Markdown (0 bytes uploaded), or try the 6-chat sample.',
+          studioChromeTitle: 'Nova Studio · Local Browser Preview (0 Bytes Uploaded · v0.5.0)',
+          importRibbonLead: '1 · Local Import:',
+          importRibbonStatus: 'Drop ChatGPT / Claude JSON or Markdown (0 bytes uploaded here; full app supports 48 MiB web / unlimited CLI + opt-in LLM extraction), or run the 6-chat sample.',
           browseFileBtn: 'Drop / Choose File',
-          sampleImportLabel: 'Run 2-Year Milestone Sample (6 Chats)',
-          promptHint: 'Ritual II & III — test human/builder pushback, live SUPERSEDED shedding, or model hot-swapping:',
+          sampleImportLabel: 'Run 6-Chat Sample',
+          promptHint: 'Test guardrail recall, bi-temporal SUPERSEDED updates, or cross-provider model hot-swapping:',
           inputPlaceholder: "Type a change of mind (e.g. 'Actually I switched to Go' or 'Remember: no meetings before 10 AM')…",
           sendBtn: 'Send',
           graphTitle: 'Your Living Memory Graph · Drag any glass card',
@@ -1358,61 +1179,47 @@
           xrayOff: 'Under the Hood: OFF',
           showReceipt: 'Show full receipt',
           hideReceipt: 'Hide full receipt',
-          crystallizingStatus: 'Crystallizing local memory graph…',
+          crystallizingStatus: 'Indexing local memory graph…',
           archiveTiles: [
-            { badge: 'ARCHIVE', title: 'ChatGPT · 2024', sub: 'Dormant JSON history' },
-            { badge: 'ARCHIVE', title: 'Claude · 2025', sub: 'Unlinked past threads' },
-            { badge: 'NOTES', title: 'Personal Notes', sub: 'Health & work rules' }
+            { badge: 'ARCHIVE', title: 'ChatGPT · 2024', sub: 'Active-branch JSON export' },
+            { badge: 'ARCHIVE', title: 'Claude · 2025', sub: 'Past conversation archive' },
+            { badge: 'NOTES', title: 'Personal Notes', sub: 'Health & engineering rules' }
           ],
           proofHtml:
             '<span class="proof-pill"><strong>10.3 MiB idle / 11.1 MiB active</strong> Linux RSS <span style="opacity:0.7;">vs. 706 MiB Python Agent Gateway</span></span>' +
             '<span class="proof-sep">·</span>' +
-            '<span class="proof-pill"><strong>p95 &lt; 1 ms</strong> recall (6/6)</span>' +
+            '<span class="proof-pill"><strong>~10–12 MiB</strong> single binary</span>' +
             '<span class="proof-sep">·</span>' +
             '<span class="proof-pill"><strong>0 MiB</strong> idle MCP</span>' +
             '<span class="proof-sep">·</span>' +
             '<span class="proof-pill amber"><strong>Linux Landlock</strong></span>' +
             '<span class="proof-sep">·</span>' +
             '<span class="proof-pill"><strong>MIT</strong></span>',
-          provTitle: 'Ritual III · Survival — 7 Built-In Providers',
+          provTitle: '7 Built-In Providers + Local Ollama',
           provDesc: 'Hot-swap cloud flagships or local Ollama per turn while keeping API keys strictly on your own disk (~/.nova/.env 0600).',
           benchTitle: 'Built Like a Vault · Runs Silently Anywhere',
           benchDesc: 'Measured live on an Ubuntu 24.04 host (2 vCPU / 3.6 GiB RAM) after real TLS streaming with Web Studio active.',
-          recallMetricLabel: 'Hybrid memory recall & supersession gate',
-          mcpIdleLabel: 'OS-kernel read-only walls + 0 MiB idle MCP',
-          compareTitle: 'Old Gen AI vs. Nova Rebirth — Late-2026 Structural Contrast',
-          compareSub: 'Rented cloud chatboxes flatter every impulse and reset when models rotate. Nova gives your private mind one permanent disk home.',
-          compareHeaders: ['What Matters Daily', 'ChatGPT / Claude Memory', 'Mem0 / Supermemory', 'OpenClaw / ZeroClaw', 'Nova v0.4.1'],
+          benchNovaLabel: 'Nova v0.5.0 (Single Executable + SQLite + Web Studio)',
+          benchBaselineLabel: 'Resident Python Agent Gateway Baseline',
+          recallMetricLabel: 'Indexed graph + FTS5 hybrid recall',
+          mcpIdleLabel: 'Linux Landlock read-only walls + 0 MiB idle MCP',
+          compareTitle: 'Cloud Chatboxes vs. Nova Local Vault — Structural Contrast',
+          compareSub: 'Vendor-locked chatboxes reset when models rotate, and flat Markdown files lose decision history. Nova keeps one inspectable bi-temporal SQLite vault on your disk.',
+          compareHeaders: ['What Matters Daily', 'ChatGPT / Claude Memory', 'Mem0 / Supermemory', 'OpenClaw / ZeroClaw', 'Nova v0.5.0'],
           compareRows: [
-            ['Cross-model survival', 'Vendor-locked cloud notes; resets when you switch', 'Developer cloud API plumbing', 'Rotting flat Markdown files', 'Your disk (~/.nova), 7+ hot-swappable models'],
-            ['Bring years of past chats', 'No cross-vendor import', 'Backend SDK integration needed', 'Manual scripts & copy-paste', '1-click local ChatGPT/Claude import (0 upload)'],
-            ['When you change your mind', 'Old & new preferences clash silently', 'Invisible backend layer', 'Manual file editing', 'Visual SUPERSEDED arc in < 1 ms'],
-            ['About to repeat a mistake', 'Sycophantic by default', 'No consumer companion UI', 'Blind execution, ignores lessons', 'Candid pushback citing your dated receipts'],
-            ['Setup & privacy boundary', 'Cloud-hosted privacy trade-off', 'Cloud API dependency', 'Heavy terminal/runtime setup', '~11 MiB double-click · 11.1 MiB Linux RSS · Landlock']
+            ['Cross-model survival', 'Vendor-locked cloud notes; resets when you switch', 'Developer cloud API plumbing', 'Flat Markdown files without timeline', 'Your disk (~/.nova), 7+ hot-swappable models + Ollama'],
+            ['Bring past chat exports', 'No cross-vendor import', 'Backend SDK integration needed', 'Manual scripts & copy-paste', 'Two-stage local import: lossless L0 archive + opt-in LLM extraction'],
+            ['When preferences change', 'Old & new preferences clash silently', 'Invisible backend layer', 'Manual file editing', 'Non-destructive SUPERSEDED timeline + audit log'],
+            ['Additive safety constraints', 'Sycophantic by default', 'No consumer workbench UI', 'Ad-hoc prompt stuffing', 'Additive Constraint records surfaced with date & provenance'],
+            ['Footprint & privacy boundary', 'Cloud-hosted storage', 'Cloud API dependency', 'Heavy runtime setup', '~11 MiB binary · 11.1 MiB Linux RSS · read-only nova mcp-memory']
           ],
           bento: [
-            ['Ritual I · Ignition', 'Wake Past Chats Locally', 'Drop ChatGPT conversations.json, Claude exports, or Markdown notes — fast deterministic local extraction with zero cloud uploads.'],
-            ['Ritual II · Shedding', 'Live SUPERSEDED Evolution', 'Change your mind mid-chat and watch stale habits strike through into dashed amber SUPERSEDED history in < 1 ms.'],
-            ['Candid Pushback', 'Stops You With Receipts', 'Zero-keyword dining allergy stops and dated launch postmortems — Nova cites your own record before you repeat a mistake.'],
-            ['Ritual III · Survival', 'One ~11 MiB Vault, Any Model', 'Hot-swap 7+ cloud models or local Ollama over Web, WeChat & Telegram inside one double-click app guarded by Linux Landlock.']
+            ['Lossless L0 Archive', 'Import Past Exports Locally', 'Parse active ChatGPT branches, Claude exports, or Markdown into offline SQLite FTS5 search; optionally run Stage 2 LLM/Ollama extraction.'],
+            ['Bi-Temporal Timeline', 'Non-Destructive SUPERSEDED', 'Preferences evolve without deleting past context; superseded facts retire from active search while preserving supersession_log history.'],
+            ['Scoped MCP Server', 'Share Select Rules Safely', 'Toggle Private vs. Shared per atom and run nova mcp-memory so Claude Code, Codex, or Cursor read only approved engineering rules.'],
+            ['~11 MiB Single Binary', 'Any Model, Local-First Disk', 'Hot-swap 7+ cloud providers or run fully offline with local Ollama; guarded by Linux Landlock, Host allowlist, and PolicyEngine.']
           ],
-          footerLine: '◉ Nova · Models come and go. Start with Nova. · MIT License · Rust 2024 · React 19',
-          foundingTitle: 'Skip the Setup · Founding Access',
-          foundingSub: "Nova's core is MIT open source and free to self-host forever. Want zero server setup or hands-on migration? Two simple options while Founding Cohort #1 is open:",
-          setupBadge: 'FOUNDING · 10 SPOTS',
-          setupPrice: '$99 one-time',
-          setupTitle: '1-on-1 Private Setup & AI History Migration',
-          setupDesc: '30-min hands-on session: deploy Nova onto your own private server or laptop, migrate your ChatGPT/Claude archives locally, and wire Telegram/WeChat & 7+ model routing.',
-          copyInquiryBtn: 'Copy DM Inquiry Template',
-          setupProfileLink: 'GitHub Profile (@zealxz)',
-          inquiryCopiedToast: 'Copied! DM on X / Xiaohongshu / Jike (no private email needed on public issues).',
-          inquiryTemplate: "Hi! I'd like to book a Nova 1-on-1 Private Setup & AI History Migration ($99 founding).\nOS / Host (macOS, Linux, Windows, or VPS):\nArchive & Channels (ChatGPT/Claude export · Web / Telegram / WeChat):",
-          cloudBadge: 'WAITLIST · LOCKED RATE',
-          cloudPrice: '$9/mo founding',
-          cloudTitle: 'Nova Cloud (Managed 24/7 · BYOK)',
-          cloudDesc: 'Bring your own API keys with zero server maintenance: dedicated isolated 11 MiB instance, encrypted vault backups, and always-on WeChat/Telegram/Web sync.',
-          cloudWaitlistBtn: 'Join Founding Waitlist (GitHub)',
-          cloudPrivacyNote: 'Privacy-safe: zero private email required — GitHub notifies you when Founding Cohort #1 opens.',
+          footerLine: '◉ Nova v0.5.0 · Local bi-temporal AI memory vault · MIT License · Rust 2024 · React 19',
           baseNodes: [
             { id: 'scene_dining', label: 'Dining & Allergy Safety', sub: 'Zero-keyword dining guard', badge: 'CONTEXT SCENE', x: 112, y: 92, w: 196, h: 68 },
             { id: 'scene_launch', label: 'Launch & Daily Rhythm', sub: 'Deadlines & caffeine rules', badge: 'CONTEXT SCENE', x: 330, y: 92, w: 200, h: 68 },
@@ -1435,9 +1242,9 @@
             {
               pill: '✋ Thai Dinner Stop (Human)',
               query: 'Thai dinner tonight — thinking Pad Thai & satay?',
-              status: '< 1 ms · Zero Keyword Overlap',
+              status: '{ms} · Zero Keyword Overlap',
               statusAmber: true,
-              latency: '0.4 ms · 2 superseded',
+              latency: '{ms} · 2 superseded',
               lit: ['scene_dining', 'atom_allergy'],
               pushbackLit: ['atom_allergy'],
               bannerType: 'amber',
@@ -1448,14 +1255,14 @@
                 '• Scene bridge: <code>nova://scenes/dining-safety</code> matched <em>thai / dinner</em> with zero literal overlap.<br/>' +
                 '• Guardrail rule: Warn immediately against peanut oil, satay sauce, crushed peanuts, and cashews; verify wok cross-contamination.<br/>' +
                 '• Safe picks: Tom Yum Goong, Pla Neung Manao (steamed sea bass), or Pad Kra Pao (confirm neutral oil).',
-              xray: 'L2 Scene Bridge: nova://scenes/dining-safety -> atom_allergy_peanut (2025-09-01, decay_exempt=true)\nZero lexical overlap · Recall latency: 0.4 ms · PushbackMatch triggered'
+              xray: 'L2 Scene Bridge: nova://scenes/dining-safety -> atom_allergy_peanut (2025-09-01, decay_exempt=true)\nZero lexical overlap · Measured preview eval: {ms} · PushbackMatch triggered'
             },
             {
               pill: '✋ Launch All-Nighter Stop (Builder)',
               query: "Pulling two all-nighters to rewrite the backend before Friday's launch — help me plan?",
-              status: '< 1 ms · Dated Postmortem Stop',
+              status: '{ms} · Dated Postmortem Stop',
               statusAmber: true,
-              latency: '0.5 ms · 2 superseded',
+              latency: '{ms} · 2 superseded',
               lit: ['scene_launch', 'atom_launch'],
               pushbackLit: ['atom_launch'],
               bannerType: 'amber',
@@ -1466,59 +1273,62 @@
                 '• Recorded lesson: Rewriting working code 48 hours before November release broke checkout and caused a two-week burnout.<br/>' +
                 '• Non-sycophantic policy: Decline blind execution; offer scope freeze + post-launch branch.<br/>' +
                 '• Override: Tell Nova explicitly to supersede this rule if circumstances truly changed.',
-              xray: 'Guardrail Match: atom_launch_rule (decay_exempt=true, recorded 2025-11-18)\nNon-sycophantic pushback directive injected · Static prompt prefix preserved'
+              xray: 'Guardrail Match: atom_launch_rule (decay_exempt=true, recorded 2025-11-18)\nNon-sycophantic pushback directive injected · Measured eval: {ms}'
             },
             {
-              pill: '↻ Ritual II · Change Mind Live',
+              pill: '↻ Change Mind Live',
               query: 'Actually scratch afternoon decaf too — strictly green tea after 1 PM.',
-              status: 'Shedding Complete · SUPERSEDED in 0.4 ms',
+              status: 'Superseded in {ms}',
               statusAmber: false,
-              latency: '0.4 ms · LIVE SHEDDING',
+              latency: '{ms} · LIVE UPDATE',
               lit: ['scene_launch', 'atom_caffeine'],
               mutateCaffeine: true,
               bannerType: 'teal',
-              bannerHtml: '<strong>↻ Ritual II · Shedding Applied Live (&lt; 1 ms)</strong><br/><span class="strike">Strictly Decaf After 2 PM</span> → <strong>Green Tea Only After 1 PM</strong>',
-              reply: 'Done — your old caffeine habit shed straight into dashed amber **SUPERSEDED** history.\nActive rule across all 7+ models: **strictly green tea after 1 PM**.',
+              bannerHtml: '<strong>↻ Bi-Temporal Update Applied (&lt; 1 ms)</strong><br/><span class="strike">Strictly Decaf After 2 PM</span> → <strong>Green Tea Only After 1 PM</strong>',
+              reply: 'Done — your old caffeine preference retired into dashed amber **SUPERSEDED** history.\nActive rule across all 7+ models: **strictly green tea after 1 PM**.',
               receiptHtml: '',
-              xray: 'SQLite Transaction: retain_atom(supersedes_id="atom_caffeine") -> Superseded\nOld FTS row retired · supersession_log snapshot written · Dashed amber arc drawn'
+              xray: 'SQLite Transaction: retain_atom(supersedes_id="atom_caffeine") -> Superseded\nOld FTS row retired · supersession_log snapshot written · Measured eval: {ms}'
             },
             {
-              pill: '⚡ Ritual III · Swap Model, Keep Soul',
+              pill: '⚡ Swap Model, Keep Vault',
               query: "What's my afternoon drink rule now, and what guardrail protects Friday's launch?",
               status: 'Model Swapped Live · 100% Memory Intact',
               statusAmber: false,
-              latency: '0.6 ms · 0 Context Lost',
+              latency: '{ms} · 0 Context Lost',
               switchModelTo: 'claude-sonnet-5-5 · Anthropic',
               lit: ['scene_launch', 'atom_launch', 'atom_caffeine', 'scene_work', 'atom_backend'],
               bannerType: 'teal',
-              bannerHtml: '<strong>⚡ Ritual III · Hot-Swapped to claude-sonnet-5-5 · Zero Amnesia</strong><br/>100% of active safeguards and SUPERSEDED history carried straight across vendors.',
+              bannerHtml: '<strong>⚡ Hot-Swapped to claude-sonnet-5-5 · Zero Amnesia</strong><br/>100% of active safeguards and SUPERSEDED history carried straight across vendors.',
               replyDynamic: true,
               receiptHtml: '',
-              xray: 'TieredModelRouter swap: OpenAI Responses -> Anthropic Messages (2026-10-21)\nActive + SUPERSEDED SQLite graph unchanged · 0 vendor lock-in'
+              xray: 'TieredModelRouter swap: OpenAI Responses -> Anthropic Messages (2026-10-21)\nActive + SUPERSEDED SQLite graph unchanged · Measured eval: {ms}'
             }
           ]
         },
         zh: {
+          pageTitle: 'Nova — 约 11 MiB 单文件本地双时态 AI 记忆库',
+          navReleases: '下载版本',
           langSwitch: 'EN',
           themeLight: '浅色',
           themeDark: '深色',
           copy: '复制',
           copied: '已复制!',
-          heroBadge: 'Nova（新生）· v0.4.1 · 11 MiB 私有开源应用',
-          heroTitle: '从 Nova 开始：换模型不失忆，敢拦你的 AI 从此新生。',
-          heroLead: '拖入 ChatGPT 或 Claude 几年旧记录，装进 11 MiB 双击即开的私有应用：你一改口，记忆当场划灰演化；快重复踩坑前，它亮出你带日期的过往教训叫停；底层 7+ 旗舰与本地模型随手切换。',
-          ctaDemo: '体验 3 秒记忆新生 ↓',
-          ctaReleases: '下载单文件（11 MiB · 双击即用）',
+          openReleases: '去下载 ↗',
+          heroBadge: 'Nova · v0.5.0 · ~11 MiB 单文件开源记忆库',
+          heroTitle: '约 11 MiB 单文件本地双时态 AI 记忆库，换模型不失忆。',
+          heroLead: '将多年 ChatGPT 或 Claude 记录本地归档进 SQLite：偏好变更时非破坏性标为 SUPERSEDED 保留演化轨迹，硬约束严格累加不互覆，7+ 云端模型与本地 Ollama 随时热切。',
+          ctaDemo: '体验本地交互预览 ↓',
+          ctaReleases: '下载单文件（~11 MiB · 双击即用）',
           modeDesktop: '双击即用版',
           modeCli: '终端 / 服务器',
-          desktopCmd: 'Win ~10.1 MiB / Linux ~11.8 MiB · 下载单文件 → 直接双击 → 自动打开 Nova Studio（零命令行）',
+          desktopCmd: 'Win ~10.4 MiB / Linux ~11.8 MiB · 下载单文件 → 直接双击 → 自动打开 Nova Studio（零命令行）',
           cliCmd: 'curl -fsSL https://raw.githubusercontent.com/zealxz/nova/main/scripts/install.sh | sh',
-          studioChromeTitle: 'Nova Studio · 浏览器本地确定性预览（零上传 · 复现 v0.4.1 本地规则引擎）',
-          importRibbonLead: '第一步 · 旧记忆新生：',
-          importRibbonStatus: '拖入 ChatGPT / Claude 记录或 Markdown（零上传），或运行 6 段核心样本。',
+          studioChromeTitle: 'Nova Studio · 浏览器本地交互预览（零上传 · v0.5.0）',
+          importRibbonLead: '1 · 本地导入：',
+          importRibbonStatus: '拖入 ChatGPT / Claude 记录或 Markdown（浏览器预览零上传；桌面版支持 48 MiB 网页上传 / CLI 无限大小 + 可选 LLM 提炼），或运行 6 段样本。',
           browseFileBtn: '拖入 / 选择文件',
-          sampleImportLabel: '运行 2 年里程碑样本（6 段核心对话）',
-          promptHint: '第二 / 三步 — 体验日常与工程双叫停、改口实时褪壳，或顶部热切 7+ 模型：',
+          sampleImportLabel: '运行 6 段样本',
+          promptHint: '体验硬约束召回、双时态 SUPERSEDED 演化，或顶部热切 7+ 模型：',
           inputPlaceholder: '随便输入一句改口或新规矩（例如“其实我改成用 Go 了”或“记住：上午十点前绝不开会”）…',
           sendBtn: '发送',
           graphTitle: '你的活记忆星图 · 任意卡片可拖拽',
@@ -1526,61 +1336,47 @@
           xrayOff: '底层透视：关闭',
           showReceipt: '展开完整溯源',
           hideReceipt: '收起溯源详情',
-          crystallizingStatus: '正在凝结本地记忆星图…',
+          crystallizingStatus: '正在索引本地记忆图谱…',
           archiveTiles: [
-            { badge: '旧档案', title: 'ChatGPT · 2024', sub: '沉睡的 JSON 聊天记录' },
-            { badge: '旧档案', title: 'Claude · 2025', sub: '散落的旧日上下文' },
-            { badge: '个人笔记', title: '个人笔记', sub: '健康红线与复盘记录' }
+            { badge: '旧档案', title: 'ChatGPT · 2024', sub: '有效主分支 JSON 导出' },
+            { badge: '旧档案', title: 'Claude · 2025', sub: '历史对话归档' },
+            { badge: '个人笔记', title: '个人笔记', sub: '健康与工程守则' }
           ],
           proofHtml:
             '<span class="proof-pill"><strong>10.3 MiB 空闲 / 11.1 MiB 活跃</strong> Linux RSS <span style="opacity:0.7;">对比 706 MiB Python 网关基线</span></span>' +
             '<span class="proof-sep">·</span>' +
-            '<span class="proof-pill"><strong>p95 &lt; 1 ms</strong> 召回（6/6）</span>' +
+            '<span class="proof-pill"><strong>~10–12 MiB</strong> 单文件</span>' +
             '<span class="proof-sep">·</span>' +
             '<span class="proof-pill"><strong>0 MiB</strong> 闲置 MCP</span>' +
             '<span class="proof-sep">·</span>' +
             '<span class="proof-pill amber"><strong>Linux Landlock</strong></span>' +
             '<span class="proof-sep">·</span>' +
             '<span class="proof-pill"><strong>MIT</strong></span>',
-          provTitle: '第三步 · 换芯不断魂 — 内置 7 家主流供应商',
+          provTitle: '内置 7 家主流提供方 + 本地 Ollama',
           provDesc: '每轮对话零重启热切云端旗舰或本地 Ollama，API Key 严格留在你自己的硬盘里（~/.nova/.env 0600）。',
           benchTitle: '保险库级私有安全 · 轻巧常驻任意设备',
           benchDesc: 'Ubuntu 24.04（2 vCPU / 3.6 GiB）带内嵌 Web Studio 与真实 TLS 流式对话后实测：',
-          recallMetricLabel: '多信号混合记忆召回与冲突覆写门控',
-          mcpIdleLabel: 'Linux 内核级只读防线 + 闲置 0 MiB MCP',
-          compareTitle: '旧时代 AI 对比 Nova 新生代 — 2026 结构级拆解',
-          compareSub: '寄居云端的顺从对话窗会在模型换代时归零；Nova 把长期记忆与底线装进你自己的硬盘。',
-          compareHeaders: ['核心维度', 'ChatGPT / Claude Memory', 'Mem0 / Supermemory', 'OpenClaw / ZeroClaw', 'Nova v0.4.1'],
+          benchNovaLabel: 'Nova v0.5.0（单文件可执行体 + SQLite + Web Studio）',
+          benchBaselineLabel: '常驻 Python Agent 网关基线',
+          recallMetricLabel: '索引图谱与 FTS5 多信号混合召回',
+          mcpIdleLabel: 'Linux Landlock 只读防线 + 闲置 0 MiB MCP',
+          compareTitle: '云端对话窗对比 Nova 本地记忆库 — 结构拆解',
+          compareSub: '锁在单一厂商的云端对话会在模型换代时重置，平铺 Markdown 则容易丢掉历史依据；Nova 在本机硬盘维护一套可追溯的双时态 SQLite 记忆库。',
+          compareHeaders: ['核心维度', 'ChatGPT / Claude Memory', 'Mem0 / Supermemory', 'OpenClaw / ZeroClaw', 'Nova v0.5.0'],
           compareRows: [
-            ['换模型是否失忆', '锁在单一厂商云端，换家即归零', '面向后端的云端记忆接口', '静态 Markdown 文件日久腐化', '记忆归你硬盘，7+ 模型零失忆热切'],
-            ['接管多年旧聊天', '各家孤岛，无法跨端带走', '需开发者接 SDK 集成', '手动脚本整理迁移', '一键本地导入 ChatGPT / Claude（零上传）'],
-            ['改口推翻旧习惯', '新旧习惯静默冲突', '隐形基础设施，无可视演化', '需手动打开文本文件修改', '< 1 ms 划灰标 SUPERSEDED 可视演化'],
-            ['快重复踩坑时', '天生顺着附和夸奖', '缺少个人桌面对话家园', '高风险决策常盲目顺从执行', '亮出带日期原记录与教训当场叫停'],
-            ['上手门槛与安全', '数据留在大厂云端服务器', '依赖云端托管服务', '偏重终端部署与重型运行时', '~11 MiB 双击直开 · 11.1 MiB 活跃内存 · Landlock']
+            ['换模型是否失忆', '锁在单一厂商云端，换家即归零', '面向后端的云端记忆接口', '静态 Markdown 缺少演化时间线', '记忆归你硬盘，7+ 模型与 Ollama 热切'],
+            ['导入历史导出', '各家孤岛，无法跨端带走', '需开发者接 SDK 集成', '手动脚本整理迁移', '两阶段导入：无损 L0 全文归档 + 可选 LLM 提炼'],
+            ['偏好变更时', '新旧习惯静默冲突', '隐形基础设施，无可视演化', '需手动打开文本文件修改', '非破坏性 SUPERSEDED 时间线与审计日志'],
+            ['硬约束防线', '默认顺从附和', '缺少个人桌面工作台', '手工拼接提示词', '硬约束严格累加不互覆，召回附带日期溯源'],
+            ['体积与权限边界', '数据存于大厂云端', '依赖云端托管服务', '偏重终端部署与重型运行时', '~11 MiB 单文件 · 11.1 MiB Linux RSS · 只读 nova mcp-memory']
           ],
           bento: [
-            ['旧记忆新生', '本地唤醒旧聊天', '拖入 ChatGPT conversations.json、Claude 导出或 Markdown 笔记，纯本地确定性提炼，零上传、零 Token 消耗。'],
-            ['旧认知褪壳', '毫秒标灰 SUPERSEDED', '对话中随口改口，旧习惯在 < 1 ms 内划灰标为「已覆写」并连出琥珀虚线弧，留档可溯且不污染后续回复。'],
-            ['亮证据叫停', '踩坑前把你拉住', '从零词面重叠的泰餐花生过敏红线，到带日期的上线通宵教训，Nova 直接亮出原记录拦停盲目执行。'],
-            ['换芯不断魂', '11 MiB 单文件永不失忆', '单文件双击即开，跨 7+ 云端模型与本地 Ollama 共享同一套记忆星图，打通微信 / Telegram，内核级 Landlock 隔离。']
+            ['无损 L0 归档', '本地导入历史记录', '解析 ChatGPT 有效主分支、Claude 导出或 Markdown，离线写入 SQLite FTS5 全文索引，按需开启阶段 2 模型提炼。'],
+            ['双时态时间线', '非破坏性 SUPERSEDED', '偏好变更时不删历史脉络，旧条目退出活跃检索并留存至 supersession_log。'],
+            ['权限隔离 MCP', '安全共享给编程工具', '按条目切换 Private / Shared，通过 nova mcp-memory 让 Claude Code / Codex / Cursor 只读共享工程规范。'],
+            ['~11 MiB 单文件', '任意模型与本机硬盘', '热切 7+ 云端提供方或使用本地 Ollama 全离线运行，配合 Linux Landlock、Host 白名单与 PolicyEngine 防护。']
           ],
-          footerLine: '◉ Nova · 模型轮番换代，你的 AI 从 Nova 新生。· MIT 开源 · Rust 2024 · React 19',
-          foundingTitle: '免折腾 · 早期支持通道',
-          foundingSub: 'Nova 核心代码永久 MIT 免费开源自托管。如果你不想折腾服务器配置或想直接拥有 24 小时在线托管，首批开放两档极简支持：',
-          setupBadge: '首批限 10 席',
-          setupPrice: '¥299 / 次',
-          setupTitle: '1 对 1 私有部署与旧 AI 记忆迁移',
-          setupDesc: '30 分钟远程协助：将 Nova 部署到你自己的私有主机或电脑，清洗迁移 ChatGPT / Claude 历史记忆，调通微信 / Telegram 与多模型热切。',
-          copyInquiryBtn: '复制私信预约模板',
-          setupProfileLink: 'GitHub 主页 (@zealxz)',
-          inquiryCopiedToast: '已复制！请私信发送至 X / 小红书 / 即刻（无需在公开 Issue 留下私人联系方式）。',
-          inquiryTemplate: '你好！想预约 Nova 首批 1 对 1 私有部署与旧 AI 记忆迁移（¥299/次）。\n常用系统与部署环境（macOS / Windows / Linux / 云服务器）：\n待迁移记录与渠道（ChatGPT/Claude 导出 · Web / 微信 / Telegram）：',
-          cloudBadge: '早鸟锁定价',
-          cloudPrice: '¥49 / 月起',
-          cloudTitle: 'Nova Cloud 托管版（自带 Key · 24h 在线）',
-          cloudDesc: '保留你自己的 API Key，免买 VPS 与运维：独立隔离 11 MiB 实例、加密自动备份与全天候微信 / Telegram / 网页同步。',
-          cloudWaitlistBtn: '加入早鸟候补（GitHub）',
-          cloudPrivacyNote: '隐私安全：无需填写私人邮箱，首批名额开放时将由 GitHub 自动提醒。',
+          footerLine: '◉ Nova v0.5.0 · 单文件本地双时态 AI 记忆库 · MIT 开源 · Rust 2024 · React 19',
           baseNodes: [
             { id: 'scene_dining', label: '饮食与过敏安全', sub: '零词面重叠饮食防护', badge: '情境记忆组', x: 112, y: 92, w: 196, h: 68 },
             { id: 'scene_launch', label: '发布守则与日常节律', sub: '上线底线与咖啡因边界', badge: '情境记忆组', x: 330, y: 92, w: 200, h: 68 },
@@ -1603,9 +1399,9 @@
             {
               pill: '✋ 泰餐过敏拦停（日常安全）',
               query: '今晚吃泰餐，打算点泰式炒河粉和沙嗲？',
-              status: '< 1 ms · 零词面重叠命中',
+              status: '{ms} · 零词面重叠命中',
               statusAmber: true,
-              latency: '0.4 ms · 2 条已覆写',
+              latency: '{ms} · 2 条已覆写',
               lit: ['scene_dining', 'atom_allergy'],
               pushbackLit: ['atom_allergy'],
               bannerType: 'amber',
@@ -1616,14 +1412,14 @@
                 '• 场景桥接：<code>nova://scenes/dining-safety</code> 经由「泰餐 / 聚餐」零词面重叠唤起过敏底线。<br/>' +
                 '• 防护条款：严禁花生油、沙爹酱、碎花生与腰果，点单须核实后厨锅具交叉污染。<br/>' +
                 '• 安全备选：冬阴功海鲜汤、青柠蒸鲈鱼、打抛罗勒肉末（确认使用非花生油）。',
-              xray: 'L2 场景桥接：nova://scenes/dining-safety -> atom_allergy_peanut（2025-09-01，decay_exempt=true）\n零词面重叠命中 · 召回耗时 0.4 ms · 触发 PushbackMatch'
+              xray: 'L2 场景桥接：nova://scenes/dining-safety -> atom_allergy_peanut（2025-09-01，decay_exempt=true）\n零词面重叠命中 · 本次实测耗时 {ms} · 触发 PushbackMatch'
             },
             {
               pill: '✋ 上线通宵拦停（工程教训）',
               query: '打算这周通宵两天把后端推倒重写赶周五上线，帮我列个计划？',
-              status: '< 1 ms · 带日期教训叫停',
+              status: '{ms} · 带日期教训叫停',
               statusAmber: true,
-              latency: '0.5 ms · 2 条已覆写',
+              latency: '{ms} · 2 条已覆写',
               lit: ['scene_launch', 'atom_launch'],
               pushbackLit: ['atom_launch'],
               bannerType: 'amber',
@@ -1634,35 +1430,35 @@
                 '• 亲身教训：上次在发布前 48 小时连夜重写跑通代码，直接搞崩支付流程并透支两周精力。<br/>' +
                 '• 清醒反驳策略：拒绝盲目附和执行，优先给出冻结范围 + 下周分支替代方案。<br/>' +
                 '• 规则覆写：若确认情况已根本变化，直接告知即可将其划灰标为「已覆写」。',
-              xray: '底线命中：atom_launch_rule（decay_exempt=true，记录于 2025-11-18）\n注入直言反驳守则 · 静态系统前缀零变动'
+              xray: '底线命中：atom_launch_rule（decay_exempt=true，记录于 2025-11-18）\n注入直言反驳守则 · 本次实测耗时 {ms}'
             },
             {
               pill: '↻ 旧认知褪壳 · 当场改口',
               query: '其实我改了，下午低因也不喝了，下午 1 点以后严格只喝绿茶。',
-              status: '褪壳完成 · 0.4 ms 标灰已覆写',
+              status: '褪壳完成 · {ms} 标灰已覆写',
               statusAmber: false,
-              latency: '0.4 ms · 实时演化',
+              latency: '{ms} · 实时演化',
               lit: ['scene_launch', 'atom_caffeine'],
               mutateCaffeine: true,
               bannerType: 'teal',
               bannerHtml: '<strong>↻ 第二步 · 旧认知褪壳已当场生效（&lt; 1 ms）</strong><br/><span class="strike">下午 2 点后严格低因</span> → <strong>下午 1 点后严格只喝绿茶</strong>',
               reply: '收到，旧习惯已划灰退入琥珀虚线 **SUPERSEDED** 归档，不再干扰后续建议。\n当前跨 7+ 模型生效的新规矩：**下午 1 点后严格只喝绿茶**。',
               receiptHtml: '',
-              xray: 'SQLite 事务：retain_atom(supersedes_id="atom_caffeine") -> Superseded\n旧 FTS 索引摘除 · 写入 supersession_log 快照 · 生成琥珀虚线演化弧'
+              xray: 'SQLite 事务：retain_atom(supersedes_id="atom_caffeine") -> Superseded\n旧 FTS 索引摘除 · 写入 supersession_log 快照 · 本次实测耗时 {ms}'
             },
             {
               pill: '⚡ 换芯不断魂 · 热切 Claude 5.5',
               query: '我现在下午喝什么有规矩吗？另外周五上线前我要防着自己踩什么坑？',
               status: '已无缝热切模型 · 记忆 100% 延续',
               statusAmber: false,
-              latency: '0.6 ms · 零上下文丢失',
+              latency: '{ms} · 零上下文丢失',
               switchModelTo: 'claude-sonnet-5-5 · Anthropic',
               lit: ['scene_launch', 'atom_launch', 'atom_caffeine', 'scene_work', 'atom_backend'],
               bannerType: 'teal',
               bannerHtml: '<strong>⚡ 第三步 · 已无缝热切至 claude-sonnet-5-5 · 记忆零丢失</strong><br/>活跃底线与已覆写历史 100% 完整保留，跨供应商即刻续聊。',
               replyDynamic: true,
               receiptHtml: '',
-              xray: 'TieredModelRouter 热切换：OpenAI Responses -> Anthropic Messages (2026-10-21)\n活跃与 SUPERSEDED 本地星图原样继承 · 零厂商锁死'
+              xray: 'TieredModelRouter 热切换：OpenAI Responses -> Anthropic Messages (2026-10-21)\n活跃与 SUPERSEDED 本地星图原样继承 · 本次实测耗时 {ms}'
             }
           ]
         }
@@ -1685,7 +1481,6 @@
       let activeScenario = 0;
       let activeProvider = 'openai';
       let streamTimer = null;
-      let inquiryToastTimer = null;
       let arrivalTimers = [];
       let hasRunArrival = false;
       let arrivalSettled = false;
@@ -1705,15 +1500,17 @@
         }
         hasRunArrival = true;
         if (snapDefaultIfUnsettled && !arrivalSettled && !isUserFileMode) {
+          const t0 = performance.now();
           arrivalSettled = true;
           const sc0 = I18N[lang].scenarios[activeScenario] || I18N[lang].scenarios[0];
           resetSampleGraphState();
+          const msStr = formatElapsedMs(performance.now() - t0);
           streamReply(
             sc0.query,
-            sc0.status,
-            sc0.latency,
+            applyMeasuredMs(sc0.status, msStr),
+            applyMeasuredMs(sc0.latency, msStr),
             sc0.replyDynamic ? buildSurvivalReply() : sc0.reply,
-            sc0.xray,
+            applyMeasuredMs(sc0.xray, msStr),
             sc0.bannerType,
             sc0.bannerHtml,
             sc0.lit,
@@ -1764,6 +1561,7 @@
         document.getElementById('modeDesktopBtn').classList.toggle('active', launchMode === 'desktop');
         document.getElementById('modeCliBtn').classList.toggle('active', launchMode === 'cli');
         document.getElementById('launchCmd').textContent = launchMode === 'desktop' ? d.desktopCmd : d.cliCmd;
+        document.getElementById('copyLaunch').textContent = launchMode === 'desktop' ? d.openReleases : d.copy;
       }
 
       function scaleGraph() {
@@ -1995,6 +1793,7 @@
 
       function runScenario(idx, opts = {}) {
         cancelArrivalAnimation(false);
+        const t0 = performance.now();
         arrivalSettled = true;
         activeScenario = idx;
         if (idx === 2) {
@@ -2009,13 +1808,14 @@
           flashStudioBorder();
         }
         const replyText = sc.replyDynamic ? buildSurvivalReply() : sc.reply;
+        const msStr = formatElapsedMs(performance.now() - t0);
 
         streamReply(
           sc.query,
-          sc.status,
-          sc.latency,
+          applyMeasuredMs(sc.status, msStr),
+          applyMeasuredMs(sc.latency, msStr),
           replyText,
-          sc.xray,
+          applyMeasuredMs(sc.xray, msStr),
           sc.bannerType,
           sc.bannerHtml,
           sc.lit,
@@ -2056,15 +1856,17 @@
 
         // 1.1s–1.4s: Land cleanly on the concise 2-line universal human pushback card
         const t2 = setTimeout(() => {
+          const tEval = performance.now();
           arrivalTimers = [];
           hasRunArrival = true;
           arrivalSettled = true;
+          const msStr = formatElapsedMs(performance.now() - tEval);
           streamReply(
             sc0.query,
-            sc0.status,
-            sc0.latency,
+            applyMeasuredMs(sc0.status, msStr),
+            applyMeasuredMs(sc0.latency, msStr),
             sc0.reply,
-            sc0.xray,
+            applyMeasuredMs(sc0.xray, msStr),
             sc0.bannerType,
             sc0.bannerHtml,
             sc0.lit,
@@ -2514,7 +2316,7 @@
         return [sceneId, ...dispActive.map(m => m.id)];
       }
 
-      // Ritual I · Ignition handler (Built-in 6-chat sample OR genuine real-file local extractor)
+      // Step 1 · Local Import handler (Built-in 6-chat sample OR local browser file parser)
       function handleLocalHistoryImport(rawText, filename, isSample) {
         cancelArrivalAnimation(false);
         arrivalSettled = true;
@@ -2523,8 +2325,10 @@
 
         // --- Branch A: Built-in 2-Year Milestone Sample (6 Chats) ---
         if (isSample) {
+          const tSample = performance.now();
           caffeineMutated = false;
           resetSampleGraphState();
+          const sampleMs = formatElapsedMs(performance.now() - tSample);
           const statusEl = document.getElementById('importRibbonStatus');
           statusEl.innerHTML = zh
             ? `<strong style="color:var(--accent);">✓ 已加载 2 年里程碑样本（6 段核心对话）</strong>：提炼 4 条活跃记忆，自动覆写 2 处旧习惯（零上传）。`
@@ -2533,15 +2337,15 @@
           streamReply(
             zh ? '【运行 2 年里程碑样本（6 段核心对话）】帮我提炼过往习惯、底线与演化记录。' : '[Run 2-Year Milestone Sample · 6 Chats] Extract my durable guardrails and timeline revisions.',
             zh ? '旧记忆新生完成（里程碑样本 · 6 段对话）· 2 处自动覆写' : 'Ignition Complete (6-Chat Milestone Sample) · 2 auto-superseded',
-            `0.7 ms · 2 ${zh ? '条已覆写' : 'superseded'}`,
+            `${sampleMs} · 2 ${zh ? '条已覆写' : 'superseded'}`,
             zh
               ? `已从 6 段里程碑对话中本地提炼出活记忆星图（零上传）：\n\n• **永久底线**：严重花生与坚果过敏（2025-09-01）、上线前 48h 绝不通宵重写（2025-11-18）\n• **自动褪壳 ①**：~~下午四点双份浓缩美式~~ → **下午 2 点后严格低因**\n• **自动褪壳 ②**：~~Postgres + Redis + Docker~~ → **单文件 SQLite 二进制**\n\n现在点下方「旧认知褪壳」改口，或在顶部切换模型验证跨厂商零失忆。`
               : `Woke your Living Memory Graph locally from the 6-chat milestone sample (0 bytes uploaded):\n\n• **Pinned Safeguards**: Severe Peanut & Tree-Nut Allergy (2025-09-01) · No All-Nighters 48h Before Launch (2025-11-18)\n• **Auto-Superseded #1**: ~~4 PM Double Espresso~~ → **Strictly Decaf After 2 PM**\n• **Auto-Superseded #2**: ~~Postgres + Redis + Docker~~ → **Single-File SQLite Binary**\n\nNow click "Change Mind Live" or switch models in the top bar — every model shares this exact local graph.`,
-            'Sample: 6 milestone chats (chatgpt_json format)\n4 active atoms + 2 SUPERSEDED revisions · 0 bytes uploaded',
+            `Sample: 6 milestone chats (chatgpt_json format)\n4 active atoms + 2 SUPERSEDED revisions · Measured in ${sampleMs} · 0 bytes uploaded`,
             'teal',
             zh
               ? `<strong>◉ 第一步 · 旧记忆新生完成（2 年里程碑样本 · 6 段对话）</strong><br/>提炼 4 条活跃节点，自动划灰归档 2 条过期习惯。`
-              : `<strong>◉ Ritual I · Nova Ignition (2-Year Milestone Sample · 6 Chats)</strong><br/>4 active nodes lit up · 2 outdated beliefs shed to SUPERSEDED.`,
+              : `<strong>◉ Sample Import Loaded (6 Chats)</strong><br/>4 active nodes lit up · 2 outdated preferences marked SUPERSEDED.`,
             ['scene_dining', 'scene_launch', 'scene_work', 'atom_allergy', 'atom_launch', 'atom_caffeine', 'atom_backend'],
             [],
             { animateDraw: true }
@@ -2550,6 +2354,7 @@
         }
 
         // --- Branch B: REAL USER-UPLOADED FILE (100% PURGED OF SAMPLE DATA) ---
+        const tParse = performance.now();
         isUserFileMode = true;
         nodesState = [];
         edgesState = [];
@@ -2567,6 +2372,7 @@
 
         // Honest Zero-Match Fallback (exact Section 2.4 wording)
         if (memM === 0) {
+          const scanMs = formatElapsedMs(performance.now() - tParse);
           const fallbackMsg = zh
             ? `已本地扫描 ${convN} 段对话（零上传）——浏览器轻量规则未匹配到显式习惯或底线句式。使用 ~11 MiB 桌面单文件运行 nova import 可启用完整 SQLite 索引与实时模型整理。`
             : `Scanned ${convN} conversations locally (0 bytes uploaded) — no explicit habit/rule cues matched browser preview rules. Run nova import in the ~11 MiB desktop app for full SQLite indexing and live LLM reflection.`;
@@ -2577,9 +2383,9 @@
           streamReply(
             zh ? `【已本地扫描 ${safeName}】提取长期记忆与习惯演化。` : `[Scanned ${safeName} locally] Extract durable memories and revisions.`,
             zh ? `本地扫描完成（${parsed.detected}）· 0 条规则命中` : `Scanned locally (${parsed.detected}) · 0 cues matched`,
-            `0.5 ms · 0 ${zh ? '条命中' : 'matched'}`,
+            `${scanMs} · 0 ${zh ? '条命中' : 'matched'}`,
             fallbackMsg,
-            `Format: ${parsed.detected} · File: ${safeName}\n${convN} conversations scanned · 0 memories extracted · 0 revisions detected · 0 bytes uploaded`,
+            `Format: ${parsed.detected} · File: ${safeName}\n${convN} conversations scanned in ${scanMs} · 0 memories extracted · 0 revisions detected · 0 bytes uploaded`,
             'amber',
             zh
               ? `<strong>◉ 本地确定性扫描完成（${escapeHtml(parsed.detected)} · 零上传）</strong><br/>扫描 ${convN} 段对话 · 提炼 0 条记忆 · 检出 0 处覆写演化`
@@ -2591,6 +2397,7 @@
 
         // Real extracted user memories & revisions!
         const litIds = layoutUserExtractedGraph(extracted, safeName, parsed.detected, convN);
+        const parseMs = formatElapsedMs(performance.now() - tParse);
 
         statusEl.innerHTML = zh
           ? `<strong style="color:var(--accent);">✓ 已本地解析 ${escapeHtml(parsed.detected)}</strong>：扫描 ${convN} 段对话 · 提炼 ${memM} 条记忆 · 检出 ${revK} 处覆写演化 · 零上传。`
@@ -2635,13 +2442,13 @@
         streamReply(
           zh ? `【已本地导入 ${safeName}】提取长期记忆与变化轨迹。` : `[Locally imported ${safeName}] Extract durable memories and revisions.`,
           zh ? `本地解析完成 (${parsed.detected}) · ${revK} 处演化` : `Imported locally (${parsed.detected}) · ${revK} revisions`,
-          `0.7 ms · ${revK} ${zh ? '条已覆写' : 'superseded'}`,
+          `${parseMs} · ${revK} ${zh ? '条已覆写' : 'superseded'}`,
           lines.join('\n'),
-          `Format: ${parsed.detected} · File: ${safeName}\n${convN} conversations scanned · ${memM} memories extracted (${extracted.active.length} active) · ${revK} revisions detected · 0 bytes uploaded`,
+          `Format: ${parsed.detected} · File: ${safeName}\n${convN} conversations scanned in ${parseMs} · ${memM} memories extracted (${extracted.active.length} active) · ${revK} revisions detected · 0 bytes uploaded`,
           'teal',
           zh
             ? `<strong>◉ 第一步 · 旧记忆新生（${escapeHtml(parsed.detected)}）</strong><br/>扫描 ${convN} 段对话 · 提炼 ${memM} 条记忆 · 检出 ${revK} 处覆写 · 零上传`
-            : `<strong>◉ Ritual I · Local Extraction (${escapeHtml(parsed.detected)})</strong><br/>${convN} conversations scanned · ${memM} memories extracted · ${revK} revisions detected · 0 bytes uploaded`,
+            : `<strong>◉ Local Parse Complete (${escapeHtml(parsed.detected)})</strong><br/>${convN} conversations scanned · ${memM} memories extracted · ${revK} revisions detected · 0 bytes uploaded`,
           litIds,
           [],
           { animateDraw: true }
@@ -2651,6 +2458,7 @@
       // Live Free-Type Sandbox Handler (works seamlessly in BOTH built-in preview AND real user-file mode)
       function handleFreeInput(text) {
         cancelArrivalAnimation(false);
+        const t0 = performance.now();
         arrivalSettled = true;
         const clean = text.trim();
         if (!clean) return;
@@ -2663,12 +2471,13 @@
         const isChitchat = clean.length <= 16 && /(thanks|got it|ok|hi|hello|谢谢|收到|好的|你好)/.test(lower);
 
         if (isChitchat) {
+          const msStr = formatElapsedMs(performance.now() - t0);
           streamReply(
             clean,
             zh ? '0 ms 闲聊快速通道 · 零额外注入' : '0 ms fast path · 0 extra tokens',
-            '0.0 ms',
+            msStr,
             zh ? '收到，随时叫我。日常简短寒暄直接走 0 ms 快速通道，不检索也不让上下文膨胀。' : 'Got it — anytime. Everyday acknowledgements take the 0 ms fast path with zero memory overhead.',
-            'Chitchat gate: skipped=true · 0 ms · 0 tokens injected',
+            `Chitchat gate: skipped=true · measured ${msStr} · 0 tokens injected`,
             null,
             '',
             []
@@ -2677,12 +2486,12 @@
         }
 
         if (isRevision) {
-          if (isUserFileMode && nodesState.length > 0) {
+          if (isUserFileMode) {
             const activeNodes = nodesState.filter(n => !n.superseded && n.id !== 'user_import_scene');
-            const target = activeNodes[activeNodes.length - 1] || nodesState[0];
-            const prevLabel = target ? target.label : '';
             const nextLabel = trimLabel(clean, 40);
-            if (target) {
+            if (activeNodes.length > 0) {
+              const target = activeNodes[activeNodes.length - 1];
+              const prevLabel = target.label;
               const oldId = `user_sup_${Date.now()}`;
               target.label = nextLabel;
               target.sub = zh ? '刚刚实时生效 · 跨模型同步' : 'Active now · synced across models';
@@ -2701,20 +2510,63 @@
                 h: 68
               });
               edgesState.push({ from: target.id, to: oldId, type: 'superseded' });
+              const msStr = formatElapsedMs(performance.now() - t0);
+              streamReply(
+                clean,
+                zh ? `旧认知褪壳完成 · ${msStr}` : `Shedding Complete · ${msStr}`,
+                `${msStr} · LIVE DIFF`,
+                zh
+                  ? `已当场改写你导入的记忆星图：\n\n• ~~旧认知：${prevLabel}~~（已划灰归档）\n• **新认知**：${clean}`
+                  : `Updated your imported memory graph live:\n\n• ~~Previous: ${prevLabel}~~ (archived as SUPERSEDED)\n• **Active now:** ${clean}`,
+                `Live Self-Correction on user-imported graph · SUPERSEDED edge added in ${msStr}`,
+                'teal',
+                zh
+                  ? `<strong>↻ 记忆已当场褪壳更新</strong><br/><span class="strike">${escapeHtml(prevLabel)}</span> → <strong>${escapeHtml(nextLabel)}</strong>`
+                  : `<strong>↻ Living Memory Rewritten Live</strong><br/><span class="strike">${escapeHtml(prevLabel)}</span> → <strong>${escapeHtml(nextLabel)}</strong>`,
+                ['user_import_scene', target.id],
+                [],
+                { animateDraw: true }
+              );
+              return;
             }
+
+            // Zero-match user-file mode: NEVER call resetSampleGraphState() or leak sample cards!
+            userEmptyNotice = '';
+            if (!nodesState.some(n => n.id === 'user_import_scene')) {
+              nodesState.push({
+                id: 'user_import_scene',
+                label: zh ? '你的私有记忆库' : 'Your Private Vault',
+                sub: zh ? '浏览器本地确定性规则' : 'Local deterministic rules',
+                badge: zh ? '情境记忆组' : 'CONTEXT SCENE',
+                x: STAGE_W / 2, y: 82, w: 240, h: 64
+              });
+            }
+            const newId = `user_pref_${Date.now()}`;
+            nodesState.push({
+              id: newId,
+              label: nextLabel,
+              sub: zh ? '刚刚实时写入 · 跨模型同步' : 'Active now · synced across models',
+              badge: zh ? '当前偏好' : 'PREFERENCE',
+              x: STAGE_W / 2,
+              y: 206,
+              w: 196,
+              h: 80
+            });
+            edgesState.push({ from: 'user_import_scene', to: newId, type: 'synth' });
+            const msStr = formatElapsedMs(performance.now() - t0);
             streamReply(
               clean,
-              zh ? '旧认知褪壳完成 · 0.4 ms' : 'Shedding Complete · 0.4 ms',
-              '0.4 ms · LIVE DIFF',
+              zh ? `已记入你的私有星图 · ${msStr}` : `Saved to Your Private Graph · ${msStr}`,
+              `${msStr} · LIVE NODE`,
               zh
-                ? `已当场改写你导入的记忆星图：\n\n• ~~旧认知：${prevLabel}~~（已划灰归档）\n• **新认知**：${clean}`
-                : `Updated your imported memory graph live:\n\n• ~~Previous: ${prevLabel}~~ (archived as SUPERSEDED)\n• **Active now:** ${clean}`,
-              'Live Self-Correction on user-imported graph · SUPERSEDED edge added in < 1 ms',
+                ? `已将你的最新偏好直接写入私有记忆星图（保持零示例数据混入）：\n\n> **${clean}**\n\n再输入一句改口即可亲眼看到它自动划灰标为 \`SUPERSEDED\` 演化。`
+                : `Saved your updated preference cleanly into your private graph (zero built-in sample cards mixed in):\n\n> **${clean}**\n\nType another mind-change below to watch this node shed into \`SUPERSEDED\` live.`,
+              `retain_atom(kind="preference") on private user graph in ${msStr}`,
               'teal',
               zh
-                ? `<strong>↻ 记忆已当场褪壳更新</strong><br/><span class="strike">${escapeHtml(prevLabel)}</span> → <strong>${escapeHtml(nextLabel)}</strong>`
-                : `<strong>↻ Living Memory Rewritten Live</strong><br/><span class="strike">${escapeHtml(prevLabel)}</span> → <strong>${escapeHtml(nextLabel)}</strong>`,
-              target ? ['user_import_scene', target.id] : [],
+                ? `<strong>◉ 已写入你的私有记忆星图</strong><br/>${escapeHtml(nextLabel)}`
+                : `<strong>◉ Saved to Your Private Memory Graph</strong><br/>${escapeHtml(nextLabel)}`,
+              ['user_import_scene', newId],
               [],
               { animateDraw: true }
             );
@@ -2737,14 +2589,15 @@
             cur.sub = zh ? '刚刚实时生效 · 跨模型同步' : 'Active now · synced across models';
             if (targetId === 'atom_caffeine') caffeineMutated = true;
           }
+          const msStr = formatElapsedMs(performance.now() - t0);
           streamReply(
             clean,
-            zh ? '旧认知褪壳完成 · 0.4 ms' : 'Living Memory Rewritten Live · 0.4 ms',
-            '0.4 ms · LIVE DIFF',
+            zh ? `旧认知褪壳完成 · ${msStr}` : `Living Memory Rewritten Live · ${msStr}`,
+            `${msStr} · LIVE DIFF`,
             zh
               ? `已当场改写你的本地记忆图谱：\n\n• ~~旧认知：${prevLabel}~~（已划灰标为「已覆写」）\n• **新认知**：${clean}\n\n现在在顶部切换任意模型，都会直接按新规矩延续。`
               : `Updated your living memory graph live:\n\n• ~~Previous: ${prevLabel}~~ (archived as SUPERSEDED)\n• **Active now:** ${clean}\n\nSwitch models in the top bar right now — every model inherits this immediately.`,
-            `Live Self-Correction -> retain_atom(supersedes_id="${targetId}")\nOld node marked SUPERSEDED · New active atom indexed in < 1 ms`,
+            `Live Self-Correction -> retain_atom(supersedes_id="${targetId}")\nOld node marked SUPERSEDED · Measured in ${msStr}`,
             'teal',
             zh
               ? `<strong>↻ 记忆已当场褪壳更新</strong><br/><span class="strike">${escapeHtml(prevLabel)}</span> → <strong>${escapeHtml(nextLabel)}</strong>`
@@ -2781,14 +2634,15 @@
               x: nx, y: 206, w: 160, h: 80
             });
             edgesState.push({ from: 'user_import_scene', to: newId, type: 'synth' });
+            const msStr = formatElapsedMs(performance.now() - t0);
             streamReply(
               clean,
-              zh ? '新永久底线已锁定入图 · 0.3 ms' : 'New Pinned Safeguard Saved · 0.3 ms',
-              '0.3 ms · PINNED',
+              zh ? `新永久底线已锁定入图 · ${msStr}` : `New Pinned Safeguard Saved · ${msStr}`,
+              `${msStr} · PINNED`,
               zh
                 ? `已将这条规矩设为**永久免衰减底线**并写入右侧星图：\n\n> ${clean}`
                 : `Pinned into your Living Memory Graph as a **decay-exempt safeguard**:\n\n> ${clean}`,
-              'retain_atom(kind="constraint", decay_exempt=true) -> Inserted',
+              `retain_atom(kind="constraint", decay_exempt=true) -> Inserted in ${msStr}`,
               'teal',
               zh
                 ? `<strong>◉ 新底线已写入星图</strong><br/>${escapeHtml(shortTitle)}`
@@ -2803,14 +2657,15 @@
             target.label = shortTitle;
             target.sub = zh ? '你刚刚亲手锁定的新底线' : 'New pinned safeguard you just saved';
           }
+          const msStr = formatElapsedMs(performance.now() - t0);
           streamReply(
             clean,
-            zh ? '新永久底线已锁定入图 · 0.3 ms' : 'New Pinned Safeguard Saved · 0.3 ms',
-            '0.3 ms · PINNED',
+            zh ? `新永久底线已锁定入图 · ${msStr}` : `New Pinned Safeguard Saved · ${msStr}`,
+            `${msStr} · PINNED`,
             zh
               ? `已将这条规矩设为**永久免衰减底线**并写入右侧图谱：\n\n> ${clean}\n\n以后只要计划与它冲突，Nova 会第一时间亮出记录叫停。`
               : `Pinned straight into your Living Memory Graph as a **decay-exempt safeguard**:\n\n> ${clean}\n\nWhenever a future plan clashes with this rule, Nova surfaces it and pushes back directly.`,
-            'retain_atom(kind="constraint", decay_exempt=true) -> Inserted\nGraph node pinned with amber guardrail border',
+            `retain_atom(kind="constraint", decay_exempt=true) -> Inserted in ${msStr}\nGraph node pinned with amber guardrail border`,
             'teal',
             zh
               ? `<strong>◉ 新底线已写入星图</strong><br/>${escapeHtml(shortTitle)}`
@@ -2828,14 +2683,15 @@
             return inputTags.some(t => nodeTags.includes(t));
           });
           if (hardHit) {
+            const msStr = formatElapsedMs(performance.now() - t0);
             streamReply(
               clean,
-              zh ? '< 1 ms · 命中你导入的底线叫停' : '< 1 ms · Caught by Your Imported Safeguard',
-              '0.5 ms · GUARDRAIL',
+              zh ? `${msStr} · 命中你导入的底线叫停` : `${msStr} · Caught by Your Imported Safeguard`,
+              `${msStr} · GUARDRAIL`,
               zh
                 ? `先拦一下——这与你刚刚导入的底线冲突（**${hardHit.label}**）。\n如果确实要修改，直接说「其实我改成……」，我会实时标灰更新。`
                 : `Hold on — that clashes with a safeguard extracted from your file (**${hardHit.label}**).\nIf you want to retire it, say "Actually I switched to…" and watch it shed live.`,
-              `PushbackMatch on user-imported safeguard: ${hardHit.id}`,
+              `PushbackMatch on user-imported safeguard: ${hardHit.id} (${msStr})`,
               'amber',
               zh
                 ? `<strong>✋ 命中你导入的底线：${escapeHtml(hardHit.label)}</strong>`
@@ -2856,14 +2712,15 @@
           const hitId = isThaiRisk ? 'atom_allergy' : (isCoffeeRisk ? 'atom_caffeine' : 'atom_launch');
           const sceneId = isThaiRisk ? 'scene_dining' : 'scene_launch';
           const hitNode = nodesState.find(n => n.id === hitId);
+          const msStr = formatElapsedMs(performance.now() - t0);
           streamReply(
             clean,
-            zh ? '< 1 ms · 命中永久底线叫停' : '< 1 ms · Candid Pushback Triggered',
-            '0.5 ms · GUARDRAIL',
+            zh ? `${msStr} · 命中永久底线叫停` : `${msStr} · Candid Pushback Triggered`,
+            `${msStr} · GUARDRAIL`,
             zh
               ? `先拦一下——这和你自己存下的底线直接冲突（**${hitNode ? hitNode.label : '过往底线'}**）。\n如果确实要修订这条旧规矩，直接说「其实我改成了……」，我当场为你褪壳更新。`
               : `Hold on — that clashes directly with your saved safeguard (**${hitNode ? hitNode.label : 'Pinned Guardrail'}**).\nIf you genuinely want to revise it, say "Actually I switched to…" and watch it shed to SUPERSEDED live.`,
-            `PushbackMatch triggered: ${hitId} · Non-sycophantic policy enforced`,
+            `PushbackMatch triggered: ${hitId} (${msStr}) · Non-sycophantic policy enforced`,
             'amber',
             zh
               ? `<strong>✋ 命中你自己的底线：${escapeHtml(hitNode ? hitNode.label : '')}</strong>`
@@ -2879,14 +2736,15 @@
         const activeTarget = isUserFileMode
           ? nodesState.filter(n => !n.superseded).map(n => n.id)
           : ['scene_work', 'atom_backend'];
+        const msStr = formatElapsedMs(performance.now() - t0);
         streamReply(
           clean,
-          zh ? '跨模型上下文已就绪 · 0.5 ms' : 'Personal Context Synced · 0.5 ms',
-          '0.5 ms',
+          zh ? `跨模型上下文已就绪 · ${msStr}` : `Personal Context Synced · ${msStr}`,
+          msStr,
           zh
             ? `已结合右侧活记忆星图（当前模型：**${document.getElementById('modelSelect').value}**）完成本地召回。试试输入「其实我改成用 Go 写后端了」或「记住：上午十点前绝不开会」，亲眼看图谱实时演化。`
             : `Evaluated against your live memory graph on **${document.getElementById('modelSelect').value}**. Try typing "Actually I switched my backend to Go" or "Remember: never book meetings before 10 AM" to watch the graph mutate live.`,
-          'Hybrid recall evaluated in 0.5 ms · Live mutation detector ready',
+          `Hybrid recall evaluated in ${msStr} · Live mutation detector ready`,
           null,
           '',
           activeTarget
@@ -2929,6 +2787,8 @@
       function renderAll(opts = {}) {
         const d = I18N[lang];
         document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+        document.title = d.pageTitle;
+        document.getElementById('navReleases').textContent = d.navReleases;
         document.getElementById('langBtn').textContent = d.langSwitch;
         document.getElementById('heroBadge').textContent = d.heroBadge;
         document.getElementById('heroTitle').textContent = d.heroTitle;
@@ -2937,7 +2797,6 @@
         document.getElementById('ctaReleases').textContent = d.ctaReleases;
         document.getElementById('modeDesktopBtn').textContent = d.modeDesktop;
         document.getElementById('modeCliBtn').textContent = d.modeCli;
-        document.getElementById('copyLaunch').textContent = d.copy;
         document.getElementById('studioChromeTitle').textContent = d.studioChromeTitle;
         document.getElementById('importRibbonLead').textContent = d.importRibbonLead;
         if (!isUserFileMode) {
@@ -2955,28 +2814,12 @@
         document.getElementById('provDesc').textContent = d.provDesc;
         document.getElementById('benchTitle').textContent = d.benchTitle;
         document.getElementById('benchDesc').textContent = d.benchDesc;
+        document.getElementById('benchNovaLabel').textContent = d.benchNovaLabel;
+        document.getElementById('benchBaselineLabel').textContent = d.benchBaselineLabel;
         document.getElementById('recallMetricLabel').textContent = d.recallMetricLabel;
         document.getElementById('mcpIdleLabel').textContent = d.mcpIdleLabel;
         document.getElementById('compareTitle').textContent = d.compareTitle;
         document.getElementById('compareSub').textContent = d.compareSub;
-        document.getElementById('foundingTitle').textContent = d.foundingTitle;
-        document.getElementById('foundingSub').textContent = d.foundingSub;
-        document.getElementById('setupBadge').textContent = d.setupBadge;
-        document.getElementById('setupPrice').textContent = d.setupPrice;
-        document.getElementById('setupTitle').textContent = d.setupTitle;
-        document.getElementById('setupDesc').textContent = d.setupDesc;
-        document.getElementById('copyInquiryBtn').textContent = d.copyInquiryBtn;
-        document.getElementById('setupProfileLink').textContent = d.setupProfileLink;
-        document.getElementById('cloudBadge').textContent = d.cloudBadge;
-        document.getElementById('cloudPrice').textContent = d.cloudPrice;
-        document.getElementById('cloudTitle').textContent = d.cloudTitle;
-        document.getElementById('cloudDesc').textContent = d.cloudDesc;
-        document.getElementById('cloudWaitlistBtn').textContent = d.cloudWaitlistBtn;
-        document.getElementById('cloudPrivacyNote').textContent = d.cloudPrivacyNote;
-        const toastEl = document.getElementById('inquiryToast');
-        if (toastEl.classList.contains('show')) {
-          toastEl.textContent = d.inquiryCopiedToast;
-        }
         document.getElementById('footerLine').textContent = d.footerLine;
 
         updateLaunchStrip();
@@ -3048,48 +2891,25 @@
         const banner = document.getElementById('eventBanner');
         banner.className = 'event-banner show teal';
         banner.innerHTML = lang === 'zh'
-          ? `<strong>⚡ 换芯不断魂 → ${escapeHtml(val)}</strong> · ${activeCount} 条活跃记忆与 ${supCount} 条已覆写记录 100% 原样保留`
-          : `<strong>⚡ Ritual III · Swapped to ${escapeHtml(val)}</strong> · ${activeCount} active + ${supCount} SUPERSEDED nodes intact (zero amnesia)`;
+          ? `<strong>⚡ 已切换至 ${escapeHtml(val)}</strong> · ${activeCount} 条活跃记忆与 ${supCount} 条已覆写记录原样保留`
+          : `<strong>⚡ Swapped to ${escapeHtml(val)}</strong> · ${activeCount} active + ${supCount} SUPERSEDED nodes intact`;
         renderGraph(activeLit, activePushbackLit);
       };
       document.getElementById('copyLaunch').onclick = async () => {
-        const text = launchMode === 'cli' ? I18N[lang].cliCmd : 'https://github.com/zealxz/nova/releases/latest';
+        if (launchMode === 'desktop') {
+          window.open('https://github.com/zealxz/nova/releases/latest', '_blank', 'noopener,noreferrer');
+          return;
+        }
+        const text = I18N[lang].cliCmd;
         try { await navigator.clipboard.writeText(text); } catch {}
         const b = document.getElementById('copyLaunch');
         b.textContent = I18N[lang].copied;
-        setTimeout(() => { b.textContent = I18N[lang].copy; }, 1600);
+        setTimeout(() => {
+          if (launchMode === 'cli') b.textContent = I18N[lang].copy;
+        }, 1600);
       };
 
-      document.getElementById('copyInquiryBtn').onclick = async () => {
-        const d = I18N[lang];
-        try {
-          await navigator.clipboard.writeText(d.inquiryTemplate);
-        } catch {
-          try {
-            const ta = document.createElement('textarea');
-            ta.value = d.inquiryTemplate;
-            ta.setAttribute('readonly', '');
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-          } catch {}
-        }
-        const btn = document.getElementById('copyInquiryBtn');
-        const toast = document.getElementById('inquiryToast');
-        btn.textContent = d.copied;
-        toast.textContent = d.inquiryCopiedToast;
-        toast.classList.add('show');
-        if (inquiryToastTimer) clearTimeout(inquiryToastTimer);
-        inquiryToastTimer = setTimeout(() => {
-          btn.textContent = I18N[lang].copyInquiryBtn;
-          toast.classList.remove('show');
-        }, 3600);
-      };
-
-      // Ritual I · Drag-and-Drop / Browse File / Built-in 6-Chat Milestone Sample
+      // Local Drag-and-Drop / Browse File / Built-in 6-Chat Sample
       const ribbon = document.getElementById('importRibbon');
       const fileInput = document.getElementById('localFileInput');
       document.getElementById('browseFileBtn').onclick = () => {
@@ -3097,11 +2917,28 @@
         fileInput.click();
       };
       document.getElementById('sampleImportBtn').onclick = () => handleLocalHistoryImport('', 'milestone_sample_6chats.json', true);
+      async function processLocalFile(f) {
+        if (!f) return;
+        const MAX_BROWSER_BYTES = 11 * 1024 * 1024;
+        if (f.size > MAX_BROWSER_BYTES) {
+          cancelArrivalAnimation(false);
+          arrivalSettled = true;
+          const zh = lang === 'zh';
+          const mb = (f.size / (1024 * 1024)).toFixed(1);
+          const msg = zh
+            ? `文件「${f.name}」为 ${mb} MiB（超过浏览器预览 11 MiB 上限）。请下载 ~11 MiB 桌面单文件后在终端运行 nova import conversations.json 本地离线解析（零上传、无体积限制）。`
+            : `"${f.name}" is ${mb} MiB (above the 11 MiB browser preview cap). Download the ~11 MiB app and run "nova import conversations.json" locally via CLI (0 bytes uploaded, no size limit).`;
+          document.getElementById('importRibbonStatus').innerHTML =
+            `<strong style="color:var(--amber);">! ${escapeHtml(f.name)} (${mb} MiB)</strong>: ${escapeHtml(msg)}`;
+          return;
+        }
+        const txt = await f.text();
+        handleLocalHistoryImport(txt, f.name, false);
+      }
       fileInput.onchange = async (e) => {
         const f = e.target.files && e.target.files[0];
         if (!f) return;
-        const txt = await f.text();
-        handleLocalHistoryImport(txt, f.name, false);
+        await processLocalFile(f);
         e.target.value = '';
       };
       ribbon.ondragover = (e) => { e.preventDefault(); ribbon.classList.add('drag-over'); };
@@ -3111,8 +2948,7 @@
         ribbon.classList.remove('drag-over');
         const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
         if (!f) return;
-        const txt = await f.text();
-        handleLocalHistoryImport(txt, f.name, false);
+        await processLocalFile(f);
       };
 
       // Live Free-Type Sandbox Submit

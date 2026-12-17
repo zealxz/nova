@@ -10,8 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../api';
-import type { Dict, Locale } from '../i18n';
-import type { ImportReport } from '../types';
+import { localizeKindBadge, type Dict, type Locale } from '../i18n';
+import type { ImportEstimate, ImportReport } from '../types';
 
 interface ImportMemoryModalProps {
   open: boolean;
@@ -32,6 +32,8 @@ export const ImportMemoryModal: React.FC<ImportMemoryModalProps> = ({
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [useLlm, setUseLlm] = useState(false);
+  const [estimate, setEstimate] = useState<ImportEstimate | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
 
   if (!open) return null;
@@ -48,6 +50,8 @@ export const ImportMemoryModal: React.FC<ImportMemoryModalProps> = ({
         ...payload,
         format: 'auto',
         locale,
+        use_llm: payload.use_sample ? false : useLlm,
+        recent_days: 90,
       });
       setReport(rep);
       await onImported(rep);
@@ -59,15 +63,26 @@ export const ImportMemoryModal: React.FC<ImportMemoryModalProps> = ({
   };
 
   const handleFile = async (file: File) => {
-    if (file.size > 11 * 1024 * 1024) {
+    if (file.size > 48 * 1024 * 1024) {
       setError(
         locale === 'zh'
-          ? '单次导入上限 11 MiB，可先拆分 conversations.json 或导出近期记录。'
-          : 'File exceeds 11 MiB single-upload limit; split large exports or import recent conversations.'
+          ? '单次网页导入上限 48 MiB，超大导出请改用命令行 nova import conversations.json。'
+          : 'File exceeds 48 MiB web upload limit; for larger exports run "nova import conversations.json" via CLI.'
       );
       return;
     }
     const text = await file.text();
+    try {
+      const est = await api.memoryImportEstimate({
+        content: text,
+        filename: file.name,
+        format: 'auto',
+        recent_days: 90,
+      });
+      setEstimate(est);
+    } catch {
+      setEstimate(null);
+    }
     await runImport({ content: text, filename: file.name, use_sample: false });
   };
 
@@ -158,18 +173,51 @@ export const ImportMemoryModal: React.FC<ImportMemoryModalProps> = ({
                 <FileJson className="h-3 w-3" /> ChatGPT conversations.json
               </span>
               <span className="inline-flex items-center gap-1 rounded-full border hairline px-2.5 py-0.5">
-                <FileJson className="h-3 w-3" /> Claude export JSON
+                <FileJson className="h-3 w-3" /> {locale === 'zh' ? 'Claude 导出 JSON' : 'Claude export JSON'}
               </span>
-              <span className="rounded-full border hairline px-2.5 py-0.5">Markdown / Notes</span>
+              <span className="rounded-full border hairline px-2.5 py-0.5">
+                {locale === 'zh' ? 'Markdown / 笔记' : 'Markdown / Notes'}
+              </span>
             </div>
           </div>
 
-          {/* Instant 1-Click 2-Year Sample Export */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border hairline px-4 py-3">
+          {/* Stage 2 Opt-in LLM Extraction Toggle */}
+          <div className="mt-4 rounded-xl border hairline px-4 py-3 text-xs">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={useLlm}
+                onChange={(e) => setUseLlm(e.target.checked)}
+                className="mt-0.5"
+              />
+              <div>
+                <div className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                  {locale === 'zh'
+                    ? '阶段 2 可选：使用已配置的模型 / 本地 Ollama 提炼近 90 天隐式偏好与规则'
+                    : 'Stage 2 (optional): Run configured LLM / local Ollama extraction on the last 90 days'}
+                </div>
+                <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  {locale === 'zh'
+                    ? '默认关闭（100% 本地离线）：阶段 1 始终无损归档全部有效对话至本地 L0 FTS5 全文检索；勾选后会把近 90 天用户消息发往你配置的模型提炼结构化记忆。'
+                    : 'Off by default (100% offline): Stage 1 always archives all active-branch turns losslessly into local L0 FTS5 search; enable to send recent user turns to your chosen model (or local Ollama).'}
+                </div>
+              </div>
+            </label>
+            {estimate && (
+              <div className="mt-2 border-t hairline pt-2 font-mono text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                {locale === 'zh'
+                  ? `预估扫描：${estimate.conversations_parsed} 段对话 · ${estimate.total_user_turns} 条用户消息 · 近 ${estimate.recent_days} 天 ${estimate.recent_user_turns} 条（约 ${estimate.estimated_input_tokens} tokens）`
+                  : `Estimate: ${estimate.conversations_parsed} conversations · ${estimate.total_user_turns} user turns · ${estimate.recent_user_turns} in last ${estimate.recent_days}d (~${estimate.estimated_input_tokens} input tokens)`}
+              </div>
+            )}
+          </div>
+
+          {/* Instant 1-Click Sample Export */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border hairline px-4 py-3">
             <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
               {locale === 'zh'
-                ? '手边暂时没有导出文件？用内置 2 年 ChatGPT 聊天样本一键实测提炼与自动冲突覆写：'
-                : 'No export file handy? Run the real parser on a 2-year ChatGPT sample with built-in habit changes:'}
+                ? '手边暂时没有导出文件？运行内置 6 段样本体验解析与覆写（可随时一键清除）：'
+                : 'No export file handy? Run the real parser on a 6-chat sample (removable anytime via Clear Demo):'}
             </div>
             <button
               type="button"
@@ -215,17 +263,19 @@ export const ImportMemoryModal: React.FC<ImportMemoryModalProps> = ({
 
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div className="nova-elevated rounded-xl px-3 py-2 text-center">
-                  <div className="font-mono text-base font-bold tabular-nums">{report.conversations_parsed}</div>
+                  <div className="font-mono text-base font-bold tabular-nums">
+                    {report.turns_archived ?? report.messages_scanned}
+                  </div>
                   <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                    {locale === 'zh' ? '段历史对话' : 'Conversations'}
+                    {locale === 'zh' ? '条 L0 归档' : 'L0 Archived'}
                   </div>
                 </div>
                 <div className="nova-elevated rounded-xl px-3 py-2 text-center">
                   <div className="font-mono text-base font-bold tabular-nums" style={{ color: 'var(--accent)' }}>
-                    +{report.atoms_created}
+                    +{report.atoms_active ?? report.atoms_created}
                   </div>
                   <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                    {locale === 'zh' ? '提炼记忆' : 'Memories'}
+                    {locale === 'zh' ? '活跃记忆' : 'Active Atoms'}
                   </div>
                 </div>
                 <div className="nova-elevated rounded-xl px-3 py-2 text-center">
@@ -233,7 +283,7 @@ export const ImportMemoryModal: React.FC<ImportMemoryModalProps> = ({
                     {report.supersessions_applied}
                   </div>
                   <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                    {locale === 'zh' ? '自动纠偏覆写' : 'Auto-Superseded'}
+                    {locale === 'zh' ? '时间线覆写' : 'Superseded'}
                   </div>
                 </div>
                 <div className="nova-elevated rounded-xl px-3 py-2 text-center">
@@ -264,7 +314,7 @@ export const ImportMemoryModal: React.FC<ImportMemoryModalProps> = ({
                             ? locale === 'zh'
                               ? '自动覆写'
                               : 'SUPERSEDED OLD'
-                            : h.kind}
+                            : localizeKindBadge(h.kind, dict)}
                         </span>
                       </div>
                       {h.superseded_content && (

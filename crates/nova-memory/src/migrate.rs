@@ -11,6 +11,7 @@ const EXCLUDED_SKILLS: &[&str] = &["crypto-trading-bot", "crypto-bot-backtest"];
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct MigrationReport {
+    pub dry_run: bool,
     pub hot_files_copied: Vec<String>,
     pub skills_copied: Vec<String>,
     pub skills_skipped: Vec<String>,
@@ -20,10 +21,13 @@ pub struct MigrationReport {
 
 /// Strictly READ-ONLY migration from an existing `~/.hermes` directory into `NOVA_HOME`.
 /// Never opens any source file or SQLite DB in write mode and skips trading-bot exclusive skills.
+/// When `dry_run` is `true`, scans all source assets and returns the projected `MigrationReport`
+/// without creating or modifying any directory, file, or SQLite database inside `NOVA_HOME`.
 pub fn migrate_from_hermes_readonly(
     hermes_home: &Path,
     nova_home: &NovaHome,
-    store: &MemoryStore,
+    store: Option<&MemoryStore>,
+    dry_run: bool,
 ) -> Result<MigrationReport> {
     if !hermes_home.exists() {
         return Err(NovaError::Config(format!(
@@ -31,10 +35,20 @@ pub fn migrate_from_hermes_readonly(
             hermes_home.display()
         )));
     }
-    nova_home.ensure_layout()?;
-    let mut report = MigrationReport::default();
+    if !dry_run {
+        if store.is_none() {
+            return Err(NovaError::Config(
+                "destination memory store is required when dry_run is false".into(),
+            ));
+        }
+        nova_home.ensure_layout()?;
+    }
+    let mut report = MigrationReport {
+        dry_run,
+        ..Default::default()
+    };
 
-    // 1. Copy Hot Markdown assets (SOUL.md, USER.md, MEMORY.md)
+    // 1. Copy (or dry-run scan) Hot Markdown assets (SOUL.md, USER.md, MEMORY.md)
     let hot_pairs = [
         (
             hermes_home.join("SOUL.md"),
@@ -55,12 +69,14 @@ pub fn migrate_from_hermes_readonly(
     for (src, dst, label) in hot_pairs {
         if src.is_file() {
             let content = std::fs::read_to_string(&src)?;
-            std::fs::write(&dst, content)?;
+            if !dry_run {
+                std::fs::write(&dst, content)?;
+            }
             report.hot_files_copied.push(label.to_string());
         }
     }
 
-    // 2. Copy decoupled Markdown skills, strictly excluding trading-bot exclusive skills
+    // 2. Copy (or dry-run scan) decoupled Markdown skills, strictly excluding trading-bot skills
     let skills_src = hermes_home.join("skills");
     if skills_src.is_dir() {
         for entry in std::fs::read_dir(&skills_src)? {
@@ -76,27 +92,56 @@ pub fn migrate_from_hermes_readonly(
             }
             let skill_md = path.join("SKILL.md");
             if skill_md.is_file() {
-                let target_dir = nova_home.skills_dir().join(&name);
-                std::fs::create_dir_all(&target_dir)?;
-                std::fs::copy(&skill_md, target_dir.join("SKILL.md"))?;
+                if !dry_run {
+                    let target_dir = nova_home.skills_dir().join(&name);
+                    std::fs::create_dir_all(&target_dir)?;
+                    std::fs::copy(&skill_md, target_dir.join("SKILL.md"))?;
+                }
                 report.skills_copied.push(name);
             }
         }
     }
 
-    // 3. Import life_index.sqlite in strict SQLITE_OPEN_READ_ONLY mode
+    // 3. Import (or dry-run count) life_index.sqlite in strict SQLITE_OPEN_READ_ONLY mode
     let life_db = hermes_home.join("life_index").join("life_index.sqlite");
     if life_db.is_file() {
         let src_conn = Connection::open_with_flags(
             &life_db,
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
-        let (imported, fts) = import_life_index_tables(&src_conn, store)?;
+        let (imported, fts) = if dry_run {
+            count_life_index_rows(&src_conn)?
+        } else {
+            let dst_store = store
+                .ok_or_else(|| NovaError::Config("destination memory store is required".into()))?;
+            import_life_index_tables(&src_conn, dst_store)?
+        };
         report.life_index_rows_imported = imported;
         report.fts_rows_indexed = fts;
     }
 
     Ok(report)
+}
+
+fn count_life_index_rows(src: &Connection) -> Result<(usize, usize)> {
+    let mut total = 0usize;
+    for &table in DOMAIN_TABLES {
+        let exists: bool = src
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?1",
+                params![table],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap_or(0)
+            > 0;
+        if !exists {
+            continue;
+        }
+        let sql = format!("SELECT COUNT(*) FROM \"{table}\"");
+        let count: i64 = src.query_row(&sql, [], |r| r.get(0))?;
+        total += usize::try_from(count).unwrap_or(0);
+    }
+    Ok((total, total))
 }
 
 fn import_life_index_tables(src: &Connection, dst_store: &MemoryStore) -> Result<(usize, usize)> {
@@ -474,11 +519,65 @@ mod tests {
 
         let nova_home = NovaHome::from_path(tmp.path().join("nova_home"));
         let store = MemoryStore::open_in_memory().unwrap();
-        let rep = migrate_from_hermes_readonly(&src_hermes, &nova_home, &store).unwrap();
+        let rep =
+            migrate_from_hermes_readonly(&src_hermes, &nova_home, Some(&store), false).unwrap();
 
+        assert!(!rep.dry_run);
         assert_eq!(rep.hot_files_copied.len(), 3);
         assert_eq!(rep.skills_copied, vec!["personal-kb"]);
         assert_eq!(rep.skills_skipped.len(), 2);
         assert!(!nova_home.skills_dir().join("crypto-trading-bot").exists());
+    }
+
+    #[test]
+    fn dry_run_scans_and_reports_without_writing_any_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src_hermes = tmp.path().join("hermes_fixture");
+        std::fs::create_dir_all(src_hermes.join("memories")).unwrap();
+        std::fs::create_dir_all(src_hermes.join("skills/personal-kb")).unwrap();
+        std::fs::create_dir_all(src_hermes.join("skills/crypto-trading-bot")).unwrap();
+        std::fs::create_dir_all(src_hermes.join("life_index")).unwrap();
+        std::fs::write(src_hermes.join("SOUL.md"), "# Nova").unwrap();
+        std::fs::write(src_hermes.join("memories/USER.md"), "# User").unwrap();
+        std::fs::write(src_hermes.join("skills/personal-kb/SKILL.md"), "kb").unwrap();
+        std::fs::write(src_hermes.join("skills/crypto-trading-bot/SKILL.md"), "bot").unwrap();
+
+        // Create a real read-only source life_index.sqlite with sample rows
+        let life_db = src_hermes.join("life_index/life_index.sqlite");
+        {
+            let conn = Connection::open(&life_db).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    category TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    content TEXT NOT NULL,
+                    tags TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                INSERT INTO notes(category, title, content, tags, source, created_at, updated_at)
+                VALUES ('eng', 'Rust', 'Single binary', 'rust', 'hermes', '2026-01-01', '2026-01-01');
+                INSERT INTO notes(category, title, content, tags, source, created_at, updated_at)
+                VALUES ('life', 'Tea', 'Green tea after 2pm', 'tea', 'hermes', '2026-01-02', '2026-01-02');",
+            )
+            .unwrap();
+        }
+
+        let nova_home = NovaHome::from_path(tmp.path().join("nova_home_dry_run"));
+        let rep = migrate_from_hermes_readonly(&src_hermes, &nova_home, None, true).unwrap();
+
+        assert!(rep.dry_run);
+        assert_eq!(rep.hot_files_copied, vec!["SOUL.md", "USER.md"]);
+        assert_eq!(rep.skills_copied, vec!["personal-kb"]);
+        assert_eq!(rep.skills_skipped, vec!["crypto-trading-bot"]);
+        assert_eq!(rep.life_index_rows_imported, 2);
+        assert_eq!(rep.fts_rows_indexed, 2);
+        // Zero directories or files written in NOVA_HOME
+        assert!(
+            !nova_home.root().exists(),
+            "dry-run must not create NOVA_HOME or write any files"
+        );
     }
 }

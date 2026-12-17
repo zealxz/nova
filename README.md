@@ -2,11 +2,11 @@
 
 # Nova
 
-**Start with Nova. One AI that outlives models—and dares to stop you.**
+**A ~11 MiB single-binary local bi-temporal AI memory vault — keep a non-destructive timeline of your habits, decisions, and guardrails across every model switch.**
 
-Ignite years of ChatGPT or Claude history locally · Shed outdated habits live as SUPERSEDED · Survive every model swap across 7+ providers · One ~11 MiB double-click private app
+Local SQLite + `sqlite-vec` memory · Non-destructive `SUPERSEDED` history · Lossless ChatGPT/Claude archive + opt-in LLM extraction · Read-only `nova mcp-memory` for external coding agents
 
-[**Experience Nova Awakening (Zero-Key Sandbox)**](https://zealxz.github.io/nova/) · [**Quick Start**](#-quick-start) · [**Architecture**](docs/ARCHITECTURE.md) · [**简体中文**](README_ZH.md)
+[**Interactive Browser Preview**](https://zealxz.github.io/nova/) · [**Quick Start**](#quick-start) · [**Architecture**](docs/ARCHITECTURE.md) · [**简体中文**](README_ZH.md)
 
 [![CI](https://github.com/zealxz/nova/actions/workflows/ci.yml/badge.svg)](https://github.com/zealxz/nova/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zealxz/nova?color=14b8a6)](https://github.com/zealxz/nova/releases)
@@ -16,135 +16,145 @@ Ignite years of ChatGPT or Claude history locally · Shed outdated habits live a
 
 ---
 
-Old-gen AI lives in rented cloud chatboxes that flatter every impulse and wipe your context whenever a better model drops. **Nova** gives your personal AI a permanent local rebirth:
-- **Ritual I · Ignition (1-Click Local Import)**: Drop ChatGPT/Claude `conversations.json` or Markdown into Nova Studio (or run `nova import conversations.json`). Fast deterministic local extraction (0 bytes uploaded) wakes dormant logs into durable habits, pinned guardrails, and auto-superseded history.
-- **Ritual II · Shedding (Live `SUPERSEDED` + Candid Pushback)**: Change your mind mid-chat and watch stale nodes dim into dashed amber `SUPERSEDED` history in `< 1 ms`. Propose something that clashes with a saved allergy, health boundary, or dated postmortem—Nova pulls your receipt and pushes back.
-- **Ritual III · Survival (Swap Any Model, Keep Your Soul)**: Hot-switch **GPT-6.3**, **Claude 5.5**, **Gemini 4**, **Z.AI GLM-5.4**, **DeepSeek V4.1**, **OpenRouter**, or **local Ollama** per turn over one unified **Web / WeChat / Telegram** timeline inside a standalone double-click executable (`~10.1 MiB` Win / `~11.8 MiB` Linux, **11.1 MiB active Linux RSS**, OS-kernel **Linux Landlock**).
+Every time a better model drops, vendor-locked chat histories stay behind—and flat Markdown memory files either go stale silently or wipe out your past reasoning when overwritten. **Nova** puts your personal memory into one standalone Rust executable with an embedded Web Studio:
+
+- **Non-Destructive Bi-Temporal Timeline**: Preferences, facts, and decisions track `valid_from`, `valid_to`, and `superseded_by` inside `~/.nova/nova_memory.sqlite`. When your preference changes, the older entry retires from active FTS retrieval and moves into `supersession_log` instead of disappearing or contradicting your current rule. Hard constraints (`kind = constraint`, `decay_exempt = true`) stay strictly additive—adding a new allergy or safety rule never overwrites an existing one.
+- **Two-Stage ChatGPT / Claude / Markdown Import**:
+  - **Stage 1 (100% local, zero API calls)**: Parses ChatGPT active `current_node -> parent` branches (skipping abandoned regenerations), Claude exports, or Markdown/text notes, archiving every valid user turn losslessly into SQLite L0 + FTS5 full-text search in a single transaction.
+  - **Stage 2 (opt-in)**: Run your configured model or local Ollama (`--llm-extract` or the Studio checkbox, with upfront token estimation) over recent user turns to extract structured L1 memories.
+- **Cross-Model Continuity + Scoped `nova mcp-memory`**: Switch between **OpenAI**, **Anthropic Claude**, **Google Gemini**, **Z.AI GLM**, **DeepSeek**, **OpenRouter**, or **local Ollama** per turn without losing your vault. Toggle individual memories between `Private` (default) and `Shared`, then connect external coding agents (Claude Code, Codex, Cursor) via `nova mcp-memory` to read **only** `visibility = "shared"` records over stdio JSON-RPC.
+- **Single-Binary Low Footprint**: Compiles Rust 2024 + bundled SQLite + `sqlite-vec` + embedded React 19 Web Studio into one ~10–12 MiB executable with zero Node.js or Python runtime dependencies.
 
 <p align="center">
-  <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio v0.4.1 — Nova Shedding Ring, 1-Click Local Import, Live SUPERSEDED Evolution, and Warm Paper Light Reader" width="100%" />
+  <img src="docs/media/nova-studio-demo.gif" alt="Nova Studio — Living Memory Graph, Local Import, Bi-Temporal SUPERSEDED Evolution, and Warm Paper Light Reader" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/media/nova-studio-chat-dark.png" alt="Nova Studio v0.4.1 — Streaming Chat with Candid Pushback & Live Memory Pulse Sync" width="49%" />
+  <img src="docs/media/nova-studio-chat-dark.png" alt="Nova Studio — Streaming Chat & Real-Time Memory Pulse Sync" width="49%" />
   &nbsp;
-  <img src="docs/media/nova-studio-brain-dark.png" alt="Nova Studio v0.4.1 — Living Memory Graph with Dashed-Amber SUPERSEDED Evolution" width="49%" />
+  <img src="docs/media/nova-studio-brain-dark.png" alt="Nova Studio — Living Memory Graph with Dashed-Amber SUPERSEDED Evolution" width="49%" />
 </p>
 
 <p align="center">
-  <img src="docs/media/nova-studio-library-light.png" alt="Nova Studio — Warm Paper Light Editorial Reader with Custom Base-Themed Mermaid" width="72%" />
+  <img src="docs/media/nova-studio-library-light.png" alt="Nova Studio — Warm Paper Light Reader with Mermaid Diagrams" width="72%" />
   &nbsp;
-  <img src="docs/media/nova-studio-mobile.png" alt="Nova Studio — Responsive Mobile Neural Glass View" width="24%" />
+  <img src="docs/media/nova-studio-mobile.png" alt="Nova Studio — Responsive Mobile View" width="24%" />
 </p>
 
 ---
 
-## Measured Benchmarks (v0.4.1)
+## Measured Runtime Footprint (v0.5.0)
 
-Every figure below is measured directly on release builds (`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`) and live single-VPS deployment (`Ubuntu 24.04`, `2 vCPU / 3.6 GiB RAM`, `Linux 6.8`):
+Figures below reflect release builds (`opt-level = "z"`, `lto = "thin"`, `strip = "symbols"`) and live single-VPS operation (`Ubuntu 24.04`, `2 vCPU / 3.6 GiB RAM`, `Linux 6.8`):
 
 | Metric | Measured Result | Verification Method |
 | :--- | :--- | :--- |
-| **Linux Runtime Memory (RSS)** | **10.3 MiB idle / 11.1 MiB active** | `ps -o rss` on live `systemd --user` deployment (`nova.service`) |
-| **Single Executable Size** (incl. embedded Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec v0.1.9`) | **~10.1 MiB** (Windows x86_64) / **~11.8 MiB** (Linux x86_64) | `cargo build --release -p nova-cli` |
-| **Four-Way Memory Recall Accuracy & Latency** | **6 / 6 (100.0%)**, **p50 < 1 ms**, **p95 < 1 ms** | `nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict` |
-| **Idle MCP Daemon Overhead** | **0 processes / 0 MiB** | Two-phase lazy MCP pool (`LazyMcpPool`) with automatic idle reaping |
-| **Kernel Filesystem Sandbox** | **`kernel_enforced: true`** (`linux_landlock`) | Verified via `nova doctor` on Linux 6.8 with `PR_SET_NO_NEW_PRIVS` |
-| **Automated Test Suite** | **40 / 40 passing**, zero Clippy / fmt warnings | `cargo test --workspace` (real SQLite, ChatGPT/Claude importer, loopback HTTP/SSE, zero mocks) |
+| **Linux Runtime Memory (RSS)** | **10.3 MiB idle / 11.1 MiB active** | `ps -o rss` on `systemd --user` (`nova.service`) |
+| **Single Executable Size** (embedded Web Studio + Mermaid + highlight.js + SQLite + `sqlite-vec`) | **~10.4 MiB** (Windows x86_64) / **~11.8 MiB** (Linux x86_64) | `cargo build --release -p nova-cli` |
+| **Idle MCP Daemon Overhead** | **0 processes / 0 MiB** | Two-phase lazy MCP pool (`LazyMcpPool`) with idle reaping |
+| **Linux Kernel Filesystem Sandbox** | **`kernel_enforced: true`** (`linux_landlock`) | Verified via `nova doctor` on Linux 6.8 (`PR_SET_NO_NEW_PRIVS`) |
+| **Workspace Verification** | **51 / 51 tests passing**, zero Clippy / `rustfmt` warnings | `cargo test --workspace` (real SQLite, importer, sandbox policy, loopback HTTP/SSE; zero mocks) |
+
+> **Honest note on recall benchmarks**: Nova includes a deterministic regression harness (`benchmarks/memory_eval_dataset.json`, `nova bench memory --strict`) to verify FTS5 + indexed graph traversal + bi-temporal supersession in CI. Public long-term memory benchmark runs (LongMemEval / LoCoMo subsets) are tracked on the roadmap rather than claiming accuracy percentages from small internal fixtures.
 
 ---
 
-## Key Capabilities
+## What Works Today vs. Roadmap
 
-### 1. Four-Tier Bi-Temporal Memory Pyramid (`nova-memory`)
-- **Zero-Keyword-Overlap Semantic Recall**: When you ask *"Any dinner recommendations for a Thai restaurant tonight?"*, Nova traverses its L2 living scene graph (`nova://scenes/...`) and L1 bi-temporal atoms in `< 1 ms` to surface your severe peanut/tree-nut allergy hard constraint (`decay_exempt = true`) — with zero keyword overlap and zero decay over time.
-- **Non-Destructive Bi-Temporal Evolution**: Replacing an outdated engineering decision (for example moving from `2025Q4 Python FastAPI` to `2026Q2 Rust Axum + SQLite`) automatically retires the superseded fact from active FTS retrieval while preserving an auditable snapshot in `supersession_log`.
-- **4-Signal Parallel Fusion + 0 ms Chitchat Gate**: Casual greetings skip retrieval in `0 ms` with zero prompt bloat. Substantive queries fuse `FTS5 trigram + CJK bigram`, `sqlite-vec` dense vectors (with graceful fallback when no embedding API is configured), 1–2 hop concept graphs, and active `foresight` temporal windows via `RRF × Salience` under a strict token budget.
-- **Human-Curated L3 Hot Persona**: `SOUL.md`, `USER.md`, and `MEMORY.md` form a byte-stable prompt prefix to maximize upstream LLM KV Prompt Cache hit rates. Sleep-cycle `Reflect` proposes updates for your explicit approval.
-- **Visibility-Scoped Read-Only Memory MCP**: `nova mcp-memory` exposes only `visibility = "shared"` records to external MCP clients while blocking private personal constraints at the SQL query boundary.
-
-### 2. Multi-Provider Model Switching & Zero-Restart Hot Reload (`nova-core`)
-- **7 Built-In Provider Templates + Custom OpenAI-Compatible**: Pre-configured presets aligned with current frontier lineups — **OpenAI** (`gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna` via native **Responses API** `/v1/responses` or Chat Completions with `max_completion_tokens`), **Anthropic Claude** (`claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2` via **Messages API `2026-10-21`** with adaptive thinking & `output_config.effort`), **Google Gemini** (`gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-argon`, `gemini-3.8-flash`), **Z.AI / Zhipu GLM** (`glm-5.4`, `glm-5.3`, `glm-5.3-flash`, `glm-5v-turbo`), **DeepSeek** (`deepseek-flash`, `deepseek-v4-pro` with 1M context & vision), **OpenRouter**, **Ollama Local** (`qwen3.8:27b`, `qwen3.5:9b`, `gemma4:12b`, `deepseek-r1:14b`), and any custom OpenAI-compatible gateway.
-- **Native SSE Streaming Across All Three Wire Protocols**: Real-time token and reasoning-delta streaming for OpenAI Chat Completions, OpenAI Responses (`response.output_text.delta`), and Anthropic Messages (`thinking_delta` + `text_delta`).
-- **Live Settings CRUD & Connection Probe**: Add, edit, test (`Test Connection` with real latency measurement), set default, or remove models directly inside Nova Studio — hot-reloading `TieredModelRouter` in memory with zero restart while keeping API keys strictly isolated inside `~/.nova/.env` (`chmod 600`).
-
-### 3. Flagship Nova Studio Workbench (`web/` embedded via `rust-embed`)
-- **Editorial Craft × Neural Glass Canvas**: Full-bleed hero Living Memory Graph rendered with frosted HTML Neural Glass cards (complete untruncated titles, spring-coupled neighbor dragging, clustered trigger pills, and glowing Bezier energy pulses) paired with a sliding Floating Inspector Drawer.
-- **Chat × Live Memory Pulse Synchronization**: Every chat turn illuminates the companion right-pane Mini Living Memory Graph in `< 1 ms`. First-run `--seed-demo` works zero-key with real SQLite recall and clearly badged `Demo Preview` streaming before switching seamlessly to live LLM streaming once any key or local Ollama is connected.
-- **Obsidian Dark & Warm Paper Light + Instant EN / 中文**: Full bidirectional bilingual localization (defaults to English and persists your preference), Framer Motion spring navigation, and a global `Cmd/Ctrl+K` Command Palette.
-- **Editorial Reader & Custom Base-Themed Diagrams**: Full GFM Markdown with serif editorial typography, top reading progress bar, `highlight.js` code blocks, custom `theme: 'base'` **Mermaid SVG** diagrams with click-to-zoom lightbox, and a sandboxed HTML artifact preview (`sandbox="allow-scripts"`, excluding `allow-same-origin`).
-- **Complete Daily Workbench**: Multimodal image & text/code file attachments, in-flight stream stop (`POST /api/threads/{id}/cancel`), regenerate, branch thread rename/delete, visual L1 memory CRUD & pinned safeguard toggles, live L3 Markdown editor with character budget bar, Scheduler `Run now` / Enable-Pause controls, visual Lazy MCP CRUD + `Inspect Tools`, and Skills browser.
-- **Clean by Default, Deep on Demand**: Primary views speak clear natural language; toggling **Developer X-Ray** (`Eye` icon) reveals per-turn 4-signal `RRF` score breakdowns, `nova://` URIs, token audits, and Prompt Cache hit rates.
-
-### 4. Kernel Sandbox, Taint Gate & Resilient Multi-Channel Delivery
-- **Linux Landlock LSM + Cross-Platform `PolicyEngine`**: Enforces kernel-level read-only zones (`sandbox.readonly_zones`) and denied paths (`sandbox.denied_paths`) so Nova can coexist safely on the same VPS as production sites or sensitive bots.
-- **`taintgate` Provenance Escalation**: Once external untrusted web content enters a turn, local mutations and outbound side effects automatically escalate to explicit Human-in-the-Loop approval inside Nova Studio.
-- **Canonical Main Thread + `DeliveryRouter`**: Unifies Web Studio, Telegram (including Telegram Mini App `initData` HMAC verification), and WeChat iLink into one timeline — archiving long-form reports to Library deep links, falling back instantly to Telegram when WeChat `context_token` expires, and flushing a single atomic digest on the next inbound message.
-- **Three-Lane Durable Scheduler (`nova-scheduler`)**: SQLite-backed `interactive` / `cron` / `sleep` lanes supporting `SILENT_OK` suppression, `quiet_hours` deferral, deterministic zero-token health checks, and one-shot `foresight` wakeups.
+| Capability | Status in `v0.5.0` | Notes |
+| :--- | :--- | :--- |
+| **Four-Tier Bi-Temporal Memory (`L0–L3`)** | Ready | Lossless L0 archive + FTS5, L1 bi-temporal atoms (`supersession_log`), L2 scenes (`nova://`), L3 static `SOUL.md` / `USER.md` / `MEMORY.md` |
+| **Embedded Nova Studio Web UI** | Ready | Streaming chat, live memory graph, Private/Shared visibility toggle, L3 editor, Lazy MCP manager, Skills browser, EN/ZH + Dark/Light |
+| **Two-Stage History Import** | Ready | Stage 1 lossless local L0 archive (ChatGPT active branch, Claude, Markdown) + opt-in Stage 2 LLM/Ollama extraction with token estimate |
+| **Read-Only Shared Memory MCP (`nova mcp-memory`)** | Ready | Exposes strictly `visibility = "shared"` records over JSON-RPC stdio; private constraints & L0 archives are blocked at the SQL boundary |
+| **7+ Built-In Model Providers** | Ready | OpenAI Responses & Chat, Anthropic Messages, Gemini, Z.AI GLM, DeepSeek, OpenRouter, Ollama Local, custom OpenAI-compatible |
+| **Security & Sandbox Guards** | Ready | Linux Landlock LSM (`Linux 5.13+`), `PolicyEngine` protecting `~/.nova/.env` & SQLite DB, isolated `~/.nova/workspace`, `taintgate` HITL approvals, `Host` header DNS-rebinding guard, mandatory auth on non-loopback binds |
+| **WeChat iLink & Telegram Background Polling Daemons** | Roadmap (`v0.6`) | Outbound delivery/state-machine modules exist in `nova-channels`; live inbound polling loops & QR onboarding are planned for the next release |
+| **Background Cron Runner & Public Benchmark Suite** | Roadmap (`v0.6`) | Manual scheduler trigger & job store are live in Studio; autonomous daemon loop and LongMemEval/LoCoMo benchmark scripts are next |
 
 ---
 
 ## Quick Start
 
-### Option 1: Double-Click Desktop Launch (Zero Terminal)
+### Option 1: Download Pre-Built Binary (Recommended)
 
-1. Download the latest archive for your OS from [**GitHub Releases**](https://github.com/zealxz/nova/releases/latest) and extract `nova`.
-2. **Double-click `nova`** (or run `./nova` with no arguments): Nova auto-initializes `~/.nova`, starts on the first open local port, and opens **Nova Studio** in your browser automatically.
-3. Click **Import ChatGPT / Claude** inside Nova Studio to bring in your past `conversations.json` or test the built-in 2-year sample.
+> **What to download**: Grab the archive for your OS from [**GitHub Releases**](https://github.com/zealxz/nova/releases/latest) — do **not** download GitHub's auto-generated `Source code` archives unless you plan to compile from source.
+> - **Windows x86_64**: `nova-windows-x86_64.zip` (`nova.exe`)
+> - **macOS Apple Silicon**: `nova-macos-arm64.tar.gz` (`nova`)
+> - **Linux x86_64**: `nova-linux-x86_64.tar.gz` (`nova`)
+
+1. Extract and **double-click `nova` / `nova.exe`** (or run `./nova` with no arguments). Nova initializes `~/.nova`, binds to `127.0.0.1` on the first free port (`18780–18799`), and opens **Nova Studio** in your browser.
+   > **macOS first-run Gatekeeper note**: Release binaries are not Apple-notarized. Right-click `nova` → **Open** once, or run `xattr -d com.apple.quarantine ./nova`.
+2. Add any API key (or point to local **Ollama**) inside **Settings → Models**, or click **Import History** to archive your ChatGPT/Claude export locally.
+3. Want to explore with sample memories first? Run `nova serve --seed-demo --open`, and remove sample records anytime via the **Clear Demo** button or `nova memory purge-demo`.
 
 ### Option 2: One-Line Installer (Linux x86_64 & macOS Apple Silicon)
 
-Downloads the latest signed release archive, verifies its SHA-256 checksum, and installs `nova` into `~/.local/bin`:
+Downloads the latest release archive, verifies its SHA-256 checksum, and installs `nova` into `~/.local/bin`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/zealxz/nova/main/scripts/install.sh | sh
-nova import conversations.json   # optional: import ChatGPT/Claude history via CLI
-```
-
-Initialize an isolated data directory (`~/.nova`) with the interactive showcase dataset and launch Nova Studio:
-
-```bash
-nova init --seed-demo
+nova import conversations.json                 # Stage 1: 100% local lossless L0 archive
+nova import conversations.json --llm-extract   # Stage 2: optional LLM/Ollama structured extraction
 nova doctor
-nova serve --bind 127.0.0.1:18780 --seed-demo
+nova serve --open
 ```
-
-Open **`http://127.0.0.1:18780/hub/`** in your browser. You can explore the interactive Living Memory Graph immediately or add your preferred LLM API key inside **Settings -> Models**.
 
 ### Option 3: Docker Compose
 
+Binding `0.0.0.0` inside Docker requires setting `NOVA_WEB_PASSWORD` (or `NOVA_WEB_PASSWORD_HASH`) so Web Studio and MCP management endpoints are never exposed unauthenticated:
+
 ```bash
 git clone https://github.com/zealxz/nova.git
 cd nova
-docker compose up -d
+NOVA_WEB_PASSWORD="choose-a-strong-password" docker compose up -d
 ```
 
-Visit **`http://127.0.0.1:18780/hub/`**. Persistent state is stored in the `nova_home` volume mounted at `/data`.
+Open **`http://127.0.0.1:18780/hub/`**. Persistent state lives in the `nova_data` Docker volume mounted at `/data`.
 
-### Option 4: Build from Source
+### Option 4: Connect External Coding Agents (`nova mcp-memory`)
 
-Prerequisites: **Rust 1.88+ (Edition 2024)** and **Node.js 20+** (build-time only; the compiled `nova` executable has zero runtime dependencies).
+1. Mark any engineering rule or decision as **Shared** in Nova Studio (or via CLI: `nova memory retain --kind constraint --subject "Postgres Indexing" --content "Always use CREATE INDEX CONCURRENTLY" --visibility shared`).
+2. Point Claude Code, Codex, or Cursor to the read-only stdio MCP server:
+
+```json
+{
+  "mcpServers": {
+    "nova-memory": {
+      "command": "nova",
+      "args": ["mcp-memory"]
+    }
+  }
+}
+```
+
+### Option 5: Build from Source
+
+Prerequisites: **Rust 1.88+ (Edition 2024)** and **Node.js 20+** (build-time only).
 
 ```bash
 git clone https://github.com/zealxz/nova.git
 cd nova
-cd web && npm install && npm run build && cd ..
+cd web && npm ci && npm run build && cd ..
 cargo build --release -p nova-cli
 
-./target/release/nova --home ./demo-home init --seed-demo
-./target/release/nova --home ./demo-home serve --bind 127.0.0.1:18780 --seed-demo
+./target/release/nova --home ./demo-home serve --seed-demo --open
 ```
 
-### Reproducible Benchmarks & Read-Only Migration
+---
 
-```bash
-# Run the strict 6-scenario memory recall benchmark
-nova bench memory --dataset benchmarks/memory_eval_dataset.json --strict
+## Data Flow, Privacy & Security
 
-# Dry-run or execute a read-only migration from an existing Hermes installation
-nova migrate --from-hermes ~/.hermes --dry-run
-nova migrate --from-hermes ~/.hermes
-```
+Be clear about what stays local and what leaves your machine:
+
+- **100% Local on Disk**: All SQLite memories, L0 archived chat logs, FTS5 indexes, credentials (`~/.nova/.env`, mode `0600`), and Stage 1 history imports stay strictly on your own machine inside `NOVA_HOME` (default `~/.nova`, mode `0700`).
+- **Model Requests**: Local storage does **not** mean cloud models run offline. When you chat with a cloud model (OpenAI, Anthropic, Gemini, DeepSeek, Z.AI, OpenRouter) or opt in to Stage 2 `--llm-extract`, the active prompt and recalled context for that turn are sent to the provider you configured. Select **local Ollama** if you want full end-to-end offline inference.
+- **Hardened Boundaries**:
+  - `~/.nova/.env` and `nova_memory.sqlite*` are non-bypassably denied inside `PolicyEngine` for file and shell tools, and tool execution defaults to `~/.nova/workspace`.
+  - Non-loopback `--bind` addresses refuse to start unless authentication (`NOVA_WEB_PASSWORD` or `NOVA_WEB_PASSWORD_HASH`) is configured.
+  - HTTP `Host` header allowlisting blocks DNS rebinding attacks against local sessions.
+  - OS-kernel read-only zones via **Linux Landlock LSM** apply on Linux 5.13+; macOS and Windows rely on `PolicyEngine` path guards and `taintgate` HITL approval prompts.
+  - See [SECURITY.md](SECURITY.md) for vulnerability reporting and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ---
 
@@ -154,39 +164,22 @@ nova migrate --from-hermes ~/.hermes
 nova/
 ├── crates/
 │   ├── nova-core/         # Config, SecretString, prompt prefix, LCM DAG compaction, hot-reload LLM router, OTel traces
-│   ├── nova-memory/       # 4-tier bi-temporal SQLite + sqlite-vec engine, 4-way RRF recall, Reflect, migration, read-only MCP
+│   ├── nova-memory/       # 4-tier bi-temporal SQLite + sqlite-vec engine, indexed graph + FTS5 recall, 2-stage importer, read-only MCP
 │   ├── nova-sandbox/      # Linux Landlock LSM driver, PolicyEngine path guards, taintgate HITL escalation
 │   ├── nova-tools/        # Markdown SKILL.md loader, pure-Rust web extraction cascade, two-phase LazyMcpPool
-│   ├── nova-scheduler/    # 3-lane SQLite durable scheduler, SILENT_OK, quiet_hours, foresight wakeups
-│   ├── nova-channels/     # WeChat iLink, Telegram Bot/TMA, DeliveryRouter state machine, embedded Axum Web Studio
-│   └── nova-cli/          # Single-binary CLI entrypoint (init / doctor / serve / memory / migrate / bench / mcp-memory)
+│   ├── nova-scheduler/    # SQLite durable job store, SILENT_OK, quiet_hours, foresight wakeups
+│   ├── nova-channels/     # Embedded Axum Web Studio (Host guard + auth), AgentOrchestrator, DeliveryRouter & IM adapters
+│   └── nova-cli/          # Single-binary CLI entrypoint (init / doctor / serve / import / memory / migrate / bench / mcp-memory)
 ├── web/                   # Nova Studio frontend (React 19 + TypeScript + Tailwind CSS + Framer Motion + Mermaid + highlight.js)
-├── site/                  # Zero-API-key interactive GitHub Pages showcase (https://zealxz.github.io/nova/)
-├── benchmarks/            # Reproducible memory evaluation suite (memory_eval_dataset.json)
+├── site/                  # Zero-key interactive GitHub Pages preview (https://zealxz.github.io/nova/)
+├── benchmarks/            # Deterministic CI memory recall regression fixture (memory_eval_dataset.json)
 ├── scripts/               # SHA-256 verified POSIX installer (install.sh)
-├── skills-examples/       # Sanitized example Markdown skills (deep-research / personal-kb / thinking-partner)
-├── docs/                  # Architecture guide & verified Studio screenshots
-└── .github/workflows/     # Multi-OS CI (Ubuntu + macOS), GitHub Pages deploy, and release pipeline
+├── skills-examples/       # Sanitized example Markdown skills
+├── docs/                  # Architecture guide & Studio screenshots
+└── .github/workflows/     # CI, GitHub Pages deploy, and Linux / macOS / Windows release pipeline
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the crate dependency graph and `NOVA_HOME` isolation specification.
-
----
-
-## Privacy & Security
-
-- **Physical Data Isolation**: All credentials, SQLite memories, personas, and archived artifacts live strictly inside `NOVA_HOME` (default `~/.nova`, `0700`) and `~/.nova/.env` (`0600`), physically separated from the source repository.
-- **Secret Redaction**: Every credential is wrapped in `SecretString`, redacted in `Debug` / `Display` logs, and never returned to browser clients.
-- See [SECURITY.md](SECURITY.md) for vulnerability disclosure and least-privilege hardening guidance, and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
-
----
-
-## Managed Cloud & 1-on-1 Setup (Optional)
-
-Nova's full self-hosted core is MIT open source and stays free forever. If you prefer zero server setup or hands-on archive migration while Founding Cohort #1 is open:
-
-- **1-on-1 Private Setup & Memory Migration ($99 founding, first 10 spots)**: 30-min remote setup on your own laptop or private VPS, local ChatGPT/Claude archive migration, and WeChat/Telegram + 7-provider routing — [Details & DM Template](https://zealxz.github.io/nova/#founding).
-- **Nova Cloud BYOK Waitlist ($9/mo locked founding rate)**: Dedicated isolated 11 MiB 24/7 instance with your own API keys, encrypted vault backups, and always-on multi-channel sync — [Join Founding Waitlist](https://zealxz.github.io/nova/#founding).
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the crate dependency graph and `NOVA_HOME` directory layout.
 
 ## License
 

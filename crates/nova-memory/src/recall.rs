@@ -407,6 +407,42 @@ fn hydrate_and_validate(
         }));
     }
 
+    // L0 imported archive turns (strictly private; never exposed to Visibility::Shared MCP clients)
+    if entity_type == "archive" {
+        if vis_filter == Some(Visibility::Shared) {
+            return Ok(None);
+        }
+        let row: Option<(String, String, Option<String>)> = conn
+            .query_row(
+                "SELECT conversation_title, content, turn_timestamp FROM archived_turns WHERE id = ?1",
+                params![entity_id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        let Some((title, content, ts)) = row else {
+            return Ok(None);
+        };
+        let uri = format!("nova://archive/{entity_id}");
+        let snippet: String = content.chars().take(360).collect();
+        let date_tag = ts
+            .as_deref()
+            .and_then(|s| s.get(..10))
+            .unwrap_or("archived");
+        let rendered = format!("[L0 Archive ({date_tag}) | {uri} | {title}]\n{snippet}");
+        return Ok(Some(HydratedItem {
+            entity_type: "archive".to_string(),
+            entity_id: entity_id.to_string(),
+            uri,
+            title,
+            layer: "L0".to_string(),
+            salience: 0.85,
+            decay_exempt: false,
+            rendered_block: rendered,
+            covered_atom_ids: Vec::new(),
+            breakdown: empty_bd,
+        }));
+    }
+
     // Structured life_index domain tables (private by default unless visibility filter allows all)
     if vis_filter == Some(Visibility::Shared) {
         return Ok(None);
@@ -536,61 +572,132 @@ fn vector_signal(conn: &Connection, query_vec: &[f32], k: usize) -> Result<Vec<(
     Ok(out)
 }
 
-/// 1-2 hop SQLite trigger & Zettelkasten graph traversal bridging zero-lexical-overlap intents.
+/// 1-2 hop SQLite trigger & Zettelkasten graph traversal using indexed `source_key` / `target_id` lookups
+/// instead of full-table scans or error-prone substring matching.
 fn graph_signal(
     conn: &Connection,
     raw_query: &str,
     terms: &[String],
 ) -> Result<Vec<(String, String, f64)>> {
-    let lower_query = raw_query.to_lowercase();
-    let term_set: HashSet<String> = terms.iter().map(|t| t.to_lowercase()).collect();
+    let mut lookup_keys: Vec<String> = Vec::new();
+    let mut seen_keys: HashSet<String> = HashSet::new();
 
-    let mut stmt = conn
-        .prepare("SELECT source_key, target_type, target_id, relation, weight FROM memory_edges")?;
-    let all_edges: Vec<(String, String, String, String, f64)> = stmt
-        .query_map([], |r| {
+    let mut push_key = |k: &str| {
+        let trimmed = k.trim();
+        if trimmed.chars().count() < 2 {
+            return;
+        }
+        let lower = trimmed.to_lowercase();
+        if is_stopword(&lower) {
+            return;
+        }
+        if seen_keys.insert(lower) {
+            lookup_keys.push(trimmed.to_string());
+        }
+    };
+
+    for t in terms {
+        push_key(t);
+    }
+
+    // Also include adjacent 2-word ASCII bigrams (e.g. "green tea", "pad thai", "deep work")
+    // so multi-word trigger edges match accurately without scanning the entire edges table.
+    let ascii_words: Vec<&str> = raw_query
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_')
+        .map(|w| w.trim_matches(|c| c == '-' || c == '_'))
+        .filter(|w| w.len() >= 2)
+        .collect();
+    for win in ascii_words.windows(2).take(24) {
+        let bigram = format!("{} {}", win[0], win[1]);
+        push_key(&bigram);
+    }
+
+    if lookup_keys.is_empty() {
+        return Ok(Vec::new());
+    }
+    lookup_keys.truncate(96);
+
+    // Hop 1: indexed exact case-insensitive lookup on memory_edges(source_key COLLATE NOCASE)
+    let placeholders = (1..=lookup_keys.len())
+        .map(|i| format!("?{i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let hop1_sql = format!(
+        "SELECT target_type, target_id, weight
+         FROM memory_edges
+         WHERE relation != 'synthesizes' AND source_key IN ({placeholders})"
+    );
+    let mut hop1_stmt = conn.prepare(&hop1_sql)?;
+    let hop1_params: Vec<&dyn rusqlite::ToSql> = lookup_keys
+        .iter()
+        .map(|s| s as &dyn rusqlite::ToSql)
+        .collect();
+
+    let mut scores: HashMap<(String, String), f64> = HashMap::new();
+    let mut hop1_weights: HashMap<String, f64> = HashMap::new();
+
+    let hop1_rows = hop1_stmt.query_map(hop1_params.as_slice(), |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, f64>(2)?,
+        ))
+    })?;
+    for row in hop1_rows.flatten() {
+        let (ttype, tid, weight) = row;
+        *scores.entry((ttype, tid.clone())).or_insert(0.0) += weight;
+        *hop1_weights.entry(tid).or_insert(0.0) += weight;
+    }
+
+    if !hop1_weights.is_empty() {
+        let hop1_ids: Vec<String> = hop1_weights.keys().take(48).cloned().collect();
+        let hop2_ph = (1..=hop1_ids.len())
+            .map(|i| format!("?{i}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let hop2_params: Vec<&dyn rusqlite::ToSql> =
+            hop1_ids.iter().map(|s| s as &dyn rusqlite::ToSql).collect();
+
+        // Hop 2A: outgoing edges from triggered nodes (e.g. L2 Scene -> synthesized L1 atoms) via idx_edges_source
+        let out_sql = format!(
+            "SELECT source_key, target_type, target_id, weight
+             FROM memory_edges
+             WHERE source_key IN ({hop2_ph})"
+        );
+        let mut out_stmt = conn.prepare(&out_sql)?;
+        let out_rows = out_stmt.query_map(hop2_params.as_slice(), |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
                 r.get::<_, String>(2)?,
-                r.get::<_, String>(3)?,
-                r.get::<_, f64>(4)?,
+                r.get::<_, f64>(3)?,
             ))
-        })?
-        .flatten()
-        .collect();
-
-    // Hop 1: direct trigger/tag matches against raw query or extracted terms
-    let mut scores: HashMap<(String, String), f64> = HashMap::new();
-    let mut hop1_ids: Vec<(String, f64)> = Vec::new();
-
-    for (src, ttype, tid, relation, weight) in &all_edges {
-        if relation == "synthesizes" {
-            continue;
-        }
-        let src_l = src.to_lowercase();
-        let matched = if src_l.chars().count() >= 2 {
-            lower_query.contains(&src_l) || term_set.contains(&src_l)
-        } else {
-            false
-        };
-        if matched {
-            *scores.entry((ttype.clone(), tid.clone())).or_insert(0.0) += *weight;
-            hop1_ids.push((tid.clone(), *weight));
-        }
-    }
-
-    // Hop 2: expand connected nodes (e.g. triggered L1 atom -> parent L2 Scene, or L2 Scene -> linked atoms)
-    for (node_id, hop1_w) in hop1_ids {
-        for (src, ttype, tid, relation, weight) in &all_edges {
-            if src == &node_id {
+        })?;
+        for (src, ttype, tid, weight) in out_rows.flatten() {
+            if let Some(&hop1_w) = hop1_weights.get(&src) {
                 let w = hop1_w * weight * 0.65;
-                *scores.entry((ttype.clone(), tid.clone())).or_insert(0.0) += w;
-            } else if tid == &node_id && relation == "synthesizes" {
+                *scores.entry((ttype, tid)).or_insert(0.0) += w;
+            }
+        }
+
+        // Hop 2B: reverse synthesizes edges (triggered L1 atom -> parent L2 Scene) via idx_edges_target
+        let in_sql = format!(
+            "SELECT source_key, target_id, weight
+             FROM memory_edges
+             WHERE target_type = 'atom' AND relation = 'synthesizes' AND target_id IN ({hop2_ph})"
+        );
+        let mut in_stmt = conn.prepare(&in_sql)?;
+        let in_rows = in_stmt.query_map(hop2_params.as_slice(), |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, f64>(2)?,
+            ))
+        })?;
+        for (scene_id, atom_id, weight) in in_rows.flatten() {
+            if let Some(&hop1_w) = hop1_weights.get(&atom_id) {
                 let w = hop1_w * weight * 0.80;
-                *scores
-                    .entry(("scene".to_string(), src.clone()))
-                    .or_insert(0.0) += w;
+                *scores.entry(("scene".to_string(), scene_id)).or_insert(0.0) += w;
             }
         }
     }
@@ -694,103 +801,124 @@ pub fn is_chitchat_fast_path(text: &str) -> bool {
     clean.chars().count() <= 2 && !clean.chars().any(|c| c.is_ascii_digit())
 }
 
+const STOP_TERMS: &[&str] = &[
+    "什么",
+    "怎么",
+    "如何",
+    "可以",
+    "这个",
+    "那个",
+    "一下",
+    "我们",
+    "你们",
+    "他们",
+    "今天",
+    "今晚",
+    "明天",
+    "现在",
+    "之前",
+    "以后",
+    "需要",
+    "重点",
+    "注意",
+    "有什么",
+    "是什么",
+    "怎么看",
+    "为什么",
+    "是不是",
+    "有没有",
+    "一下吧",
+    "the",
+    "and",
+    "for",
+    "with",
+    "that",
+    "this",
+    "from",
+    "what",
+    "how",
+    "are",
+    "you",
+    "can",
+    "not",
+    "but",
+    "use",
+    "to",
+    "in",
+    "on",
+    "at",
+    "of",
+    "is",
+    "it",
+    "be",
+    "as",
+    "or",
+    "by",
+    "an",
+    "we",
+    "us",
+    "my",
+    "me",
+    "do",
+    "so",
+    "if",
+    "up",
+    "no",
+    "any",
+    "some",
+    "should",
+    "would",
+    "could",
+    "about",
+    "there",
+    "their",
+    "they",
+    "them",
+    "have",
+    "has",
+    "had",
+    "been",
+    "were",
+    "was",
+    "will",
+    "just",
+    "more",
+    "than",
+    "then",
+    "into",
+    "over",
+    "also",
+    "your",
+    "our",
+    "out",
+    "all",
+    "new",
+    "get",
+    "got",
+    "after",
+    "before",
+    "because",
+    "actually",
+    "switched",
+    "usually",
+    "prefer",
+    "never",
+    "always",
+    "rule",
+    "hard",
+    "when",
+    "looking",
+    "tonight",
+    "today",
+    "tomorrow",
+];
+
+pub fn is_stopword(word: &str) -> bool {
+    let lower = word.trim().to_lowercase();
+    STOP_TERMS.contains(&lower.as_str())
+}
+
 pub fn extract_query_terms(text: &str) -> Vec<String> {
-    const STOP_TERMS: &[&str] = &[
-        "什么",
-        "怎么",
-        "如何",
-        "可以",
-        "这个",
-        "那个",
-        "一下",
-        "我们",
-        "你们",
-        "他们",
-        "今天",
-        "今晚",
-        "明天",
-        "现在",
-        "之前",
-        "以后",
-        "需要",
-        "重点",
-        "注意",
-        "有什么",
-        "是什么",
-        "怎么看",
-        "为什么",
-        "是不是",
-        "有没有",
-        "一下吧",
-        "the",
-        "and",
-        "for",
-        "with",
-        "that",
-        "this",
-        "from",
-        "what",
-        "how",
-        "are",
-        "you",
-        "can",
-        "to",
-        "in",
-        "on",
-        "at",
-        "of",
-        "is",
-        "it",
-        "be",
-        "as",
-        "or",
-        "by",
-        "an",
-        "we",
-        "us",
-        "my",
-        "me",
-        "do",
-        "so",
-        "if",
-        "up",
-        "no",
-        "any",
-        "some",
-        "should",
-        "would",
-        "could",
-        "about",
-        "there",
-        "their",
-        "they",
-        "them",
-        "have",
-        "has",
-        "had",
-        "been",
-        "were",
-        "was",
-        "will",
-        "just",
-        "more",
-        "than",
-        "then",
-        "into",
-        "over",
-        "also",
-        "your",
-        "our",
-        "out",
-        "all",
-        "new",
-        "get",
-        "got",
-        "looking",
-        "tonight",
-        "today",
-        "tomorrow",
-    ];
     let stop: HashSet<&str> = STOP_TERMS.iter().copied().collect();
     let mut terms: Vec<String> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
@@ -823,6 +951,11 @@ pub fn extract_query_terms(text: &str) -> Vec<String> {
             }
             for win in run.windows(3) {
                 push(win.iter().collect());
+            }
+            if n >= 4 {
+                for win in run.windows(4) {
+                    push(win.iter().collect());
+                }
             }
         }
         run.clear();

@@ -94,7 +94,7 @@ impl ToolRegistry {
             ToolDefinition {
                 name: "memory_retain".to_string(),
                 namespace: "memory".to_string(),
-                description: "Store or bi-temporally supersede a durable fact, hard constraint, preference, experience, or foresight signal.".to_string(),
+                description: "Store or bi-temporally supersede a durable fact, hard constraint, preference, experience, or foresight signal. Pass supersedes_id when the user explicitly revises an existing preference; never overwrite unrelated constraints.".to_string(),
                 parameters: json!({
                     "type": "object",
                     "properties": {
@@ -103,6 +103,8 @@ impl ToolRegistry {
                         "content": { "type": "string" },
                         "tags": { "type": "array", "items": { "type": "string" } },
                         "decay_exempt": { "type": "boolean" },
+                        "visibility": { "type": "string", "enum": ["private", "shared"] },
+                        "supersedes_id": { "type": "string", "description": "Optional active atom ID (from nova://atoms/<id>) to bi-temporally supersede." },
                         "valid_to": { "type": "string" },
                         "reason": { "type": "string" }
                     },
@@ -334,6 +336,17 @@ impl ToolRegistry {
                     .get("decay_exempt")
                     .and_then(Value::as_bool)
                     .unwrap_or(kind == AtomKind::Constraint);
+                let visibility = args
+                    .get("visibility")
+                    .and_then(Value::as_str)
+                    .map(Visibility::parse)
+                    .unwrap_or(Visibility::Private);
+                let supersedes_id = args
+                    .get("supersedes_id")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(|s| s.strip_prefix("nova://atoms/").unwrap_or(s).to_string());
                 let out = self.store.retain_atom(NewAtomInput {
                     id: None,
                     kind,
@@ -342,13 +355,13 @@ impl ToolRegistry {
                     tags,
                     confidence: 1.0,
                     decay_exempt,
-                    visibility: Visibility::Private,
+                    visibility,
                     valid_from: None,
                     valid_to: args
                         .get("valid_to")
                         .and_then(Value::as_str)
                         .map(ToString::to_string),
-                    supersedes_id: None,
+                    supersedes_id,
                     supersede_reason: args
                         .get("reason")
                         .and_then(Value::as_str)

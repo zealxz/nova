@@ -3,8 +3,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use axum::extract::{DefaultBodyLimit, OriginalUri, Path as AxumPath, Query, State};
+use axum::extract::{DefaultBodyLimit, OriginalUri, Path as AxumPath, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
+use axum::middleware::{self, Next};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, patch, post, put};
@@ -13,12 +14,15 @@ use futures_util::stream::{self, Stream};
 use hmac::{Hmac, Mac};
 use nova_core::config::McpServerConfig;
 use nova_core::{
-    Attachment, ChannelKind, HttpLlmProvider, ModelProfile, NovaConfig, NovaHome, ProviderKind,
-    SecretString, TraceRecorder, builtin_provider_templates, upsert_env_vars,
+    Attachment, ChannelKind, ChatMessage, HttpLlmProvider, LlmRequest, ModelProfile, ModelTier,
+    NovaConfig, NovaHome, ProviderKind, Role, SecretString, TraceRecorder,
+    builtin_provider_templates, upsert_env_vars,
 };
 use nova_memory::{
     AtomKind, ImportRequest, MemoryStore, NewAtomInput, RecallEngine, RecallQuery, Reflector,
-    Visibility, detect_and_apply_live_mutation, detect_pushback_conflict, import_history,
+    Visibility, apply_llm_extracted_atoms, detect_and_apply_live_mutation,
+    detect_pushback_conflict, estimate_import, extract_turns_for_llm, import_history,
+    parse_llm_extracted_atoms,
 };
 use nova_sandbox::probe_sandbox_status;
 use nova_scheduler::NovaScheduler;
@@ -146,6 +150,8 @@ struct UpdateAtomRequest {
     tags: Vec<String>,
     #[serde(default)]
     decay_exempt: bool,
+    #[serde(default)]
+    visibility: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -241,8 +247,13 @@ pub fn build_router(state: WebStudioState) -> Router {
         .route("/memory/reflect", post(handle_memory_reflect))
         .route(
             "/memory/import",
-            post(handle_memory_import).layer(DefaultBodyLimit::max(12 * 1024 * 1024)),
+            post(handle_memory_import).layer(DefaultBodyLimit::max(64 * 1024 * 1024)),
         )
+        .route(
+            "/memory/import/estimate",
+            post(handle_memory_import_estimate).layer(DefaultBodyLimit::max(64 * 1024 * 1024)),
+        )
+        .route("/memory/purge-demo", post(handle_purge_demo))
         .route("/memory/live-check", post(handle_memory_live_check))
         .route(
             "/memory/atoms",
@@ -289,7 +300,7 @@ pub fn build_router(state: WebStudioState) -> Router {
         .with_state(state.clone());
 
     let base = normalize_base_path(&state.cfg.channels.web_studio.base_path);
-    if base.is_empty() {
+    let root_router = if base.is_empty() {
         inner
     } else {
         let redirect_target = format!("{base}/");
@@ -301,9 +312,86 @@ pub fn build_router(state: WebStudioState) -> Router {
             )
             .route(&slash_base, get(serve_index))
             .route("/health", get(handle_health))
-            .with_state(state)
+            .with_state(state.clone())
             .nest(&base, inner)
+    };
+    root_router.layer(middleware::from_fn_with_state(state, enforce_allowed_host))
+}
+
+fn extract_host_only(raw: &str) -> String {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    if let Some(rest) = trimmed.strip_prefix('[') {
+        if let Some((ip6, _)) = rest.split_once(']') {
+            return ip6.to_string();
+        }
+        return rest.to_string();
     }
+    match trimmed.rsplit_once(':') {
+        Some((host, port)) if !host.contains(':') && port.chars().all(|c| c.is_ascii_digit()) => {
+            host.to_string()
+        }
+        _ => trimmed,
+    }
+}
+
+fn is_allowed_host(host_only: &str, state: &WebStudioState) -> bool {
+    if host_only.is_empty() {
+        return false;
+    }
+    if matches!(host_only, "localhost" | "127.0.0.1" | "::1") {
+        return true;
+    }
+    if let Ok(parsed) = url::Url::parse(&state.cfg.channels.web_studio.public_url)
+        && let Some(pub_host) = parsed.host_str()
+    {
+        let clean = pub_host
+            .trim_matches(|c| c == '[' || c == ']')
+            .to_ascii_lowercase();
+        if host_only == clean {
+            return true;
+        }
+    }
+    let bind_host = extract_host_only(&state.cfg.channels.web_studio.bind);
+    if !bind_host.is_empty()
+        && !matches!(bind_host.as_str(), "0.0.0.0" | "::")
+        && host_only == bind_host
+    {
+        return true;
+    }
+    if let Ok(extra) = std::env::var("NOVA_ALLOWED_HOSTS") {
+        for item in extra.split(',') {
+            let candidate = extract_host_only(item);
+            if !candidate.is_empty() && host_only == candidate {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Blocks DNS rebinding attacks by validating HTTP `Host` (or HTTP/2 `:authority`) against
+/// loopback addresses, configured `public_url` host, explicit non-wildcard bind host, or `NOVA_ALLOWED_HOSTS`.
+async fn enforce_allowed_host(
+    State(state): State<WebStudioState>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let raw_host = req
+        .headers()
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .map(ToString::to_string)
+        .or_else(|| req.uri().host().map(ToString::to_string))
+        .unwrap_or_default();
+    let host_only = extract_host_only(&raw_host);
+    if !is_allowed_host(&host_only, &state) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": "forbidden host header" })),
+        )
+            .into_response();
+    }
+    next.run(req).await
 }
 
 fn normalize_base_path(raw: &str) -> String {
@@ -955,9 +1043,17 @@ async fn handle_update_atom(
     Json(req): Json<UpdateAtomRequest>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     require_auth(&state, &headers)?;
+    let vis = req.visibility.as_deref().map(Visibility::parse);
     let ok = state
         .store
-        .update_atom(&id, &req.subject, &req.content, &req.tags, req.decay_exempt)
+        .update_atom(
+            &id,
+            &req.subject,
+            &req.content,
+            &req.tags,
+            req.decay_exempt,
+            vis,
+        )
         .map_err(internal_err)?;
     Ok(Json(json!({ "ok": ok, "id": id })))
 }
@@ -972,18 +1068,156 @@ async fn handle_delete_atom(
     Ok(Json(json!({ "ok": ok, "id": id })))
 }
 
+async fn handle_memory_import_estimate(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+    Json(req): Json<ImportRequest>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let est = tokio::task::spawn_blocking(move || estimate_import(&req))
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("estimate task failed: {e}") })),
+            )
+        })?
+        .map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": e.to_string() })),
+            )
+        })?;
+    Ok(Json(serde_json::to_value(est).unwrap_or(Value::Null)))
+}
+
+async fn handle_purge_demo(
+    State(state): State<WebStudioState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    require_auth(&state, &headers)?;
+    let store = state.store.clone();
+    let rep = tokio::task::spawn_blocking(move || store.purge_demo_data())
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("purge task failed: {e}") })),
+            )
+        })?
+        .map_err(internal_err)?;
+    Ok(Json(serde_json::to_value(rep).unwrap_or(Value::Null)))
+}
+
 async fn handle_memory_import(
     State(state): State<WebStudioState>,
     headers: HeaderMap,
     Json(req): Json<ImportRequest>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
     require_auth(&state, &headers)?;
-    let report = import_history(&state.store, &req).map_err(|e| {
-        (
-            StatusCode::BAD_REQUEST,
-            Json(json!({ "error": e.to_string() })),
-        )
-    })?;
+    let use_llm = req.use_llm;
+    let store_bg = state.store.clone();
+    let req_stage1 = req.clone();
+    let mut report = tokio::task::spawn_blocking(move || import_history(&store_bg, &req_stage1))
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("import task failed: {e}") })),
+            )
+        })?
+        .map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": e.to_string() })),
+            )
+        })?;
+
+    // Stage 2 opt-in: structured LLM / local Ollama extraction over recent user turns
+    if use_llm {
+        let router = state.orchestrator.router();
+        if !router.has_key_for_profile(None).await {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "error": "Stage 2 LLM extraction requires a configured API key or local Ollama model in Settings -> Models (Stage 1 L0 archive already succeeded when use_llm=false)."
+                })),
+            ));
+        }
+        let req_turns = req.clone();
+        let (fmt, recent_turns) =
+            tokio::task::spawn_blocking(move || extract_turns_for_llm(&req_turns))
+                .await
+                .map_err(|e| {
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(json!({ "error": format!("turn parse failed: {e}") })),
+                    )
+                })?
+                .map_err(|e| {
+                    (
+                        StatusCode::BAD_REQUEST,
+                        Json(json!({ "error": e.to_string() })),
+                    )
+                })?;
+
+        let mut all_extracted = Vec::new();
+        for chunk in recent_turns.chunks(20).take(8) {
+            let mut transcript = String::new();
+            for (idx, t) in chunk.iter().enumerate() {
+                let date = t
+                    .timestamp
+                    .map(|dt| dt.format("%Y-%m-%d").to_string())
+                    .unwrap_or_else(|| "unknown".to_string());
+                let clipped: String = t.text.chars().take(600).collect();
+                transcript.push_str(&format!(
+                    "[{idx}] ({date}) {}: {clipped}\n",
+                    t.conversation_title
+                ));
+            }
+            let sys = ChatMessage {
+                id: "imp-sys".to_string(),
+                thread_id: "import".to_string(),
+                role: Role::System,
+                content: "Extract durable personal facts, preferences, constraints, or revisions from the user turns below. Return ONLY a JSON array of objects: [{\"kind\":\"fact|constraint|preference|experience|foresight\",\"subject\":\"short specific title\",\"content\":\"clear statement\",\"tags\":[\"tag1\"],\"decay_exempt\":false,\"supersedes_subject\":null,\"valid_from\":\"YYYY-MM-DDT00:00:00Z\"}]. Skip transient coding questions and small talk. Never merge unrelated allergies or constraints under one subject.".to_string(),
+                reasoning_content: None,
+                tool_calls: Vec::new(),
+                tool_call_id: None,
+                channel: None,
+                attachments: Vec::new(),
+                model: None,
+                created_at: chrono::Utc::now(),
+            };
+            let user_m = ChatMessage::user("import", transcript, ChannelKind::WebStudio);
+            let llm_req = LlmRequest {
+                messages: vec![sys, user_m],
+                tools: Vec::new(),
+                temperature: Some(0.1),
+                max_tokens: Some(1500),
+                reasoning_effort_override: None,
+                json_mode: false,
+            };
+            if let Ok(resp) = router.complete(ModelTier::Fast, llm_req).await {
+                all_extracted.extend(parse_llm_extracted_atoms(&resp.content));
+            }
+        }
+        let store_llm = state.store.clone();
+        let src_label = fmt.as_str().to_string();
+        let mut rep_for_llm = report;
+        report = tokio::task::spawn_blocking(move || {
+            apply_llm_extracted_atoms(&store_llm, &all_extracted, &src_label, &mut rep_for_llm)?;
+            Ok::<_, nova_core::NovaError>(rep_for_llm)
+        })
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("apply llm atoms failed: {e}") })),
+            )
+        })?
+        .map_err(internal_err)?;
+    }
+
     Ok(Json(serde_json::to_value(report).unwrap_or(Value::Null)))
 }
 
@@ -1582,7 +1816,7 @@ mod tests {
         let state = WebStudioState {
             cfg,
             home,
-            store,
+            store: store.clone(),
             recall,
             orchestrator,
             delivery,
@@ -1750,12 +1984,15 @@ mod tests {
                 "subject": "Peanut & tree-nut allergy",
                 "content": "Avoid peanut and satay sauce",
                 "tags": ["allergy", "peanut", "satay"],
-                "decay_exempt": true
+                "decay_exempt": true,
+                "visibility": "shared"
             }))
             .send()
             .await
             .unwrap();
         assert_eq!(patched.status(), StatusCode::OK);
+        let updated_atom = store.get_atom(&new_id).unwrap().unwrap();
+        assert_eq!(updated_atom.visibility, Visibility::Shared);
 
         let bad_hot = client
             .put(format!("{base}/hub/api/memory/hot/.env"))
@@ -1802,12 +2039,33 @@ mod tests {
         let live_mut = client
             .post(format!("{base}/hub/api/memory/live-check"))
             .header(header::COOKIE, &cookie_hdr)
-            .json(&json!({ "message": "Actually scratch afternoon espresso — I switched strictly to green tea after 1 PM." }))
+            .json(&json!({ "message": "Actually scratch the afternoon decaf — I switched strictly to green tea after 1 PM." }))
             .send()
             .await
             .unwrap();
         assert_eq!(live_mut.status(), StatusCode::OK);
         let mut_json: Value = live_mut.json().await.unwrap();
         assert_eq!(mut_json["mutation"]["action"], "superseded");
+
+        // Purge demo sample data cleanly via API while leaving user-created atoms intact
+        let purged = client
+            .post(format!("{base}/hub/api/memory/purge-demo"))
+            .header(header::COOKIE, &cookie_hdr)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(purged.status(), StatusCode::OK);
+        let purge_json: Value = purged.json().await.unwrap();
+        assert!(purge_json["atoms_removed"].as_u64().unwrap() >= 1);
+        assert!(store.get_atom(&new_id).unwrap().is_some());
+
+        // DNS rebinding defense: forged Host header must be rejected with 403 Forbidden
+        let rebind = client
+            .get(format!("{base}/health"))
+            .header(header::HOST, "evil.rebind.example:18780")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(rebind.status(), StatusCode::FORBIDDEN);
     }
 }

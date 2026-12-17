@@ -1488,7 +1488,7 @@ dependencies = [
 
 [[package]]
 name = "nova-channels"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "aes",
  "async-trait",
@@ -1522,7 +1522,7 @@ dependencies = [
 
 [[package]]
 name = "nova-cli"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "axum",
  "chrono",
@@ -1538,11 +1538,12 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
 name = "nova-core"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -1565,7 +1566,7 @@ dependencies = [
 
 [[package]]
 name = "nova-memory"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1585,7 +1586,7 @@ dependencies = [
 
 [[package]]
 name = "nova-sandbox"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1602,7 +1603,7 @@ dependencies = [
 
 [[package]]
 name = "nova-scheduler"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "cron",
@@ -1619,7 +1620,7 @@ dependencies = [
 
 [[package]]
 name = "nova-tools"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "async-trait",
  "axum",
